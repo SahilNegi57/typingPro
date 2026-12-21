@@ -9,17 +9,113 @@ const bank = (
   lines.join(" ") +
   " sad ask dad lad fall salad flask add all fad lads alas falls pass lass dusk sun rain red reed tree run cat dog pot top stop nest ten net tin sit sat set rat art car fast star far farm calm warm soft key type word jump quick fox brown lazy zebra zip zoom quiz jazz box ice nice day play moon night snow blue green rock sand sea air wind road cloud book hand smile time train east west up down in out on off go no so do it at an as is"
 ).split(" ");
-export function passage(mode: string, count: number, keys: string) {
+export type KeyDrill = {
+  keys: string;
+  strategy: "custom" | "weak" | "spacing";
+};
+
+export function validKeys(keys: string) {
+  return /^[a-z]+$/.test(keys);
+}
+
+function shuffle<T>(items: T[]) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+// Allocate whole rounds before shuffling so frequency differs by at most one.
+// In a mixed drill, give uncovered letters the first slots of the first round.
+function letterGroups(keys: string[], count: number, missing: Set<string>) {
+  const letters = [
+    ...shuffle([...missing]),
+    ...shuffle(keys.filter((key) => !missing.has(key))),
+  ];
+  const width = Math.max(4, Math.ceil(missing.size / count));
+  const bag = shuffle(
+    Array.from({ length: count * width }, (_, i) => letters[i % letters.length]),
+  );
+  return Array.from({ length: count }, (_, i) =>
+    bag.slice(i * width, (i + 1) * width).join(""),
+  );
+}
+
+function customGroups(keys: string[], count: number) {
+  const missing = new Set(keys);
+  const pool = shuffle(
+    [...new Set(bank)].filter((word) =>
+      [...word].every((letter) => missing.has(letter)),
+    ),
+  );
+  const groups: string[] = [];
+
+  // Pick words covering the most new letters, with random tie-breaking.
+  while (missing.size && pool.length && groups.length < count) {
+    let best = -1;
+    let score = 0;
+    for (const [i, word] of pool.entries()) {
+      const coverage = [...new Set(word)].filter((c) => missing.has(c)).length;
+      if (coverage > score) {
+        best = i;
+        score = coverage;
+      }
+    }
+    // Reserve the last slot if no single word covers the remainder.
+    if (best < 0 || (groups.length + 1 === count && score < missing.size)) break;
+    const [word] = pool.splice(best, 1);
+    groups.push(word);
+    for (const c of word) missing.delete(c);
+  }
+  const reserved = Math.ceil(missing.size / 4);
+  groups.push(...pool.slice(0, Math.max(0, count - groups.length - reserved)));
+  if (groups.length < count) {
+    groups.push(...letterGroups(keys, count - groups.length, missing));
+  }
+  return groups;
+}
+
+function joinGroups(groups: string[]) {
+  shuffle(groups);
+  // Small alphabets have few distinct groups. Avoid repeats while alternatives remain.
+  for (let i = 1; i < groups.length; i++) {
+    if (groups[i] !== groups[i - 1]) continue;
+    let j = i + 1;
+    while (j < groups.length && groups[j] === groups[i]) j++;
+    if (j === groups.length) break;
+    [groups[i], groups[j]] = [groups[j], groups[i]];
+  }
+  return groups.join(" ");
+}
+
+export function passage(
+  mode: string,
+  count: number,
+  keys: string,
+  strategy: KeyDrill["strategy"] = "custom",
+) {
+  if (!Number.isSafeInteger(count) || count < 1)
+    throw new RangeError("Invalid drill length");
   if (mode === "Time") return Array(20).fill(lines.join(" ")).join(" ");
-  const pool =
-    mode === "Keys"
-      ? [...new Set(bank.filter((w) => [...w].every((c) => keys.includes(c))))]
-      : bank;
-  const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
-  return Array.from({ length: count }, () =>
-    pool.length
-      ? pick(pool)
-      : Array.from({ length: 4 }, () => pick([...keys])).join(""),
+  if (mode === "Keys") {
+    if (!validKeys(keys)) throw new RangeError("Select at least one letter");
+    if (strategy === "spacing") {
+      const short = [...new Set(bank.filter((word) => word.length <= 2))];
+      const words: string[] = [];
+      while (words.length < count) words.push(...shuffle(short));
+      return joinGroups(words.slice(0, count));
+    }
+    const letters = [...new Set(keys)];
+    const groups =
+      strategy === "weak"
+        ? letterGroups(letters, count, new Set(letters))
+        : customGroups(letters, count);
+    return joinGroups(groups);
+  }
+  return Array.from(
+    { length: count },
+    () => bank[Math.floor(Math.random() * bank.length)],
   ).join(" ");
 }
 const files = import.meta.glob("./audio/*.wav", {

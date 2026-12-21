@@ -12,7 +12,7 @@ import {
   ChevronDown,
   X,
 } from "lucide-react";
-import { passage, click } from "./practice";
+import { passage, click, validKeys, type KeyDrill } from "./practice";
 import "./style.css";
 import { Report, day, report, streak, type Hit, type Result } from "./Report";
 const duration = (n: number) => (n < 60 ? n + " sec" : n / 60 + " min");
@@ -51,8 +51,12 @@ function App() {
     );
   const [mode, M] = state("Time"),
     [limit, L] = state(60),
-    [keys, K] = state("asdfjkl"),
-    [text, T] = state(() => passage("Time", 60, keys));
+    [activeDrill, setActiveDrill] = state<KeyDrill>({
+      keys: "asdfjkl",
+      strategy: "custom",
+    }),
+    [draft, setDraft] = state(activeDrill),
+    [text, T] = state(() => passage("Time", 60, activeDrill.keys));
   const [typed, U] = state(""),
     [start, S] = state(0),
     [elapsed, E] = state(0),
@@ -74,14 +78,18 @@ function App() {
       ? Math.round((correct * 12000) / Math.max(1000, elapsed))
       : 0,
     accuracy = hits ? Math.round((100 * (hits - errors)) / hits) : 100;
-  function reset(m = mode, n = limit) {
+  function reset(m = mode, n = limit, drill = activeDrill) {
+    if (m === "Keys" && !validKeys(drill.keys)) return;
+    const next = passage(m, n, drill.keys, drill.strategy);
+    if (!next.trim()) return;
+    if (m === "Keys") setActiveDrill(drill);
     events.current = [];
     last.current = 0;
     selectResult(null);
     window.scrollTo(0, 0);
     M(m);
     L(n);
-    T(passage(m, n, keys));
+    T(next);
     U("");
     S(0);
     E(0);
@@ -89,6 +97,19 @@ function App() {
     A(0);
     B(0);
     open("");
+  }
+  function trainWeak(weak: string[], preview = false) {
+    const keys = weak.filter((key) => /^[a-z]$/.test(key)).join("");
+    if (!keys) {
+      // Keep the last letter selection available when practising only Space.
+      if (weak.includes(" "))
+        reset("Keys", 25, { keys: activeDrill.keys, strategy: "spacing" });
+      return;
+    }
+    if (preview) {
+      setDraft({ keys, strategy: "weak" });
+      open("Keys");
+    } else reset("Keys", 25, { keys, strategy: "weak" });
   }
   useEffect(() => save("settings", p), [p]);
   useEffect(() => {
@@ -108,7 +129,7 @@ function App() {
     return () => clearInterval(id);
   }, [start, done]);
   useEffect(() => {
-    if (done) {
+    if (done && text.trim() && events.current.length) {
       open("");
       F(false);
       const result = report(
@@ -166,7 +187,7 @@ function App() {
     A(hits + 1);
     if (c !== text[i]) B(errors + 1);
     if (mode === "Time" && i + 1 === text.length)
-      T(text + " " + passage("Time", limit, keys));
+      T(text + " " + passage("Time", limit, activeDrill.keys));
     else if (i + 1 === text.length) {
       E(now - start);
       D(true);
@@ -209,10 +230,15 @@ function App() {
         {[...r].map((c) => (
           <button
             key={c}
-            className={(select ? keys.includes(c) : text[i] === c) ? "on" : ""}
+            className={(select ? draft.keys.includes(c) : text[i] === c) ? "on" : ""}
             onClick={() =>
               select
-                ? K(keys.includes(c) ? keys.replace(c, "") : keys + c)
+                ? setDraft({
+                    ...draft,
+                    keys: draft.keys.includes(c)
+                      ? draft.keys.replace(c, "")
+                      : draft.keys + c,
+                  })
                 : type(c)
             }
           >
@@ -284,20 +310,7 @@ function App() {
               r={selected}
               days={days}
               again={() => reset()}
-              train={() => {
-                const pool = selected.weak.filter((k) => k !== " ");
-                reset("Keys", 25);
-                const letters = pool.length ? pool.join("") : "asdfjkl";
-                K(letters);
-                T(
-                  Array.from({ length: 25 }, (_, j) =>
-                    Array.from(
-                      { length: pool.length ? 4 : 2 },
-                      (_, i) => letters[(j * 5 + i) % letters.length],
-                    ).join(""),
-                  ).join(" "),
-                );
-              }}
+              train={() => trainWeak(selected.weak)}
             />
           )
         ) : (
@@ -349,7 +362,11 @@ function App() {
             <button
               key={m}
               className={mode === m ? "selected" : ""}
-              onClick={() => open(m)}
+              onClick={() => {
+                if (m === "Keys")
+                  setDraft({ keys: activeDrill.keys, strategy: "custom" });
+                open(m);
+              }}
             >
               <Icon />
               {m}{" "}
@@ -388,10 +405,7 @@ function App() {
                 r={review}
                 days={days}
                 again={() => reset()}
-                train={() => {
-                  K(review.weak.join("").trim().replace(" ", "") || "asdfjkl");
-                  open("Keys");
-                }}
+                train={() => trainWeak(review.weak, true)}
               />
             )}
             {["Time", "Words"].includes(panel) &&
@@ -406,17 +420,18 @@ function App() {
             {panel === "Keys" && (
               <>
                 <p>
-                  Choose letters for a 25-word drill. When no words match,
-                  you’ll get letter groups.
+                  {draft.strategy === "weak"
+                    ? "Practise the selected letters evenly in 25 groups."
+                    : "Choose letters for a 25-group drill. Letter groups supplement matching words."}
                 </p>
                 {board(true)}
-                <button onClick={() => K("")}>Clear</button>
+                <button onClick={() => setDraft({ ...draft, keys: "" })}>Clear</button>
                 <button
-                  disabled={!keys}
+                  disabled={!validKeys(draft.keys)}
                   className="on"
-                  onClick={() => reset("Keys", 25)}
+                  onClick={() => reset("Keys", 25, draft)}
                 >
-                  Start · {keys.length} selected
+                  Start · {draft.keys.length} selected
                 </button>
               </>
             )}
