@@ -63,6 +63,12 @@ button:hover,
 }
 button:disabled {
   opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #ffe69a;
+  outline-offset: 2px;
 }
 svg {
   width: 1.25em;
@@ -127,6 +133,17 @@ b {
   text-align: center;
   overflow-wrap: anywhere;
 }
+section.centered {
+  justify-content: center;
+  gap: 6vh;
+}
+.copy.expanded {
+  width: min(90vw, 43ch);
+  height: 6.2em;
+}
+main.text-only {
+  padding-block: 0;
+}
 .right {
   color: white;
 }
@@ -166,8 +183,39 @@ b {
 .row button:hover {
   border-color: aquamarine;
 }
-.row button:active {
+.board button[aria-label="Space"] {
+  width: 55%;
+}
+.board button[aria-label="Backspace"] {
+  min-width: 12%;
+}
+.board button {
+  transition: transform 55ms ease-out;
+}
+.board .expected {
+  outline: 2px solid #ffe69a;
+  outline-offset: 1px;
+  color: #ffe69a;
+}
+.row button:active,
+.board button.pressed {
   transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 5px #001a263d,
+    0 1px #081621;
+}
+.board button.correct {
+  background: linear-gradient(145deg, #9bffbf, #32d58e);
+  color: #032937;
+}
+.board button.incorrect {
+  background: linear-gradient(145deg, #ff9b98, #ff525c);
+  color: #40070c;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board button {
+    transition: none;
+  }
 }
 .on,
 .row button.on {
@@ -176,6 +224,16 @@ b {
 }
 footer {
   flex-wrap: wrap;
+  max-width: 100%;
+}
+.actions {
+  display: flex;
+  gap: 3px;
+  border-left: 1px solid #bcefff55;
+  padding-left: 6px;
+}
+.actions button[aria-label] {
+  padding: 0.64em;
 }
 .selected {
   color: #8affdd;
@@ -207,6 +265,55 @@ article .row button {
   width: 9%;
   height: 40px;
 }
+.practice-options h3 {
+  margin: 1em 0 0.35em;
+  font-size: 1em;
+}
+.practice-options button {
+  padding: 0.48em 0.8em;
+  font-size: 0.9em;
+}
+.practice-options .row button {
+  padding: 0;
+}
+.practice-options button[aria-pressed="true"]:not(.on) {
+  background: #7fffd425;
+  color: aquamarine;
+  border-color: aquamarine;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.custom-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 3px 0;
+}
+.custom-time input {
+  margin-left: 8px;
+  background: #001a267d;
+  border: 1px solid #bcefff88;
+  color: white;
+  font: inherit;
+  width: 4em;
+  border-radius: 8px;
+  padding: 6px;
+}
+.error {
+  color: #ffb8af;
+}
+.start-drill {
+  text-align: right;
+  margin-top: 14px;
+}
+.start-drill button {
+  font-size: 1em;
+  padding: 0.65em 1.1em;
+  gap: 4px;
+}
 h2 {
   margin-top: 6px;
 }
@@ -215,9 +322,16 @@ input {
   vertical-align: middle;
 }
 .exit {
-  position: absolute;
+  position: fixed;
   top: 12px;
   right: 4vw;
+  font-size: 14px;
+  background: #03263d99;
+  opacity: 0.65;
+}
+.exit:hover,
+.exit:focus-visible {
+  opacity: 1;
 }
 @media (max-width: 1050px) {
   header,
@@ -232,6 +346,64 @@ input {
   }
   .theme {
     margin-left: 0;
+  }
+}
+@media (max-width: 600px) {
+  main {
+    padding-block: 2vh;
+    gap: 2vh;
+  }
+  strong {
+    width: 100%;
+    text-align: center;
+  }
+  .metrics {
+    padding: 8px;
+  }
+  .metrics b {
+    display: block;
+    text-align: center;
+    font-size: 1.3em;
+  }
+  .board {
+    padding: 6px;
+  }
+  .row button {
+    height: clamp(30px, 6vh, 48px);
+    font-size: 14px;
+  }
+  article {
+    padding: 14px;
+  }
+  .practice-options button {
+    font-size: 13px;
+  }
+  .actions {
+    border: 0;
+    padding-left: 0;
+  }
+  footer.glass {
+    border-radius: 22px;
+  }
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  main,
+  section {
+    gap: 1.25vh;
+  }
+  main {
+    padding-block: 1vh;
+  }
+  header,
+  footer {
+    font-size: 12px;
+  }
+  header button,
+  footer button {
+    padding: 0.48em;
+  }
+  .row button {
+    height: clamp(28px, 5.5vh, 40px);
   }
 }
 article.report {

@@ -1,27 +1,40 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useState as state, useRef } from "react";
+import { useEffect, useEffectEvent, useState as state } from "react";
 import {
   Maximize,
+  Minimize,
   SlidersHorizontal,
   Timer,
   AlignLeft,
   Keyboard,
+  KeyboardOff,
   Volume2,
   PanelsTopLeft,
   RotateCcw,
+  RefreshCw,
   ChevronDown,
   X,
+  Flag,
 } from "lucide-react";
-import { passage, click, validKeys, type KeyDrill } from "./practice";
+import { click, defaultKeys, validKeys, type KeyDrill } from "./practice";
+import { PracticeOptions } from "./PracticeOptions";
+import {
+  feedbackModes,
+  usePracticeKeys,
+  VirtualKeyboard,
+  type Feedback,
+} from "./Keyboard";
+import { Passage } from "./Passage";
+import { clock, limitLabel, Session, type Exercise } from "./session";
 import "./style.css";
-import { Report, day, report, streak, type Hit, type Result } from "./Report";
-const duration = (n: number) => (n < 60 ? n + " sec" : n / 60 + " min");
+import { Report, day, report, streak, type Result } from "./Report";
 
 const defaults = {
   theme: "Alpine Glass",
   sound: "Mechanical",
   volume: 70,
   keyboard: true,
+  feedback: "Reactive" as Feedback,
   size: 36,
   dim: 25,
   stats: true,
@@ -44,257 +57,204 @@ function App() {
       ...read("settings", defaults),
     })),
     [panel, open] = state(""),
-    [focus, F] = state(false);
+    [textOnly, setTextOnly] = state(false);
   const [history, H] = state<string[]>(() => read("history", [])),
     [profiles, P] = state<{ name: string; p: typeof defaults }[]>(() =>
       read("profiles", []),
     );
-  const [mode, M] = state("Time"),
-    [limit, L] = state(60),
-    [activeDrill, setActiveDrill] = state<KeyDrill>({
-      keys: "asdfjkl",
-      strategy: "custom",
-    }),
-    [draft, setDraft] = state(activeDrill),
-    [text, T] = state(() => passage("Time", 60, activeDrill.keys));
-  const [typed, U] = state(""),
-    [start, S] = state(0),
-    [elapsed, E] = state(0),
-    [done, D] = state(false),
-    [hits, A] = state(0),
-    [errors, B] = state(0);
-  const events = useRef<Hit[]>([]),
-    last = useRef(0);
+
+  const [session, setSession] = state(
+    () => new Session({ mode: "Time", seconds: 60 }),
+  );
+  const [view, setView] = state(() => session.view());
+  const [stats, setStats] = state(() => session.stats(0));
+  const [activeKeys, setActiveKeys] = state(defaultKeys);
+  const [draft, setDraft] = state<KeyDrill>({
+    keys: defaultKeys,
+    strategy: "custom",
+  });
   const [review, reviewSet] = state<Result | null>(null);
   const [days, daysSet] = state<number[]>(() => read("days", [])),
     [reports, store] = state<Result[]>(() => read("reports", [])),
     [selected, selectResult] = state<Result | null>(null);
-  const current = useRef<HTMLSpanElement>(null);
-  const i = typed.length,
-    correct = [...typed].filter((c, j) => c === text[j]).length;
-  const offset =
-    i < 300 ? 0 : text.lastIndexOf(" ", Math.floor(i / 300) * 300 - 150) + 1;
-  const speed = elapsed
-      ? Math.round((correct * 12000) / Math.max(1000, elapsed))
-      : 0,
-    accuracy = hits ? Math.round((100 * (hits - errors)) / hits) : 100;
-  function reset(m = mode, n = limit, drill = activeDrill) {
-    if (m === "Keys" && !validKeys(drill.keys)) return;
-    const next = passage(m, n, drill.keys, drill.strategy);
-    if (!next.trim()) return;
-    if (m === "Keys") setActiveDrill(drill);
-    events.current = [];
-    last.current = 0;
+
+  const config = session.config;
+  const { mode } = config;
+  const { speed, accuracy, hits, elapsed } = stats;
+  const running = hits > 0 && !selected;
+  const unlimited = "seconds" in config && config.seconds === null;
+  const showKeyboard = p.keyboard && !textOnly;
+  const toggleLabel = p.keyboard ? "Hide keyboard" : "Show keyboard";
+
+  function reset(next: Exercise = config, restart = false) {
+    if (next.mode === "Keys") {
+      if (!validKeys(next.drill.keys)) return;
+      setActiveKeys(next.drill.keys);
+    }
+    const fresh = new Session(next, session, restart);
+    setSession(fresh);
+    setView(fresh.view());
+    setStats(fresh.stats(0));
+    clear();
     selectResult(null);
-    window.scrollTo(0, 0);
-    M(m);
-    L(n);
-    T(next);
-    U("");
-    S(0);
-    E(0);
-    D(false);
-    A(0);
-    B(0);
     open("");
+    window.scrollTo(0, 0);
   }
+
   function trainWeak(weak: string[], preview = false) {
     const keys = weak.filter((key) => /^[a-z]$/.test(key)).join("");
     if (!keys) {
-      // Keep the last letter selection available when practising only Space.
       if (weak.includes(" "))
-        reset("Keys", 25, { keys: activeDrill.keys, strategy: "spacing" });
+        reset({
+          mode: "Keys",
+          count: 25,
+          drill: { keys: activeKeys, strategy: "spacing" },
+        });
       return;
     }
+    const drill: KeyDrill = { keys, strategy: "weak" };
     if (preview) {
-      setDraft({ keys, strategy: "weak" });
+      setDraft(drill);
       open("Keys");
-    } else reset("Keys", 25, { keys, strategy: "weak" });
+    } else reset({ mode: "Keys", count: 25, drill });
   }
+
+  function finish(now: number) {
+    if (selected || !session.events.length || !session.blocks[0].trim()) return;
+    session.done = true;
+    open("");
+    setTextOnly(false);
+    const { elapsed, speed, accuracy } = session.stats(now);
+    const result = report(
+      session.events,
+      elapsed,
+      speed,
+      accuracy,
+      (mode === "Time" ? "" : mode + " · ") + limitLabel(config),
+    );
+    const list = [result, ...reports].slice(0, 30);
+    const dates = [...new Set([...days, day()])];
+    daysSet(dates);
+    save("days", dates);
+    store(list);
+    save("reports", list);
+    selectResult(result);
+    window.scrollTo(0, 0);
+    const h = [
+      result.date + " · " + mode + " · " + speed + " WPM · " + accuracy + "%",
+      ...history,
+    ].slice(0, 30);
+    H(h);
+    save("history", h);
+  }
+
   useEffect(() => save("settings", p), [p]);
+  const tick = useEffectEvent(() => {
+    const now = performance.now();
+    if (session.expired(now)) {
+      finish(now);
+      return;
+    }
+    // Poll the deadline at full precision, but only render visible changes.
+    const next = session.stats(now);
+    if (
+      next.speed !== speed ||
+      Math.floor(next.elapsed / 1000) !== Math.floor(elapsed / 1000)
+    )
+      setStats(next);
+  });
   useEffect(() => {
-    const el = current.current;
-    if (el?.parentElement) el.parentElement.scrollTop = el.offsetTop;
-  }, [i, text, p.size, p.keyboard]);
-  useEffect(() => {
-    if (!start || done) return;
-    const tick = () => {
-      const ms = performance.now() - start;
-      if (mode === "Time" && ms >= limit * 1000) {
-        E(limit * 1000);
-        D(true);
-      } else E(ms);
-    };
+    if (!running) return;
     const id = setInterval(tick, 80);
     return () => clearInterval(id);
-  }, [start, done]);
-  useEffect(() => {
-    if (done && text.trim() && events.current.length) {
-      open("");
-      F(false);
-      const result = report(
-        events.current,
-        elapsed,
-        speed,
-        accuracy,
-        mode === "Time" ? duration(limit) : mode + " · " + limit,
-      );
-      const list = [result, ...reports].slice(0, 30);
-      const dates = [...new Set([...days, day()])];
-      daysSet(dates);
-      save("days", dates);
-      store(list);
-      save("reports", list);
-      selectResult(result);
-      window.scrollTo(0, 0);
-      const h = [
-        new Date().toLocaleString() +
-          " · " +
-          mode +
-          " · " +
-          speed +
-          " WPM · " +
-          accuracy +
-          "%",
-        ...history,
-      ].slice(0, 30);
-      H(h);
-      save("history", h);
-    }
-  }, [done]);
-  function type(c: string) {
-    if (panel || done) return;
-    const now = performance.now();
-    if (start && mode === "Time" && now - start >= limit * 1000) return;
-    if (c === "Backspace") {
-      last.current = now;
-      void click(p.sound, c, p.volume);
-      U(typed.slice(0, -1));
-      return;
-    }
-    if (c.length !== 1) return;
+  }, [running, session]);
 
-    if (start && mode === "Time" && now - start >= limit * 1000) return;
-    events.current.push({
-      key: text[i],
-      ok: c === text[i],
-      delay: start ? now - last.current : null,
-      ms: start ? now - start : 0,
-    });
-    last.current = now;
-    if (!start) S(now);
-    U(typed + c);
-    A(hits + 1);
-    if (c !== text[i]) B(errors + 1);
-    if (mode === "Time" && i + 1 === text.length)
-      T(text + " " + passage("Time", limit, activeDrill.keys));
-    else if (i + 1 === text.length) {
-      E(now - start);
-      D(true);
+  function press(key: string) {
+    if (panel || selected) return;
+    const now = performance.now();
+    const ok = session.press(key, now);
+    if (ok === undefined) return;
+    void click(p.sound, key, p.volume);
+    if (session.done) finish(now);
+    else {
+      setView(session.view());
+      setStats(session.stats(now));
     }
-    void click(p.sound, c, p.volume);
+    return ok;
   }
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        open("");
-        F(false);
-        return;
-      }
-      if (panel || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-      if (
-        e.key === "Enter" &&
-        done &&
-        !(e.target instanceof HTMLButtonElement)
-      ) {
-        reset();
-        return;
-      }
-      if (
-        e.key === " " &&
-        e.target instanceof HTMLButtonElement &&
-        e.target.matches(":focus-visible")
-      )
-        return;
-      if (e.key.length === 1 || e.key === "Backspace") {
-        e.preventDefault();
-        type(e.key);
-      }
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+
+  const { pressed, clear } = usePracticeKeys({
+    blocked: !!panel,
+    done: !!selected,
+    reactive: showKeyboard && p.feedback !== "Learning",
+    press,
+    escape: () => {
+      open("");
+      setTextOnly(false);
+    },
+    again: () => reset(),
   });
-  function row(r: string, select = false) {
-    return (
-      <div className="row" key={r}>
-        {[...r].map((c) => (
-          <button
-            key={c}
-            className={(select ? draft.keys.includes(c) : text[i] === c) ? "on" : ""}
-            onClick={() =>
-              select
-                ? setDraft({
-                    ...draft,
-                    keys: draft.keys.includes(c)
-                      ? draft.keys.replace(c, "")
-                      : draft.keys + c,
-                  })
-                : type(c)
-            }
-          >
-            {c === " " ? "space" : c === "←" ? "⌫" : c}
-          </button>
-        ))}
-      </div>
-    );
-  }
-  const board = (select = false) =>
-    ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => row(r, select));
+
   return (
     <main
-      className={p.theme.split(" ")[0]}
+      className={p.theme.split(" ")[0] + (textOnly ? " text-only" : "")}
       style={{ backgroundColor: "rgba(0,10,23," + p.dim / 100 + ")" }}
       onClickCapture={(e) => {
-        if (e.target instanceof Element) e.target.closest("button")?.blur();
+        if (e.detail && e.target instanceof Element)
+          e.target.closest("button")?.blur();
       }}
     >
-      <header>
-        <strong>TypingPRo</strong>
-        <button className="active" onClick={() => reset()}>
-          Practice
-        </button>
-        {["Progress", "Profiles"].map((t) => (
-          <button key={t} onClick={() => open(t)}>
-            {t}
+      {!textOnly && (
+        <header inert={!!panel}>
+          <strong>TypingPRo</strong>
+          <button className="active" onClick={() => reset()}>
+            Practice
           </button>
-        ))}
-        <button className="theme" onClick={() => open("Theme")}>
-          {p.theme}
-          <ChevronDown />
-        </button>
-        <button onClick={() => F(true)}>
-          <Maximize />
-          Focus
-        </button>
-        <button onClick={() => open("Customize")}>
-          <SlidersHorizontal />
-          Customize
-        </button>
-      </header>
-      <section>
-        {p.stats && !done && (
+          {["Progress", "Profiles"].map((t) => (
+            <button key={t} onClick={() => open(t)}>
+              {t}
+            </button>
+          ))}
+          <button className="theme" onClick={() => open("Theme")}>
+            {p.theme}
+            <ChevronDown />
+          </button>
+          {!selected && (
+            <button
+              onClick={() => setTextOnly(true)}
+              title="Text Only · Escape to exit"
+            >
+              <Maximize />
+              Text Only
+            </button>
+          )}
+          <button onClick={() => open("Customize")}>
+            <SlidersHorizontal />
+            Customize
+          </button>
+        </header>
+      )}
+      <section inert={!!panel} className={!showKeyboard ? "centered" : ""}>
+        {p.stats && !selected && !textOnly && (
           <div className="glass metrics">
             <span>
-              <b>
-                {mode === "Time"
-                  ? new Date((limit - Math.floor(elapsed / 1000)) * 1000)
-                      .toISOString()
-                      .slice(14, 19)
-                  : typed.trim().split(/ +/).filter(Boolean).length +
-                    "/" +
-                    limit}
-              </b>{" "}
-              {mode === "Time" ? "left" : "words"}
+              {"count" in config ? (
+                <>
+                  <b>
+                    {stats.groups}/{config.count}
+                  </b>{" "}
+                  {mode === "Keys" ? "groups" : "words"}
+                </>
+              ) : config.seconds === null ? (
+                <>
+                  <b>{clock(Math.floor(elapsed / 1000))}</b> elapsed
+                </>
+              ) : (
+                <>
+                  <b>{clock(config.seconds - Math.floor(elapsed / 1000))}</b>{" "}
+                  left
+                </>
+              )}
             </span>
             <span>
               <b>{speed}</b> WPM
@@ -304,99 +264,121 @@ function App() {
             </span>
           </div>
         )}
-        {done ? (
-          selected && (
-            <Report
-              r={selected}
-              days={days}
-              again={() => reset()}
-              train={() => trainWeak(selected.weak)}
-            />
-          )
+        {selected ? (
+          <Report
+            r={selected}
+            days={days}
+            again={() => reset()}
+            train={() => trainWeak(selected.weak)}
+          />
         ) : (
           <>
-            <div
-              className="copy"
-              aria-label="Typing passage"
-              style={{ fontSize: "min(" + p.size + "px, 5vw)" }}
-              key={text.slice(0, 80)}
-            >
-              {[...text.slice(offset, i + 240)].map((c, idx) =>
-                ((j: number) => (
-                  <span
-                    key={j}
-                    ref={j === i ? current : null}
-                    className={
-                      j === i
-                        ? "caret"
-                        : j < i
-                          ? typed[j] === c
-                            ? "right"
-                            : "wrong"
-                          : ""
-                    }
-                  >
-                    {c}
-                  </span>
-                ))(idx + offset),
-              )}
-            </div>
-            {p.keyboard && !focus && (
-              <div className="board">
-                {board()}
-                <div className="row">
-                  <button onClick={() => type(" ")} style={{ width: "55%" }}>
-                    space
-                  </button>
-                  <button onClick={() => type("Backspace")}>⌫</button>
-                </div>
-              </div>
+            <Passage view={view} size={p.size} expanded={!showKeyboard} />
+            {showKeyboard && (
+              <VirtualKeyboard
+                pressed={pressed}
+                expected={
+                  p.feedback === "Reactive"
+                    ? undefined
+                    : view.text[view.typed.length]
+                }
+                press={press}
+              />
             )}
           </>
         )}
       </section>
-      <footer className="glass">
-        {["Time", "Words", "Keys", "Sound", "Layout"].map((m, j) => {
-          const Icon = [Timer, AlignLeft, Keyboard, Volume2, PanelsTopLeft][j];
-          return (
+      {!textOnly && (
+        <footer
+          className="glass"
+          aria-label="Practice controls"
+          inert={!!panel}
+        >
+          {["Time", "Words", "Keys", "Sound", "Layout"].map((m, j) => {
+            const Icon = [Timer, AlignLeft, Keyboard, Volume2, PanelsTopLeft][
+              j
+            ];
+            return (
+              <button
+                key={m}
+                className={mode === m ? "selected" : ""}
+                onClick={() => {
+                  if (m === "Keys")
+                    setDraft({ keys: activeKeys, strategy: "custom" });
+                  open(m);
+                }}
+              >
+                <Icon />
+                {m}{" "}
+                {m === "Sound"
+                  ? "· " + p.sound
+                  : mode === m
+                    ? limitLabel(config)
+                    : ""}
+              </button>
+            );
+          })}
+          <div className="actions">
+            {!selected && (
+              <button
+                aria-label={toggleLabel}
+                title={toggleLabel}
+                onClick={() => set({ ...p, keyboard: !p.keyboard })}
+              >
+                {p.keyboard ? <KeyboardOff /> : <Keyboard />}
+              </button>
+            )}
             <button
-              key={m}
-              className={mode === m ? "selected" : ""}
-              onClick={() => {
-                if (m === "Keys")
-                  setDraft({ keys: activeDrill.keys, strategy: "custom" });
-                open(m);
-              }}
+              aria-label="Restart"
+              title="Restart this exact passage"
+              onClick={() => reset(config, true)}
             >
-              <Icon />
-              {m}{" "}
-              {m === "Sound"
-                ? "· " + p.sound
-                : mode === m
-                  ? m === "Time"
-                    ? duration(limit)
-                    : limit
-                  : ""}
+              <RotateCcw />
             </button>
-          );
-        })}
-        <button aria-label="Restart" title="Restart" onClick={() => reset()}>
-          <RotateCcw />
-        </button>
-      </footer>
-      {focus && <style>{"header,footer.glass{visibility:hidden}"}</style>}
-      {focus && (
-        <button className="exit" onClick={() => F(false)}>
-          Exit focus · Esc
+            <button
+              aria-label="Refresh"
+              title="Refresh with a new passage"
+              onClick={() => reset()}
+            >
+              <RefreshCw />
+            </button>
+            {unlimited && !selected && (
+              <button
+                className="on"
+                disabled={!hits}
+                onClick={() => finish(performance.now())}
+              >
+                <Flag /> Finish
+              </button>
+            )}
+          </div>
+        </footer>
+      )}
+      {textOnly && (
+        <button
+          className="exit"
+          aria-label="Exit Text Only"
+          title="Exit Text Only (Escape)"
+          onClick={() => setTextOnly(false)}
+        >
+          <Minimize /> Esc
         </button>
       )}
       {panel && (
         <aside onClick={() => open("")}>
           <article
+            role="dialog"
+            aria-modal="true"
+            aria-label={panel}
             style={panel === "Review" ? { width: "min(96vw,930px)" } : {}}
             onClick={(e) => e.stopPropagation()}
           >
-            <button style={{ float: "right" }} onClick={() => open("")}>
+            <button
+              autoFocus
+              aria-label="Close"
+              style={{ float: "right" }}
+              onClick={() => open("")}
+            >
               <X />
             </button>
             <h2>{panel}</h2>
@@ -408,32 +390,23 @@ function App() {
                 train={() => trainWeak(review.weak, true)}
               />
             )}
-            {["Time", "Words"].includes(panel) &&
-              (panel === "Time"
-                ? [15, 30, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600]
-                : [10, 25, 50, 100, 250, 500]
-              ).map((n) => (
-                <button key={n} onClick={() => reset(panel, n)}>
-                  {panel === "Time" ? duration(n) : n + " words"}
+            {panel === "Words" &&
+              [10, 25, 50, 100, 250, 500].map((count) => (
+                <button
+                  key={count}
+                  onClick={() => reset({ mode: "Words", count })}
+                >
+                  {count} words
                 </button>
               ))}
-            {panel === "Keys" && (
-              <>
-                <p>
-                  {draft.strategy === "weak"
-                    ? "Practise the selected letters evenly in 25 groups."
-                    : "Choose letters for a 25-group drill. Letter groups supplement matching words."}
-                </p>
-                {board(true)}
-                <button onClick={() => setDraft({ ...draft, keys: "" })}>Clear</button>
-                <button
-                  disabled={!validKeys(draft.keys)}
-                  className="on"
-                  onClick={() => reset("Keys", 25, draft)}
-                >
-                  Start · {draft.keys.length} selected
-                </button>
-              </>
+            {(panel === "Time" || panel === "Keys") && (
+              <PracticeOptions
+                key={panel}
+                panel={panel}
+                initial={draft}
+                config={config}
+                apply={reset}
+              />
             )}
             {["Sound", "Customize"].includes(panel) && (
               <>
@@ -483,6 +456,18 @@ function App() {
             )}
             {["Layout", "Customize"].includes(panel) && (
               <>
+                <h3>Keyboard feedback</h3>
+                {feedbackModes.map((feedback) => (
+                  <button
+                    key={feedback}
+                    aria-pressed={p.feedback === feedback}
+                    className={p.feedback === feedback ? "on" : ""}
+                    onClick={() => set({ ...p, feedback })}
+                  >
+                    {feedback}
+                  </button>
+                ))}
+                <p>Reactive shows your presses. Learning marks the next key.</p>
                 <h3>Layout</h3>
                 <button onClick={() => set({ ...p, keyboard: !p.keyboard })}>
                   Keyboard · {p.keyboard ? "On" : "Off"}
@@ -494,6 +479,7 @@ function App() {
                   Text size{" "}
                   <input
                     type="range"
+                    aria-label="Text size"
                     min="22"
                     max="52"
                     value={p.size}
@@ -504,6 +490,7 @@ function App() {
                   Dim background{" "}
                   <input
                     type="range"
+                    aria-label="Dim background"
                     max="90"
                     value={p.dim}
                     onChange={(e) => set({ ...p, dim: +e.target.value })}

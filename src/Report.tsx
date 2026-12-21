@@ -52,7 +52,7 @@ export function report(
   );
   const weak = rows.filter((r) => r.bad).map((r) => r.key);
   const count = Math.max(1, Math.min(60, Math.floor(duration / 1000))),
-    width = duration / count;
+    width = Math.max(1, duration) / count;
   const points = Array<number>(count).fill(0);
   for (const e of events)
     if (e.ok) points[Math.min(count - 1, Math.floor(e.ms / width))]++;

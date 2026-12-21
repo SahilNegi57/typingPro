@@ -26,6 +26,24 @@ function shuffle<T>(items: T[]) {
   return items;
 }
 
+export const rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+export const defaultKeys = "asdfjkl";
+export const alphabet = rows.join("");
+
+export function randomKeys() {
+  return shuffle([...alphabet])
+    .slice(0, 5 + Math.floor(Math.random() * 6))
+    .join("");
+}
+
+// Keep the familiar opening on first load. Subsequent blocks vary by sentence.
+export function timeBlock(previous?: string) {
+  if (!previous) return lines.join(" ");
+  const next = shuffle([...lines]);
+  if (previous.startsWith(next[0])) next.push(next.shift()!);
+  return next.join(" ");
+}
+
 // Allocate whole rounds before shuffling so frequency differs by at most one.
 // In a mixed drill, give uncovered letters the first slots of the first round.
 function letterGroups(keys: string[], count: number, missing: Set<string>) {
@@ -35,7 +53,10 @@ function letterGroups(keys: string[], count: number, missing: Set<string>) {
   ];
   const width = Math.max(4, Math.ceil(missing.size / count));
   const bag = shuffle(
-    Array.from({ length: count * width }, (_, i) => letters[i % letters.length]),
+    Array.from(
+      { length: count * width },
+      (_, i) => letters[i % letters.length],
+    ),
   );
   return Array.from({ length: count }, (_, i) =>
     bag.slice(i * width, (i + 1) * width).join(""),
@@ -63,7 +84,8 @@ function customGroups(keys: string[], count: number) {
       }
     }
     // Reserve the last slot if no single word covers the remainder.
-    if (best < 0 || (groups.length + 1 === count && score < missing.size)) break;
+    if (best < 0 || (groups.length + 1 === count && score < missing.size))
+      break;
     const [word] = pool.splice(best, 1);
     groups.push(word);
     for (const c of word) missing.delete(c);
@@ -97,7 +119,7 @@ export function passage(
 ) {
   if (!Number.isSafeInteger(count) || count < 1)
     throw new RangeError("Invalid drill length");
-  if (mode === "Time") return Array(20).fill(lines.join(" ")).join(" ");
+  if (mode === "Time") return timeBlock();
   if (mode === "Keys") {
     if (!validKeys(keys)) throw new RangeError("Select at least one letter");
     if (strategy === "spacing") {
