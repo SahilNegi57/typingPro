@@ -1,5 +1,6 @@
 import { passage, timeBlock, type KeyDrill } from "./practice";
 import type { Hit } from "./Report";
+import { collectRhythm, speed } from "./results/metrics";
 
 // A null duration is unlimited. Counted exercises never have a duration.
 type Timing = { seconds: number | null };
@@ -51,6 +52,7 @@ export type PassageView = {
 // current block and its neighbours while typing, regardless of session length.
 export class Session {
   readonly events: Hit[] = [];
+  private readonly removedCorrect: number[] = [];
   readonly blocks: string[];
   private readonly durationMs: number | null;
   private block = 0;
@@ -61,6 +63,7 @@ export class Session {
   private errors = 0;
   private groups = 0;
   private start: number | null = null;
+  private pausedAt: number | null = null;
   done = false;
 
   constructor(
@@ -109,17 +112,32 @@ export class Session {
     return {
       elapsed,
       hits,
+      errors: this.errors,
       groups: this.groups,
-      speed: elapsed
-        ? Math.round((this.correct * 12000) / Math.max(1000, elapsed))
-        : 0,
+      speed: speed(this.correct, elapsed),
       accuracy: hits ? Math.round((100 * (hits - this.errors)) / hits) : 100,
     };
   }
 
+  rhythm(now: number) {
+    return collectRhythm(this.events, this.removedCorrect, this.elapsed(now));
+  }
+
   private elapsed(now: number) {
-    const ms = this.start === null ? 0 : now - this.start;
+    const ms = this.start === null ? 0 : (this.pausedAt ?? now) - this.start;
     return this.durationMs === null ? ms : Math.min(this.durationMs, ms);
+  }
+
+  pause(now: number) {
+    if (this.start !== null && !this.done) this.pausedAt ??= now;
+  }
+
+  resume(now: number) {
+    if (this.pausedAt === null || this.start === null) return;
+    const pause = now - this.pausedAt;
+    this.start += pause;
+    this.last += pause;
+    this.pausedAt = null;
   }
 
   expired(now: number) {
@@ -131,7 +149,7 @@ export class Session {
   }
 
   press(key: string, now: number) {
-    if (this.done || this.expired(now)) return;
+    if (this.done || this.pausedAt !== null || this.expired(now)) return;
     if (key === "Backspace") {
       this.last = now;
       if (this.typed.length) {
@@ -139,7 +157,10 @@ export class Session {
           this.position = this.blocks[--this.block].length;
         else this.position--;
         const removed = this.typed.pop();
-        if (removed === this.expected()) this.correct--;
+        if (removed === this.expected()) {
+          this.correct--;
+          this.removedCorrect.push(this.elapsed(now));
+        }
         if (
           removed !== " " &&
           (!this.typed.length || this.typed.at(-1) === " ")

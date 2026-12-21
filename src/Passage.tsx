@@ -5,11 +5,41 @@ export const Passage = memo(function Passage({
   view,
   size,
   expanded,
+  textOnly,
 }: {
   view: PassageView;
   size: number;
   expanded: boolean;
+  textOnly: boolean;
 }) {
+  const copy = useRef<HTMLDivElement>(null);
+  const previousTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = copy.current!;
+    const top = el.getBoundingClientRect().top;
+    if (
+      previousTop.current !== null &&
+      el.animate &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      el.animate(
+        [
+          {
+            transform: "translateY(" + (previousTop.current - top) + "px)",
+            opacity: 0.7,
+          },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 220, easing: "ease-out" },
+      );
+    }
+    previousTop.current = top;
+    const measure = () => {
+      previousTop.current = el.getBoundingClientRect().top;
+    };
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [expanded, textOnly]);
   const current = useRef<HTMLSpanElement>(null);
   const align = useCallback(() => {
     const el = current.current;
@@ -23,6 +53,7 @@ export const Passage = memo(function Passage({
 
   return (
     <div
+      ref={copy}
       className={expanded ? "copy expanded" : "copy"}
       aria-label="Typing passage"
       style={{ fontSize: "min(" + size + "px, 5vw)" }}

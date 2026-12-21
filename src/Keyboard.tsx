@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { rows } from "./practice";
 
 export const feedbackModes = ["Reactive", "Learning", "Both"] as const;
@@ -107,6 +113,39 @@ export function VirtualKeyboard({
   expected?: string;
   press: (key: string) => void;
 }) {
+  const board = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = board.current!;
+    if (
+      !el.animate ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    return () => {
+      // Fade an inert snapshot so input and passage layout update immediately.
+      const rect = el.getBoundingClientRect();
+      const snapshot = el.cloneNode(true) as HTMLDivElement;
+      snapshot.inert = true;
+      snapshot.setAttribute("aria-hidden", "true");
+      Object.assign(snapshot.style, {
+        position: "fixed",
+        left: rect.left + "px",
+        top: rect.top + "px",
+        width: rect.width + "px",
+        animation: "none",
+        pointerEvents: "none",
+      });
+      document.body.append(snapshot);
+      const animation = snapshot.animate(
+        [
+          { opacity: 1 },
+          { opacity: 0, transform: "translateY(12px) scale(.985)" },
+        ],
+        { duration: 210, easing: "ease-out" },
+      );
+      animation.onfinish = animation.oncancel = () => snapshot.remove();
+    };
+  }, []);
   function keycap(key: string) {
     const held = pressed.has(key);
     const state = held
@@ -127,7 +166,12 @@ export function VirtualKeyboard({
   }
 
   return (
-    <div className="board" role="group" aria-label="Virtual keyboard">
+    <div
+      ref={board}
+      className="board"
+      role="group"
+      aria-label="Virtual keyboard"
+    >
       {rows.map((row) => (
         <div className="row" key={row}>
           {[...row].map(keycap)}

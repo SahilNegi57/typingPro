@@ -1,3 +1,5 @@
+import { rows } from "./keyLayout";
+export { rows };
 const lines = [
   "the lake is still and the sky turns pink above the pines",
   "soft clouds drift across the hills as morning light fills the valley",
@@ -26,7 +28,6 @@ function shuffle<T>(items: T[]) {
   return items;
 }
 
-export const rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 export const defaultKeys = "asdfjkl";
 export const alphabet = rows.join("");
 
