@@ -193,16 +193,27 @@ export function comparison(r: Result, history: Result[]) {
     r.mode.endsWith("Unlimited")
   )
     return;
-  const keys = r.mode.startsWith("Keys");
+  const pages = !!r.pages;
+  const keys = pages || r.mode.startsWith("Keys");
   if (keys && !r.drill) return;
-  const limit = keys ? r.mode.slice(7) : r.mode;
+  const limit = pages
+    ? r.mode.slice("Pages · ".length)
+    : keys
+      ? r.mode.slice(7)
+      : r.mode;
+  const completed = (a: Result) => a.pages?.length === 1 && a.pages[0].finished;
+  if (pages && limit === "Complete passage" && !completed(r)) return;
   const timed = /^(?:(\d+) (sec|min)|(\d+):(\d+))$/.exec(limit);
   if (timed) {
     const seconds = timed[1]
       ? Number(timed[1]) * (timed[2] === "min" ? 60 : 1)
       : Number(timed[3]) * 60 + Number(timed[4]);
     if (seconds * 1000 !== r.duration) return;
-  } else if (!/^(Keys|Words) · [1-9]\d*$/.test(r.mode)) return;
+  } else if (
+    !(pages && limit === "Complete passage") &&
+    !/^(Keys|Words) · [1-9]\d*$/.test(r.mode)
+  )
+    return;
   let best = -1,
     previous: Result | undefined;
   for (const old of history) {
@@ -213,6 +224,8 @@ export function comparison(r: Result, history: Result[]) {
       !old.hits ||
       !old.duration ||
       (timed && old.duration !== r.duration) ||
+      (pages &&
+        (!old.pages || (limit === "Complete passage" && !completed(old)))) ||
       (keys && old.drill !== r.drill)
     )
       continue;
@@ -235,7 +248,13 @@ export function comparison(r: Result, history: Result[]) {
 }
 
 export function keyLabel(key: string) {
-  return key === " " ? "Space" : key.toUpperCase();
+  return key === "\n"
+    ? "Enter"
+    : key === "\t"
+      ? "Tab"
+      : key === " "
+        ? "Space"
+        : key.toUpperCase();
 }
 
 export function missedRows(rows: Result["rows"]) {

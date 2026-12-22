@@ -115,7 +115,7 @@ export function ProgressDashboard({
                 <option key={r}>{r}</option>
               ))}
             </select>
-            {mode !== "Words" && mode !== "Unlimited" && (
+            {mode !== "Pages" && mode !== "Words" && mode !== "Unlimited" && (
               <select
                 aria-label="Compare timed durations"
                 value={duration}
@@ -153,6 +153,7 @@ export function ProgressDashboard({
           compare={compare}
           current={activityData.current}
         />
+        {mode === "Pages" && <PageStats reports={filtered} />}
         <PerformanceChart reports={filtered} key={"chart" + filters} />
         <div className="split">
           <KeyboardHeatmap
@@ -173,5 +174,45 @@ export function ProgressDashboard({
         <DataManagement archive={archive} reset={reset} />
       </div>
     </main>
+  );
+}
+function PageStats({ reports }: { reports: Entry[] }) {
+  const all = reports.flatMap((r) => r.pages ?? []);
+  const groups = new Map<string, Entry[]>();
+  for (const r of reports) {
+    const pages = r.pages!;
+    for (const k of ["category", "difficulty"] as const) {
+      const labels = new Set(pages.map((p) => p[k]));
+      const name =
+        (k === "category" ? "Category · " : "Level · ") +
+        (labels.size === 1 ? pages[0][k] : "Mixed");
+      const group = groups.get(name) ?? [];
+      group.push(r);
+      groups.set(name, group);
+    }
+  }
+  return (
+    <div className="panel">
+      <h2>Pages</h2>
+      <p>
+        {all.filter((p) => p.finished).length} completed passages ·{" "}
+        {all.reduce((sum, p) => sum + p.typed, 0)} words typed ·{" "}
+        {all.length
+          ? Math.round(
+              all.reduce((sum, p) => sum + p.percent, 0) / all.length,
+            ) + "%"
+          : "—"}{" "}
+        average passage completion
+      </p>
+      {[...groups].map(([name, entries]) => {
+        const stats = summary(entries);
+        return (
+          <p key={name}>
+            {name} · {stats.count} tests · {stats.wpm.toFixed(1)} WPM ·{" "}
+            {stats.accuracy.toFixed(1)}% accuracy · {timeLabel(stats.duration)}
+          </p>
+        );
+      })}
+    </div>
   );
 }

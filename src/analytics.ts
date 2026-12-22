@@ -3,6 +3,7 @@ import type { Entry } from "./history";
 
 export const modes = [
   "All modes",
+  "Pages",
   "Timed",
   "Words",
   "Custom keys",
@@ -17,10 +18,13 @@ export const ranges = [
   "All available history",
 ];
 export function timed(r: Entry) {
-  return /(?:sec|min|\d+:\d+)$/.test(r.mode);
+  return !r.pages && /(?:sec|min|\d+:\d+)$/.test(r.mode);
 }
 export function matches(r: Entry, mode: string) {
+  if (r.pages) return mode === "Pages" || mode === "All modes";
   switch (mode) {
+    case "Pages":
+      return false;
     case "Timed":
       return timed(r);
     case "Words":
@@ -126,6 +130,7 @@ export function recommendations(keys: Map<string, KeyStats>) {
 }
 
 export function comparisons(reports: Entry[]) {
+  if (reports.some((r) => r.pages)) return;
   const half = Math.floor(reports.length / 2);
   if (half < 3) return;
   const recent = reports.slice(0, half),

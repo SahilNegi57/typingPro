@@ -17,6 +17,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   vi.spyOn(performance, "now").mockReturnValue(1000);
   localStorage.clear();
+  sessionStorage.clear();
   document.body.innerHTML = '<div id="root"></div>';
   await act(async () => {
     await import("../src/main");
@@ -1148,4 +1149,173 @@ it("starts a spacing drill from the session heatmap and keeps a perfect chart vi
   click("Space");
   click("Practise selected keys");
   expect(text()).toMatch(/^[a-z]{1,2}( [a-z]{1,2}){24}$/);
+});
+async function openPages() {
+  await act(async () => button("Pages").click());
+  expect(document.querySelector(".pg-caret")?.textContent).toBeTruthy();
+}
+it("recovers the tab checkpoint if the last Pages write was interrupted", async () => {
+  await openPages();
+  type(["T", "h"]);
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  expect(sessionStorage.getItem("tp:pages-pending")).toBeTruthy();
+  localStorage.removeItem("tp:pages-shelf");
+  await reload();
+  await openPages();
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  expect(button("Resume")).toBeTruthy();
+  expect(sessionStorage.getItem("tp:pages-pending")).toBeNull();
+});
+it("pauses both practice screens independently, persists reading changes and recovers Pages after reload", async () => {
+  type(["t"]);
+  await openPages();
+  type(["T", "x", "Backspace", "h"]);
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  const keyboard = document.querySelector(".pg .board")!;
+  const stats = document.querySelector(".pg-stats")!;
+  click("Toggle keyboard");
+  expect(keyboard.closest("[inert]")).toBeNull();
+  click("Focus");
+  expect(stats.closest('[inert][aria-hidden="true"]')).toBeTruthy();
+  expect(keyboard.closest('[inert][aria-hidden="true"]')).toBeTruthy();
+  type(["Escape"]);
+  expect(document.querySelector(".pg-stats")).toBe(stats);
+  expect(document.querySelector(".pg .board")).toBe(keyboard);
+  expect(stats.closest("[inert]")).toBeNull();
+  expect(keyboard.closest("[inert]")).toBeNull();
+  click("Practice");
+  expect(cursor()).toBe(1);
+  await openPages();
+  expect(button("Resume")).toBeTruthy();
+  await reload();
+  await openPages();
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  expect(document.querySelector(".pg .board")).toBeTruthy();
+  expect(document.querySelector(".pg-stats .bad")?.textContent).toBe("1");
+  click("Resume");
+  vi.mocked(performance.now).mockReturnValue(61000);
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(document.querySelector(".page-report")?.textContent).toContain(
+    "The Last Ferry",
+  );
+  expect(document.querySelector(".result-meta span")?.textContent).toBe(
+    "Pages · 60 sec",
+  );
+  expect(document.querySelector(".result-actions .new-test")).toBe(
+    button("Continue passage"),
+  );
+  click("Continue passage");
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  expect(document.querySelector(".pg-stats .bad")).toBeNull();
+  await reload();
+  await openPages();
+  expect(document.querySelector(".pg-stats b")?.textContent).toBe("01:00");
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  type(["e"]);
+  expect(document.querySelector(".pg-caret")?.textContent).toBe(" ");
+  expect(JSON.parse(localStorage.getItem("tp:archive")!).reports).toHaveLength(
+    1,
+  );
+});
+it("keeps private pasted text in this tab, prevents scored paste and saves only one completed Pages report", async () => {
+  await openPages();
+  click("Duration");
+  click("Complete passage");
+  click("Paste text");
+  const el = document.querySelector("textarea")!;
+  const content = "A.\nB!";
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!.call(el, content);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  click("Start practice");
+  const paste = new Event("paste", { bubbles: true, cancelable: true });
+  document.querySelector(".pg-reader")!.dispatchEvent(paste);
+  expect(paste.defaultPrevented).toBe(true);
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("A");
+  type(["A", ".", "Enter", "B", "!"]);
+  const summary = document.querySelector(".page-report")!.textContent;
+  expect(summary).toContain("100% of characters");
+  expect(summary).not.toContain("Custom Text · Custom");
+  expect(document.querySelector(".result-actions .new-test")).toBe(
+    button("New passage"),
+  );
+  expect(
+    JSON.parse(sessionStorage.getItem("tp:pages-tab")!).custom[0].content,
+  ).toBe(content);
+  expect(
+    JSON.parse(localStorage.getItem("tp:pages-shelf")!).custom,
+  ).toHaveLength(0);
+  const history = JSON.parse(localStorage.getItem("tp:archive")!);
+  expect(history.reports).toHaveLength(1);
+  expect(history.reports[0].pages[0]).not.toHaveProperty("content");
+  click("Pages");
+  click("Favourite My passage");
+  const privateShelf = JSON.parse(sessionStorage.getItem("tp:pages-tab")!);
+  const id = privateShelf.custom[0].id;
+  expect(privateShelf.activity[id]).toMatchObject({
+    percent: 100,
+    remaining: 0,
+  });
+  expect(privateShelf.favourites).toEqual([id]);
+  const publicShelf = JSON.parse(localStorage.getItem("tp:pages-shelf")!);
+  expect(publicShelf.activity[id]).toBeUndefined();
+  expect(publicShelf.favourites).toEqual([]);
+  click("Close");
+  click("Restart passage");
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("A");
+});
+it("saves, renames and deletes custom material with confirmation and keeps drafts out of history", async () => {
+  await openPages();
+  click("Paste text");
+  function enter(selector: string, value: string) {
+    const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      selector,
+    )!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(el),
+        "value",
+      )!.set!.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  enter("textarea", "One short paragraph.");
+  enter(".pg-title", "My notes");
+  act(() =>
+    document.querySelector<HTMLInputElement>(".pg-body p input")!.click(),
+  );
+  click("Start practice");
+  type(["O", "n"]);
+  await reload();
+  await openPages();
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  click("Passage library");
+  click("Edit or rename My notes");
+  enter(".pg-title", "Work notes");
+  click("Save and practise");
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  click("Passage library");
+  vi.stubGlobal(
+    "confirm",
+    vi.fn(() => false),
+  );
+  click("Delete Work notes");
+  expect(button("Delete Work notes")).toBeTruthy();
+  vi.stubGlobal(
+    "confirm",
+    vi.fn(() => true),
+  );
+  click("Delete Work notes");
+  expect(
+    JSON.parse(localStorage.getItem("tp:pages-shelf")!).custom,
+  ).toHaveLength(0);
+  expect(reports()).toHaveLength(0);
 });

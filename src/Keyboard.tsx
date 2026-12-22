@@ -14,6 +14,22 @@ const empty: Pressed = new Map();
 
 function physicalKey(event: KeyboardEvent) {
   if (/^Key[A-Z]$/.test(event.code)) return event.code.slice(3).toLowerCase();
+  if (event.key === "Enter") return "Enter";
+  if (event.code.startsWith("Digit")) return event.code.slice(5);
+  const punctuation: Record<string, string> = {
+    Backquote: "\u0060",
+    Backslash: "\\",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Semicolon: ";",
+    Quote: "'",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+  };
+  if (punctuation[event.code]) return punctuation[event.code];
   if (event.code === "Space") return " ";
   return event.key.toLowerCase() === "backspace"
     ? "Backspace"
@@ -21,6 +37,8 @@ function physicalKey(event: KeyboardEvent) {
 }
 
 export function usePracticeKeys({
+  pages = false,
+  allowTab = false,
   blocked,
   done,
   reactive,
@@ -28,6 +46,8 @@ export function usePracticeKeys({
   escape,
   again,
 }: {
+  pages?: boolean;
+  allowTab?: boolean;
   blocked: boolean;
   done: boolean;
   reactive: boolean;
@@ -71,7 +91,16 @@ export function usePracticeKeys({
       target.matches(":focus-visible")
     )
       return;
-    if (key.length !== 1 && key !== "Backspace") return;
+    if (pages && key === "Enter" && target instanceof HTMLButtonElement) return;
+    if (
+      Array.from(key).length !== 1 &&
+      key !== "Backspace" &&
+      !(
+        pages &&
+        (key === "Enter" || (key === "Tab" && allowTab && !event.shiftKey))
+      )
+    )
+      return;
     event.preventDefault();
     // Once typing resumes, the next space belongs to the passage.
     if (target instanceof HTMLButtonElement) target.blur();
@@ -106,17 +135,29 @@ export function usePracticeKeys({
 
 export function VirtualKeyboard({
   pressed,
+  extended = false,
   expected,
   press,
 }: {
   pressed: Pressed;
+  extended?: boolean;
   expected?: string;
   press: (key: string) => void;
 }) {
+  const [shift, setShift] = useState(false);
+  const plain = "\u00601234567890-=[]\\;',./",
+    upper = '~!@#$%^&*()_+{}|:"<>?';
+  const expectedKey =
+    expected && upper.includes(expected)
+      ? plain[upper.indexOf(expected)]
+      : expected === "Backspace" || expected === "Enter"
+        ? expected
+        : expected?.toLowerCase();
   const board = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = board.current!;
     if (
+      extended ||
       !el.animate ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     )
@@ -145,8 +186,14 @@ export function VirtualKeyboard({
       );
       animation.onfinish = animation.oncancel = () => snapshot.remove();
     };
-  }, []);
+  }, [extended]);
   function keycap(key: string) {
+    const symbol =
+      shift && key.length === 1 && key !== " "
+        ? plain.includes(key)
+          ? upper[plain.indexOf(key)]
+          : key.toUpperCase()
+        : key;
     const held = pressed.has(key);
     const state = held
       ? pressed.get(key)
@@ -157,10 +204,16 @@ export function VirtualKeyboard({
       <button
         key={key}
         aria-label={key === " " ? "Space" : key}
-        className={[key === expected ? "expected" : "", state].join(" ").trim()}
-        onClick={() => press(key)}
+        title={extended && key === "Backspace" ? key : undefined}
+        className={[key === expectedKey ? "expected" : "", state]
+          .join(" ")
+          .trim()}
+        onClick={() => {
+          press(symbol);
+          setShift(false);
+        }}
       >
-        {key === " " ? "space" : key === "Backspace" ? "⌫" : key}
+        {key === " " ? "space" : key === "Backspace" ? "⌫" : symbol}
       </button>
     );
   }
@@ -172,14 +225,28 @@ export function VirtualKeyboard({
       role="group"
       aria-label="Virtual keyboard"
     >
-      {rows.map((row) => (
+      {(extended
+        ? [
+            "\u00601234567890-=",
+            rows[0] + "[]\\",
+            rows[1] + ";'",
+            rows[2] + ",./",
+          ]
+        : rows
+      ).map((row) => (
         <div className="row" key={row}>
           {[...row].map(keycap)}
         </div>
       ))}
       <div className="row">
+        {extended && (
+          <button aria-pressed={shift} onClick={() => setShift(!shift)}>
+            Shift
+          </button>
+        )}
         {keycap(" ")}
         {keycap("Backspace")}
+        {extended && keycap("Enter")}
       </div>
     </div>
   );

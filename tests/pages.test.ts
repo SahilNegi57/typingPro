@@ -1,0 +1,161 @@
+import { it, expect } from "vitest";
+import { PageSession } from "../src/pages/engine";
+import { empty, recordProgress } from "../src/pages/storage";
+import {
+  categories,
+  words,
+  normalize,
+  filter,
+  randomPassage,
+  readingDefaults as prefs,
+} from "../src/pages/model";
+import { passages } from "../src/pages/passages";
+import { entries, backup, parseBackup } from "../src/history";
+import { filterReports } from "../src/analytics";
+const custom = { ...passages[0], category: "Custom Text", content: "A!\nB2" };
+it("offers five full passages in every built-in category with unique ids", () => {
+  expect(new Set(passages.map((p) => p.id)).size).toBe(passages.length);
+  for (const c of categories.slice(0, 7))
+    expect(filter(passages, "", c)).toHaveLength(5);
+  for (const p of passages) {
+    expect(words(p.content)).toBeGreaterThanOrEqual(250);
+    expect(p.content.split("\n").length).toBeGreaterThan(2);
+  }
+  expect(
+    filter(passages, "last FERRY", "Short Stories", "Intermediate")[0],
+  ).toBe(passages[0]);
+  expect(
+    randomPassage(
+      passages,
+      passages.slice(1).map((p) => p.id),
+    ),
+  ).toBe(passages[0]);
+});
+it("keeps originals intact and transforms quotes, newlines, spacing, numbers and case independently", () => {
+  const input = "“It’s”  42—yes!\r\n\r\nMy\u00a0test.";
+  expect(normalize(input, prefs)).toBe('"It\'s" 42-yes!\nMy test.');
+  expect(
+    normalize(input, {
+      ...prefs,
+      capitals: false,
+      numbers: false,
+      punctuation: false,
+    }),
+  ).toBe("its yes\nmy test");
+  expect(
+    normalize(input, { ...prefs, quotes: false, dashes: false }),
+  ).toContain("“It’s” 42—yes!");
+});
+it("tracks Enter, uppercase, punctuation, backspace, corrected attempts and completion", () => {
+  const s = new PageSession(custom, prefs, "Complete passage");
+  expect(s.press("a", 0)).toBe(false);
+  s.press("Backspace", 50);
+  s.press("A", 100);
+  s.press("!", 200);
+  s.press("Enter", 300);
+  expect(s.paragraph).toBe(1);
+  s.press("Backspace", 400);
+  expect(s.paragraph).toBe(0);
+  s.press("Enter", 450);
+  s.press("B", 500);
+  s.press("2", 600);
+  expect(s.end).toBe(true);
+  const result = s.complete(600)!;
+  expect(result).toMatchObject({
+    accuracy: 86,
+    hits: 7,
+    errors: 1,
+    wpm: 60,
+    pages: [{ percent: 100, completed: 2, paragraphs: 2 }],
+  });
+  expect(s.complete(700)).toBeUndefined();
+  const reports = entries([result], true);
+  expect(
+    parseBackup(backup({ reports, days: [], legacy: [] })).reports[0],
+  ).toEqual(reports[0]);
+  expect(filterReports(reports, "Pages", "Last 5 tests", 0)).toHaveLength(1);
+  expect(filterReports(reports, "Timed", "Last 5 tests", 0)).toHaveLength(0);
+});
+it("restricts deletion and stops at a missed target", () => {
+  const s = new PageSession(
+    custom,
+    { ...prefs, stop: true, backspace: false, enter: false },
+    60,
+  );
+  s.press("a", 0);
+  expect(s.position).toBe(0);
+  s.press("A", 100);
+  s.press("Backspace", 200);
+  expect(s.position).toBe(1);
+  s.press("!", 300);
+  expect(s.press(" ", 400)).toBe(true);
+});
+it("pauses across a serialized refresh, excludes downtime and resumes after a timeout with fresh scores", () => {
+  const s = new PageSession(custom, prefs, 30);
+  expect(s.complete(0)).toBeUndefined();
+  s.press("A", 500);
+  s.pause(1000);
+  const restored = PageSession.restore(
+    custom,
+    JSON.parse(JSON.stringify(s.snapshot(80000))),
+  );
+  expect(restored.press("!", 80000)).toBeUndefined();
+  restored.resume(90000);
+  restored.press("!", 90200);
+  expect(restored.events[1].delay).toBe(700);
+  expect(restored.press("Enter", 119500)).toBeUndefined();
+  expect(restored.complete(125000)?.duration).toBe(30000);
+  const continued = new PageSession(custom, prefs, 30, restored.position);
+  expect(continued.expected).toBe("Enter");
+  expect(continued.stats(125000).elapsed).toBe(0);
+  expect(new PageSession(custom, prefs, 30).position).toBe(0);
+});
+it("carries Unlimited scoring across passages and excludes time waiting for another", () => {
+  const s = new PageSession({ ...custom, content: "a" }, prefs, "Unlimited");
+  s.press("a", 0);
+  s.pause(100);
+  const next = s.next(custom, 10000);
+  next.press("A", 10200);
+  expect(next.complete(10400)).toMatchObject({
+    hits: 2,
+    errors: 0,
+    duration: 500,
+    pages: [{ finished: true }, { finished: false }],
+  });
+});
+it("keeps partial words separate from character progress and restores a fresh continuation", () => {
+  const passage = { ...custom, content: "One two\nthree" };
+  const shelf = empty();
+  const active = new PageSession(passage, prefs, 30);
+  recordProgress(shelf, active);
+  expect(shelf.activity[passage.id]).toBeUndefined();
+  for (const c of "One t") active.press(c, 100);
+  active.complete(30100);
+  recordProgress(shelf, active);
+  expect(shelf.activity[passage.id]).toMatchObject({
+    percent: 38,
+    remaining: 2,
+    total: 3,
+  });
+  const fresh = new PageSession(passage, prefs, 30, active.position);
+  const next = PageSession.restore(passage, fresh.snapshot(40000));
+  expect(next.id).not.toBe(active.id);
+  expect(next.paused).toBe(false);
+  expect(next.stats(50000)).toEqual({
+    elapsed: 0,
+    errors: 0,
+    wpm: 0,
+    accuracy: 100,
+  });
+  expect(next.press("w", 50000)).toBe(true);
+  expect(next.info()).toMatchObject({ completed: 1, typed: 0 });
+});
+it("can process a long pasted passage without embedding its original text in history", () => {
+  const content = "five ".repeat(11000).trim();
+  const s = new PageSession({ ...custom, content }, prefs, "Complete passage");
+  for (const c of content) s.press(c, s.position * 50);
+  expect(s.end).toBe(true);
+  const r = s.complete(3000000)!;
+  expect(r.pages?.[0].typed).toBe(11000);
+  expect(JSON.stringify(r)).not.toContain(content);
+});

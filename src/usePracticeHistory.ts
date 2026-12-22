@@ -81,10 +81,13 @@ export function usePracticeHistory() {
     };
   }, []);
 
-  function add(result: Result) {
+  function add(result: Result, sessionId?: string) {
+    if (sessionId && current.current.reports.some((r) => r.id === sessionId))
+      return;
     const entry: Entry = {
       ...result,
-      id: crypto.randomUUID?.() ?? Date.now() + "-" + Math.random(),
+      id:
+        sessionId ?? crypto.randomUUID?.() ?? Date.now() + "-" + Math.random(),
     };
     const delta = { ...emptyHistory, reports: [entry] };
     update(merge(delta, current.current));

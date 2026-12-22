@@ -1,3 +1,4 @@
+import { validInfo } from "./pages/model";
 import { day, type Result } from "./Report";
 import { list, read, record } from "./storage";
 import { validRhythm } from "./results/metrics";
@@ -12,12 +13,16 @@ const finite = (n: unknown): n is number =>
   Number.isFinite(n) &&
   n >= 0 &&
   n <= Number.MAX_SAFE_INTEGER;
-const key = (k: unknown) => typeof k === "string" && /^[ -~]$/.test(k);
+const key = (k: unknown) => typeof k === "string" && Array.from(k).length === 1;
 const label = (s: unknown): s is string =>
   typeof s === "string" && s.trim().length > 0 && s.length <= 250;
 export function validReport(v: unknown): v is Result {
   if (
     !record(v) ||
+    (v.pages !== undefined &&
+      (!Array.isArray(v.pages) ||
+        !v.pages.length ||
+        !v.pages.every(validInfo))) ||
     !label(v.date) ||
     !label(v.mode) ||
     !finite(v.duration) ||
@@ -35,10 +40,8 @@ export function validReport(v: unknown): v is Result {
     v.points.length > 60 ||
     !v.points.every(finite) ||
     !Array.isArray(v.weak) ||
-    v.weak.length > 95 ||
     !v.weak.every(key) ||
     !Array.isArray(v.rows) ||
-    v.rows.length > 95 ||
     (v.timestamp !== undefined &&
       (!natural(v.timestamp) || v.timestamp > 8640000000000000)) ||
     (v.id !== undefined && !label(v.id))

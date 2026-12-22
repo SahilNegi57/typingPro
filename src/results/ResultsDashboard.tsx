@@ -86,6 +86,16 @@ function SecondaryMetrics({ r, daily }: { r: Result; daily: number }) {
 }
 
 function modeLabel(r: Result) {
+  if (r.pages) {
+    const limit = /^Pages · (\d+) sec$/.exec(r.mode);
+    if (limit) {
+      const elapsed = timeLabel(r.duration);
+      return Number(limit[1]) * 1000 === r.duration
+        ? r.mode
+        : `Pages · ${elapsed} of ${limit[1]} sec`;
+    }
+    return r.mode + " · " + timeLabel(r.duration);
+  }
   if (r.mode === "Unlimited") return "Unlimited · " + timeLabel(r.duration);
   if (r.mode === "Keys · Unlimited")
     return "Keys · Unlimited · " + timeLabel(r.duration);
@@ -119,6 +129,7 @@ type Props = {
   targeted: (keys: string[]) => void;
   train: () => void;
   again: () => void;
+  resume?: () => void;
   restart?: () => void;
 };
 export function ResultsDashboard({
@@ -128,6 +139,7 @@ export function ResultsDashboard({
   train,
   targeted,
   again,
+  resume,
   restart,
 }: Props) {
   const [detail, show] = useState<Detail | null>(null);
@@ -158,6 +170,20 @@ export function ResultsDashboard({
           <time>{finishedAt(r)}</time>
         </div>
       </div>
+      {r.pages?.map((p, i) => (
+        <div className="page-report" key={i}>
+          <b>{p.title}</b> · {p.category}
+          {p.difficulty !== "Custom" && " · " + p.difficulty}
+          <div>
+            {p.completed}/{p.total} {p.total === 1 ? "word" : "words"} completed
+            {" · "}
+            {p.paragraphs} {p.paragraphs === 1 ? "paragraph" : "paragraphs"}{" "}
+            completed
+            {" · "}
+            {p.percent}% of characters
+          </div>
+        </div>
+      ))}
       <div className="performance">
         <div className="primary-metrics">
           <div title={explanations.wpm}>
@@ -223,18 +249,27 @@ export function ResultsDashboard({
         </button>
       </div>
       <footer className="result-actions">
+        {resume && (
+          <button className="new-test" onClick={resume}>
+            Continue passage <ArrowRight />
+          </button>
+        )}
         <button
-          className="new-test"
-          title="New exercise with the same settings (Enter)"
+          className={resume ? undefined : "new-test"}
+          title={
+            r.pages && restart
+              ? "Choose another passage"
+              : "New exercise with the same settings (Enter)"
+          }
           onClick={again}
         >
-          New Test
-          <ArrowRight />
+          {r.pages && restart ? "New passage" : "New Test"}
+          {!resume && <ArrowRight />}
         </button>
         {restart && (
           <button title="Repeat this exact exercise" onClick={restart}>
             <RotateCcw />
-            Restart
+            {r.pages ? "Restart passage" : "Restart"}
           </button>
         )}
         {eligible && (

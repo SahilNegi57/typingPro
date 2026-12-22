@@ -1,3 +1,4 @@
+import { PagesMode } from "./pages/PagesMode";
 import { dismiss, usePanel } from "./modal";
 import { createRoot } from "react-dom/client";
 import { useEffect, useEffectEvent, useState as state } from "react";
@@ -37,6 +38,8 @@ import {
 import { usePracticeHistory } from "./usePracticeHistory";
 import { ProgressDashboard } from "./progress/ProgressDashboard";
 function App() {
+  const [pages, showPages] = state(false);
+  const [visited, visit] = state(false);
   const [progress, navigate] = state(false);
   const {
     p,
@@ -68,7 +71,7 @@ function App() {
   const config = session.config;
   const { mode } = config;
   const { speed, accuracy, hits, errors, elapsed } = stats;
-  const running = hits > 0 && !selected && !progress;
+  const running = hits > 0 && !selected && !progress && !pages;
   const unlimited = "seconds" in config && config.seconds === null;
   const showKeyboard = p.keyboard && !textOnly;
   const toggleLabel = p.keyboard ? "Hide keyboard" : "Show keyboard";
@@ -76,6 +79,7 @@ function App() {
   function reset(next: Exercise = config, restart = false) {
     if (next.mode === "Keys" && !validKeys(next.drill.keys)) return;
     if (next !== config) remember(next);
+    showPages(false);
     navigate(false);
     replaceSession(new Session(next, session, restart));
   }
@@ -92,7 +96,7 @@ function App() {
 
   function showProgress(show: boolean) {
     if (show) session.pause(performance.now());
-    else session.resume(performance.now());
+    else if (!pages) session.resume(performance.now());
     navigate(show);
     window.scrollTo(0, 0);
   }
@@ -172,13 +176,14 @@ function App() {
   }
 
   const { pressed, clear } = usePracticeKeys({
-    blocked: !!panel || progress,
+    blocked: !!panel || progress || pages,
     done: !!selected,
     reactive: showKeyboard && p.feedback !== "Learning",
     press,
     escape: () => {
       if (panel) closePanel();
       else if (progress) showProgress(false);
+      else if (pages) return;
       else if (textOnly) setTextOnly(false);
     },
     again: () => reset(),
@@ -192,6 +197,22 @@ function App() {
           trigger.current = e.target.closest("button");
       }}
     >
+      {visited && (
+        <PagesMode
+          active={pages && !progress}
+          blocked={!!panel}
+          p={p}
+          set={set}
+          archive={archive}
+          practice={() => {
+            showPages(false);
+            session.resume(performance.now());
+          }}
+          progress={() => showProgress(true)}
+          open={open}
+          train={(keys) => trainWeak(keys)}
+        />
+      )}
       {progress ? (
         <ProgressDashboard
           archive={{
@@ -216,7 +237,7 @@ function App() {
               replaceSession(new Session({ mode: "Time", seconds: 60 }));
           }}
         />
-      ) : (
+      ) : pages ? null : (
         <main
           className={
             p.theme.split(" ")[0] +
@@ -257,6 +278,15 @@ function App() {
                 <strong>TypingPRo</strong>
                 <button className="active" onClick={() => reset()}>
                   Practice
+                </button>
+                <button
+                  onClick={() => {
+                    session.pause(performance.now());
+                    visit(true);
+                    showPages(true);
+                  }}
+                >
+                  Pages
                 </button>
                 {["Progress", "Profiles"].map((t) => (
                   <button

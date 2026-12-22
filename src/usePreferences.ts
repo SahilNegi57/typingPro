@@ -1,3 +1,4 @@
+import { readingDefaults, settings as readingSettings } from "./pages/model";
 import { useState } from "react";
 import { defaultKeys, validKeys, type KeyDrill } from "./practice";
 import { feedbackModes, type Feedback } from "./Keyboard";
@@ -5,6 +6,7 @@ import type { Exercise } from "./session";
 import { list, read, record, save } from "./storage";
 
 export const defaults = {
+  reading: readingDefaults,
   theme: "Alpine Glass",
   sound: "Mechanical",
   volume: 70,
@@ -29,6 +31,7 @@ function settings(value: unknown) {
     return options.find((o) => o === x) ?? fallback;
   }
   return {
+    reading: readingSettings(v.reading),
     theme: choice(
       v.theme,
       ["Alpine Glass", "Midnight", "Dusk"],
