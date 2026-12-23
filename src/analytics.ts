@@ -28,7 +28,9 @@ export function matches(r: Entry, mode: string) {
     case "Timed":
       return timed(r);
     case "Words":
-      return r.mode.startsWith("Words");
+      return r.practice
+        ? r.practice.length === "Word count"
+        : r.mode.startsWith("Words");
     case "Custom keys":
       return r.mode.startsWith("Keys");
     case "Unlimited":

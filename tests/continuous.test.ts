@@ -103,3 +103,36 @@ it("avoids identical refreshes even with repeated random draws when alternatives
     random.mockRestore();
   }
 });
+
+it("keeps line and column through stream cuts, block boundaries, resize and undo", async () => {
+  const { lineIndex, wrap } = await import("../src/Passage");
+  const s = new Session({ mode: "Time", seconds: null });
+  const widths = [16, 60, 67, 88];
+  const indexes = widths.map((width) => lineIndex(s, width));
+  const cols = (text: string, start: number, width: number, at: number) => {
+    const rows = wrap(text, start, width);
+    return at - rows.filter((n) => n <= at).at(-1)!;
+  };
+  let cursor = 0;
+  function check() {
+    const view = s.view();
+    const all = s.blocks.join(" ");
+    widths.forEach((width, i) => {
+      const start = indexes[i](view.offset);
+      expect(cols(view.text, start, width, view.typed.length)).toBe(
+        cols(all, 0, width, cursor),
+      );
+    });
+  }
+  for (; cursor < 1200; cursor++) {
+    check();
+    const view = s.view();
+    s.press(view.text[view.typed.length], cursor);
+  }
+  indexes[1] = lineIndex(s, widths[1]);
+  for (; cursor > 0; cursor--) {
+    check();
+    s.press("Backspace", 2500 - cursor);
+  }
+  check();
+});

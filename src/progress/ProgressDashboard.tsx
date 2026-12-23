@@ -23,6 +23,9 @@ import { ActivityCalendar } from "./ActivityCalendar";
 import { SessionHistory } from "./SessionHistory";
 import { DataManagement } from "./DataManagement";
 import "./progress.css";
+import { categories, levels } from "../training/model";
+import { lengths } from "../training/analytics";
+import { PracticeBreakdown } from "../results/ResultsDashboard";
 
 type Props = {
   archive: ReturnType<typeof usePracticeHistory>;
@@ -45,6 +48,9 @@ export function ProgressDashboard({
   const [mode, setMode] = useState(modes[0]);
   const [range, setRange] = useState(ranges[5]);
   const [requestedDuration, setDuration] = useState(0);
+  const [content, setContent] = useState("");
+  const [difficulty, setDifficulty] = useState("");
+  const [length, setLength] = useState("");
   const { reports, days } = archive;
   const durations = useMemo(
     () =>
@@ -61,8 +67,23 @@ export function ProgressDashboard({
     ? requestedDuration
     : 0;
   const filtered = useMemo(
-    () => filterReports(reports, mode, range, duration),
-    [reports, mode, range, duration],
+    () =>
+      filterReports(
+        reports.filter(
+          (r) =>
+            mode === "Pages" ||
+            ((!content ||
+              (content === "Earlier practice"
+                ? !r.pages && !r.practice
+                : r.practice?.setup.content === content)) &&
+              (!difficulty || r.practice?.setup.difficulty === difficulty) &&
+              (!length || r.practice?.length === length)),
+        ),
+        mode,
+        range,
+        duration,
+      ),
+    [reports, mode, range, duration, content, difficulty, length],
   );
   const activityData = useMemo(() => activity(reports, days), [reports, days]);
   const { stats, compare, keys, messages, recommended } = useMemo(() => {
@@ -76,7 +97,9 @@ export function ProgressDashboard({
       recommended: recommendations(keys),
     };
   }, [filtered]);
-  const filters = [range, mode, duration].join("-");
+  const filters = [range, mode, duration, content, difficulty, length].join(
+    "-",
+  );
   return (
     <main className="progress" inert={blocked}>
       <div className="dash">
@@ -131,6 +154,51 @@ export function ProgressDashboard({
             )}
           </div>
         </div>
+        {mode !== "Pages" && (
+          <div className="tools filters practice-filters">
+            <select
+              aria-label="Content"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+            >
+              <option value="">All content</option>
+              {[...categories, "Earlier practice"].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Difficulty"
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value)}
+            >
+              <option value="">All difficulties</option>
+              {levels.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Practice length"
+              value={length}
+              onChange={(e) => setLength(e.target.value)}
+            >
+              <option value="">All lengths</option>
+              {lengths.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            {(content || difficulty || length) && (
+              <button
+                onClick={() => {
+                  setContent("");
+                  setDifficulty("");
+                  setLength("");
+                }}
+              >
+                Clear practice filters
+              </button>
+            )}
+          </div>
+        )}
         {(archive.warning || warning) && (
           <div className="notice" role="status">
             {archive.warning} {warning && "Preferences could not be saved."}
@@ -154,6 +222,12 @@ export function ProgressDashboard({
           current={activityData.current}
         />
         {mode === "Pages" && <PageStats reports={filtered} />}
+        {filtered.some((r) => r.practice) && (
+          <details className="training-details">
+            <summary>Practice accuracy by character type</summary>
+            <PracticeBreakdown results={filtered} />
+          </details>
+        )}
         <PerformanceChart reports={filtered} key={"chart" + filters} />
         <div className="split">
           <KeyboardHeatmap

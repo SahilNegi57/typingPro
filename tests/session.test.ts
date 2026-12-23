@@ -14,7 +14,9 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async () => new Response());
   vi.stubGlobal("scrollTo", vi.fn());
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  vi.useFakeTimers({
+    toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+  });
   vi.spyOn(performance, "now").mockReturnValue(1000);
   localStorage.clear();
   sessionStorage.clear();
@@ -33,7 +35,13 @@ afterEach(() => {
 
 const text = () => document.querySelector(".copy")!.textContent!;
 function button(name: string) {
-  const b = [...document.querySelectorAll("button")].find(
+  const b = [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      document.querySelector("aside .setup-panel,aside .preferences-panel")
+        ? "aside button"
+        : "button",
+    ),
+  ].find(
     (el) =>
       el.textContent!.trim() === name || el.getAttribute("aria-label") === name,
   );
@@ -42,6 +50,30 @@ function button(name: string) {
 }
 function click(name: string) {
   act(() => button(name).click());
+}
+function toggleKeyboard() {
+  act(() => {
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", code: "KeyK", altKey: true }),
+    );
+  });
+}
+function preference(title: string) {
+  const label = [...document.querySelectorAll("aside label")].find((l) =>
+    l.textContent?.includes(title),
+  )!;
+  return label.querySelector("input")!;
+}
+function textOnly() {
+  click("Settings");
+  const checkbox = preference("Show metrics in Focus Mode");
+  if (checkbox.checked) act(() => checkbox.click());
+  click("Close");
+  click("Focus");
+}
+function openKeys() {
+  click("Content");
+  click("Selected Keys");
 }
 function type(keys: string[]) {
   for (const key of keys) {
@@ -60,15 +92,15 @@ function finishTimed(keys: string[]) {
 }
 
 it("keeps the active keys after Clear, Escape and Restart and rejects empty results", () => {
-  click("Keys");
+  openKeys();
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "7 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   const original = text();
-  click("Keys 25");
+  openKeys();
   click("Clear All");
-  expect(button("Start Practice").disabled).toBe(true);
+  expect(button("Apply and start practice").disabled).toBe(true);
   type(["Escape"]);
   expect(text()).toBe(original);
   click("Restart");
@@ -82,7 +114,7 @@ it("keeps the active keys after Clear, Escape and Restart and rejects empty resu
 });
 
 it("cancels a non-empty edit when the backdrop closes", () => {
-  click("Keys");
+  openKeys();
   click("Clear All");
   act(() =>
     document.querySelector<HTMLButtonElement>("aside .row button")!.click(),
@@ -90,8 +122,8 @@ it("cancels a non-empty edit when the backdrop closes", () => {
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "1 selected",
   );
-  click("Start Practice");
-  click("Keys 25");
+  click("Apply and start practice");
+  openKeys();
   act(() =>
     document
       .querySelector<HTMLButtonElement>("aside .row button:nth-child(2)")!
@@ -103,15 +135,15 @@ it("cancels a non-empty edit when the backdrop closes", () => {
 });
 
 it("discards edits on close and reopens with the last applied configuration", () => {
-  click("Keys");
+  openKeys();
   click("Clear All");
   act(() =>
     document
       .querySelector<HTMLButtonElement>("aside article [aria-label=Close]")!
       .click(),
   );
-  click("Keys");
-  expect(button("Start Practice").disabled).toBe(false);
+  openKeys();
+  expect(button("Apply and start practice").disabled).toBe(false);
   expect(document.querySelectorAll("aside .row .on")).toHaveLength(7);
 });
 
@@ -148,16 +180,16 @@ it("uses the same balanced exercise when training from a historical report", () 
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "5 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   for (const key of "thela") expect(text().split(key).length - 1).toBe(20);
 });
 
 it("records a completed valid custom exercise and keeps the selection on Enter", () => {
-  click("Keys");
+  openKeys();
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "7 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   const original = text();
   type([...original.slice(0, -1)]);
   vi.mocked(performance.now).mockReturnValue(61000);
@@ -203,7 +235,7 @@ const liveErrors = () =>
 it("counts character errors immediately and keeps them after Backspace and corrections", () => {
   const counter = document.querySelector(".metrics .error-count")!;
   expect(counter.previousElementSibling?.textContent).toContain("accuracy");
-  expect(counter.textContent).toBe("0 Errors");
+  expect(counter.textContent).toBe("0 errors");
   expect(counter.querySelector(".has-errors")).toBeNull();
   type(["Shift", "Enter", "Tab", "ArrowLeft", "Backspace", "t"]);
   expect(liveErrors()).toBe(0);
@@ -220,8 +252,8 @@ it("counts character errors immediately and keeps them after Backspace and corre
   type(["Backspace", " "]);
   expect(liveErrors()).toBe(2);
   expect(metrics()).toContain("67%");
-  click("Text Only");
-  expect(document.querySelector(".error-count")).toBeNull();
+  textOnly();
+  expect(document.querySelector("[inert] .error-count")).toBeTruthy();
   type(["!", "Escape"]);
   const errors = liveErrors();
   expect(errors).toBe(3);
@@ -233,21 +265,25 @@ it("resets accumulated errors on restart, refresh and changing drills", () => {
   for (const action of ["Restart", "Refresh"]) {
     type(["!", "!"]);
     expect(liveErrors()).toBe(2);
+    if (action === "Refresh") click("More actions");
     click(action);
     expect(liveErrors()).toBe(0);
   }
   type(["!"]);
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  click("Duration");
   click("Words");
   click("10 words");
+  click("Apply and start practice");
   expect(liveErrors()).toBe(0);
   type(["!"]);
   expect(liveErrors()).toBe(1);
-  click("Keys");
+  openKeys();
   click("10 groups");
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "7 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   expect(liveErrors()).toBe(0);
   type(["!", "Backspace", ...text().slice(0, -1)]);
   expect(liveErrors()).toBe(1);
@@ -260,14 +296,15 @@ it("resets accumulated errors on restart, refresh and changing drills", () => {
 it.each(["Time", "Keys"])(
   "matches the final Unlimited %s report after rapid mistakes",
   (mode) => {
-    click(mode === "Time" ? "Time 1 min" : "Keys");
+    if (mode === "Time") click("Duration");
+    else openKeys();
     click("Unlimited");
     if (mode === "Keys") {
       expect(document.querySelector(".keys-heading")?.textContent).toContain(
         "7 selected",
       );
-      click("Start Practice");
     }
+    click("Apply and start practice");
     act(() => {
       for (let i = 0; i < 10; i++)
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "!" }));
@@ -283,6 +320,7 @@ it.each(["Time", "Keys"])(
 );
 
 it("tracks physical keydown, separate releases and blur with simultaneous right and wrong presses", () => {
+  toggleKeyboard();
   expect(document.querySelector(".board .expected")).toBeNull();
   keyEvent("keydown", "t", "KeyT");
   keyEvent("keydown", "a", "KeyQ");
@@ -307,14 +345,17 @@ it("tracks physical keydown, separate releases and blur with simultaneous right 
 });
 
 it("updates Learning and Both feedback without resetting the session", () => {
-  click("Layout");
+  toggleKeyboard();
+  click("Settings");
+  click("Keyboard");
   click("Learning");
   click("Close");
   expect(cap("t").matches(".expected")).toBe(true);
   type(["x"]);
   expect(cap("h").matches(".expected")).toBe(true);
   expect(document.querySelector(".pressed")).toBeNull();
-  click("Layout");
+  click("Settings");
+  click("Keyboard");
   click("Both");
   click("Close");
   type(["h"]);
@@ -327,11 +368,12 @@ it("updates Learning and Both feedback without resetting the session", () => {
   );
 });
 
-it("expands the passage and keeps input working when the keyboard is hidden, including on reload", async () => {
+it("retains the passage and keeps input working when the keyboard is hidden, including on reload", async () => {
+  toggleKeyboard();
   type(["t"]);
-  click("Hide keyboard");
-  expect(document.querySelector(".copy.expanded")).toBeTruthy();
-  expect(document.querySelector(".board")).toBeNull();
+  toggleKeyboard();
+  expect(document.querySelector(".copy")).toBeTruthy();
+  expect(document.querySelector(".keyboard-slot[inert] .board")).toBeTruthy();
   type(["h"]);
   expect(cursor()).toBe(2);
   expect(JSON.parse(localStorage.getItem("tp:settings")!).keyboard).toBe(false);
@@ -340,16 +382,20 @@ it("expands the passage and keeps input working when the keyboard is hidden, inc
   await act(async () => {
     await import("../src/main");
   });
-  expect(document.querySelector(".board")).toBeNull();
-  click("Show keyboard");
-  expect(document.querySelector(".board")).toBeTruthy();
+  expect(document.querySelector(".keyboard-slot[inert] .board")).toBeTruthy();
+  toggleKeyboard();
+  expect(
+    document.querySelector(".keyboard-slot:not([inert]) .board"),
+  ).toBeTruthy();
 });
 
 it("hides all controls except Exit in Text Only and preserves timing, position and scoring", () => {
   type(["t"]);
-  click("Text Only");
-  expect(document.querySelector("header, footer, .board, .metrics")).toBeNull();
-  expect(document.querySelectorAll("button")).toHaveLength(1);
+  textOnly();
+  expect(document.querySelectorAll(".training [inert]")).toHaveLength(4);
+  expect(document.querySelectorAll("button:not([inert] button)")).toHaveLength(
+    1,
+  );
   type(["x"]);
   vi.mocked(performance.now).mockReturnValue(6000);
   act(() => {
@@ -359,24 +405,24 @@ it("hides all controls except Exit in Text Only and preserves timing, position a
   expect(cursor()).toBe(2);
   expect(metrics()).toContain("00:55");
   expect(metrics()).toContain("50%");
-  click("Text Only");
-  click("Exit Text Only");
+  textOnly();
+  click("Exit focus");
   expect(cursor()).toBe(2);
   finishTimed(["e"]);
   expect(reports()[0]).toMatchObject({ hits: 3, errors: 1, duration: 60000 });
 });
 
 it("selects, clears, resets and edits every preset before starting a custom exercise", () => {
-  click("Keys");
+  openKeys();
   const selected = () =>
     [...document.querySelectorAll("aside .row .on")]
       .map((b) => b.textContent)
       .join("");
   click("Select All");
-  expect(button("Start Practice").disabled).toBe(false);
+  expect(button("Apply and start practice").disabled).toBe(false);
   click("Clear All");
   expect(selected()).toBe("");
-  expect(button("Start Practice").disabled).toBe(true);
+  expect(button("Apply and start practice").disabled).toBe(true);
   click("Random");
   expect(selected().length).toBeGreaterThan(0);
   for (const [preset, keys] of Object.entries({
@@ -397,7 +443,7 @@ it("selects, clears, resets and edits every preset before starting a custom exer
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "10 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   expect(text().split(" ")).toHaveLength(10);
   expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("qasdfghjkl"));
 });
@@ -418,7 +464,7 @@ function setTime(minutes: string, seconds: string) {
 }
 
 it("rejects invalid custom time, isolates inputs, and stops at the precise deadline", () => {
-  click("Time 1 min");
+  click("Duration");
   click("Custom");
   for (const [minutes, seconds] of [
     ["", "2"],
@@ -433,10 +479,10 @@ it("rejects invalid custom time, isolates inputs, and stops at the precise deadl
     ["61", "0"],
   ]) {
     setTime(minutes, seconds);
-    expect(button("Start").disabled).toBe(true);
+    expect(button("Apply and start practice").disabled).toBe(true);
   }
   setTime("60", "0");
-  expect(button("Start").disabled).toBe(false);
+  expect(button("Apply and start practice").disabled).toBe(false);
   setTime("0", "2");
   act(() => {
     document
@@ -444,7 +490,7 @@ it("rejects invalid custom time, isolates inputs, and stops at the precise deadl
       .dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
   });
   expect(cursor()).toBe(0);
-  click("Start");
+  click("Apply and start practice");
   expect(metrics()).toContain("00:02");
   type([text()[0]]);
   vi.mocked(performance.now).mockReturnValue(3001);
@@ -460,24 +506,25 @@ it("rejects invalid custom time, isolates inputs, and stops at the precise deadl
 });
 
 it("does not create analytics for empty Unlimited sessions, Backspace or shortcuts", () => {
-  click("Time 1 min");
+  click("Duration");
   click("Unlimited");
+  click("Apply and start practice");
   type(["Backspace"]);
   act(() => {
     window.dispatchEvent(
       new KeyboardEvent("keydown", { key: "r", ctrlKey: true }),
     );
   });
-  expect(button("Finish").disabled).toBe(true);
-  click("Finish");
+  expect(() => button("Finish")).toThrow("Missing button Finish");
   expect(cursor()).toBe(0);
   for (const key of ["reports", "history", "days"])
     expect(localStorage.getItem("tp:" + key)).toBeNull();
 });
 
 it("finishes Unlimited with live stats and the normal results dashboard", () => {
-  click("Time 1 min");
+  click("Duration");
   click("Unlimited");
+  click("Apply and start practice");
   type([...text().slice(0, 5)]);
   vi.mocked(performance.now).mockReturnValue(6000);
   act(() => {
@@ -499,14 +546,14 @@ it("finishes Unlimited with live stats and the normal results dashboard", () => 
 it.each(["30 sec", "Unlimited"])(
   "uses only the selected keys in %s and preserves the drill on refresh",
   (duration) => {
-    click("Keys");
+    openKeys();
     click("Bottom Row");
     if (duration === "30 sec") click("Time");
     click(duration);
     expect(document.querySelector(".keys-heading")?.textContent).toContain(
       "7 selected",
     );
-    click("Start Practice");
+    click("Apply and start practice");
     const original = text();
     type(["!", "x"]);
     click("Restart");
@@ -514,9 +561,13 @@ it.each(["30 sec", "Unlimited"])(
     expect(cursor()).toBe(0);
     expect(metrics()).toContain("100%");
     expect(metrics()).toContain("0 WPM");
+    click("More actions");
     click("Refresh");
     expect(text()).not.toBe(original);
-    expect(button("Keys " + duration)).toBeTruthy();
+    expect(button("Duration").textContent).toContain(
+      duration === "30 sec" ? "30s" : duration,
+    );
+    expect(button("Content").textContent).toContain("Selected Keys");
     expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("zxcvbnm"));
     type([text()[0]]);
     vi.mocked(performance.now).mockReturnValue(32000);
@@ -534,12 +585,13 @@ it("restarts the exact timed passage and refreshes with a different opening", ()
   click("Restart");
   expect(text()).toBe(first);
   expect(cursor()).toBe(0);
+  click("More actions");
   click("Refresh");
   expect(text()).not.toBe(first);
 });
 
 it("applies custom timing to a key selection and cancels later changes to both", () => {
-  click("Keys");
+  openKeys();
   click("Top Row");
   click("Time");
   click("Custom");
@@ -547,18 +599,19 @@ it("applies custom timing to a key selection and cancels later changes to both",
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "10 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   const first = text();
   type([first[0]]);
-  click("Keys 01:15");
+  openKeys();
   click("Bottom Row");
   click("Groups");
   click("250 groups");
   click("Close");
   expect(cursor()).toBe(1);
   expect(metrics()).toContain("01:15");
+  click("More actions");
   click("Refresh");
-  expect(button("Keys 01:15")).toBeTruthy();
+  expect(button("Duration").textContent).toContain("01:15");
   expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("qwertyuiop"));
   type([text()[0]]);
   vi.mocked(performance.now).mockReturnValue(76000);
@@ -590,12 +643,14 @@ it("loads existing settings and older profiles without losing progress or histor
   await act(async () => {
     await import("../src/main");
   });
-  expect(document.querySelector(".board")).toBeNull();
+  expect(document.querySelector(".keyboard-slot[inert] .board")).toBeTruthy();
   type(["t"]);
   click("Profiles");
   click("Old");
   expect(cursor()).toBe(1);
-  expect(document.querySelector(".board")).toBeTruthy();
+  expect(
+    document.querySelector(".keyboard-slot:not([inert]) .board"),
+  ).toBeTruthy();
   expect(JSON.parse(localStorage.getItem("tp:settings")!)).toMatchObject({
     ...old,
     keyboard: true,
@@ -608,7 +663,7 @@ it("loads existing settings and older profiles without losing progress or histor
 });
 
 it("scores a batch of keydowns without dropping input and exits Text Only on timeout", () => {
-  click("Text Only");
+  textOnly();
   act(() => {
     for (const key of "the lake")
       window.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -647,42 +702,46 @@ it("restores spacing practice until a custom key selection replaces it", async (
   click("Practise Missed Keys");
   await reload();
   expect(text()).toMatch(/^[a-z]{1,2}( [a-z]{1,2}){24}$/);
-  click("Keys 25");
+  openKeys();
   click("Bottom Row");
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "7 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   await reload();
   expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("zxcvbnm"));
 });
 
 it("restores drill choices and Text Only independently of live input", async () => {
-  click("Keys");
+  openKeys();
   click("Bottom Row");
   click("100 groups");
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "7 selected",
   );
-  click("Start Practice");
-  click("Layout");
+  click("Apply and start practice");
+  click("Settings");
+  click("Keyboard");
   click("Both");
+  click("Show keyboard");
   click("Close");
-  click("Text Only");
+  textOnly();
   type(["a"]);
   await reload();
   expect(cursor()).toBe(0);
-  click("Exit Text Only");
-  expect(button("Keys 100")).toBeTruthy();
+  click("Exit focus");
+  expect(button("Duration").textContent).toContain("100 groups");
   expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("zxcvbnm"));
   expect(document.querySelector(".expected")).toBeTruthy();
+  click("Duration");
   click("Time");
   click("Custom");
   setTime("2", "17");
-  click("Start");
+  click("Apply and start practice");
   await reload();
   expect(metrics()).toContain("02:17");
-  click("Keys");
+  openKeys();
+  click("Groups");
   expect(button("100 groups").getAttribute("aria-pressed")).toBe("true");
 });
 it("validates stored settings field by field without writing defaults during hydration", async () => {
@@ -701,10 +760,10 @@ it("validates stored settings field by field without writing defaults during hyd
   localStorage.setItem("tp:profiles", "{}");
   await reload();
   expect(localStorage.getItem("tp:settings")).toBe(saved);
-  expect(button("Keys 25")).toBeTruthy();
-  expect(button("Show keyboard")).toBeTruthy();
-  expect(button("Sound · Silent")).toBeTruthy();
-  expect(button("Alpine Glass")).toBeTruthy();
+  expect(button("Duration").textContent).toContain("25 groups");
+  expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
+  expect(button("Sound").title).toContain("Silent");
+  expect(button("Theme").title).toContain("Alpine Glass");
 });
 
 it("shows a dedicated empty dashboard and resumes the exact timed session", () => {
@@ -753,7 +812,7 @@ it("starts a real targeted session from multiple heatmap keys", () => {
   expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("zq"));
 });
 it("uses historical attempts to recommend and practise eligible letters", () => {
-  click("Keys");
+  openKeys();
   click("Clear All");
   act(() =>
     document.querySelector<HTMLButtonElement>("aside .row button")!.click(),
@@ -763,7 +822,7 @@ it("uses historical attempts to recommend and practise eligible letters", () => 
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "1 selected",
   );
-  click("Start Practice");
+  click("Apply and start practice");
   finishTimed(Array(12).fill("!"));
   click("Progress");
   const heading = document.querySelector(".summit em")!.textContent!;
@@ -791,7 +850,7 @@ it("protects existing data on a quota failure and keeps the result available for
 });
 
 it("clears history only with confirmation and preserves preferences", async () => {
-  click("Hide keyboard");
+  toggleKeyboard();
   finishTimed(["t"]);
   click("Progress");
   const confirm = vi
@@ -807,20 +866,20 @@ it("clears history only with confirmation and preserves preferences", async () =
   expect(document.querySelector(".history-records tbody tr")).toBeNull();
   expect(reports()).toHaveLength(0);
   await reload();
-  expect(button("Show keyboard")).toBeTruthy();
+  expect(document.querySelector(".keyboard-slot:not([inert])")).toBeTruthy();
   click("Progress");
   expect(document.querySelector(".history-records tbody tr")).toBeNull();
 });
 
 it("resets all saved choices without removing reports", async () => {
-  click("Keys");
+  openKeys();
   click("Select All");
   click("Unlimited");
   expect(document.querySelector(".keys-heading")?.textContent).toContain(
     "26 selected",
   );
-  click("Start Practice");
-  click("Hide keyboard");
+  click("Apply and start practice");
+  toggleKeyboard();
   type(["a"]);
   click("Finish");
   click("New Test");
@@ -828,10 +887,10 @@ it("resets all saved choices without removing reports", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   click("Reset preferences");
   await reload();
-  expect(button("Time 1 min")).toBeTruthy();
-  expect(button("Hide keyboard")).toBeTruthy();
-  click("Keys");
-  expect(button("Start Practice")).toBeTruthy();
+  expect(button("Duration").textContent).toContain("60s");
+  expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
+  openKeys();
+  expect(button("Apply and start practice")).toBeTruthy();
   click("Close");
   click("Progress");
   expect(document.querySelectorAll(".history-records tbody tr")).toHaveLength(
@@ -1026,7 +1085,7 @@ it("renders older historical results without inventing cumulative data", async (
 it("keeps draft limits and keys between segments, discards on cancel", () => {
   type(["t"]);
   const original = text();
-  click("Keys");
+  openKeys();
   click("Top Row");
   click("100 groups");
   click("Time");
@@ -1044,11 +1103,11 @@ it("keeps draft limits and keys between segments, discards on cancel", () => {
   ).toEqual(["1", "14"]);
   expect(document.querySelectorAll(".keys-panel .row .on")).toHaveLength(10);
   click("Clear All");
-  expect(button("Start Practice").disabled).toBe(true);
+  expect(button("Apply and start practice").disabled).toBe(true);
   click("Cancel");
   expect(text()).toBe(original);
   expect(cursor()).toBe(1);
-  click("Keys");
+  openKeys();
   expect(document.querySelectorAll(".keys-panel .row .on")).toHaveLength(7);
 });
 it("groups repeated errors and toggles individual graph series without hiding everything", () => {
@@ -1116,16 +1175,16 @@ it("shares session selections across key views and starts a drill without anothe
   );
 });
 it("retains the last custom key timer after starting unlimited and reloading", async () => {
-  click("Keys");
+  openKeys();
   click("Time");
   click("Custom");
   setTime("1", "23");
-  click("Start Practice");
-  click("Keys 01:23");
+  click("Apply and start practice");
+  openKeys();
   click("Unlimited");
-  click("Start Practice");
+  click("Apply and start practice");
   await reload();
-  click("Keys Unlimited");
+  openKeys();
   act(() =>
     document
       .querySelector<HTMLButtonElement>(
@@ -1154,6 +1213,150 @@ async function openPages() {
   await act(async () => button("Pages").click());
   expect(document.querySelector(".pg-caret")?.textContent).toBeTruthy();
 }
+it("previews changes separately, protects active input and excludes the setup pause", () => {
+  type(["t", "h"]);
+  vi.mocked(performance.now).mockReturnValue(3000);
+  click("Content");
+  click("Sentences");
+  expect(document.querySelector(".sample")?.textContent).toBeTruthy();
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  vi.mocked(performance.now).mockReturnValue(71000);
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  click("Apply and start practice");
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(cursor()).toBe(2);
+  expect(localStorage.getItem("tp:practice")).toBeNull();
+  click("Cancel");
+  type(["e"]);
+  expect(cursor()).toBe(3);
+  expect(metrics()).toContain("00:58");
+  click("Content");
+  click("Sentences");
+  const sample = document.querySelector(".sample")!.textContent!;
+  confirm.mockReturnValue(true);
+  click("Apply and start practice");
+  expect(text()).toBe(sample);
+  expect(cursor()).toBe(0);
+  expect(reports()).toHaveLength(0);
+});
+it("keeps one-round pangrams, verifies coverage and stores capital accuracy", async () => {
+  click("Content");
+  click("Pangrams");
+  const list = document.querySelector<HTMLSelectElement>(".setup select")!;
+  act(() => {
+    list.value = "0";
+    list.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  click("Apply and start practice");
+  await reload();
+  expect(text()).toBe("The quick brown fox jumps over the lazy dog.");
+  expect(document.querySelector(".coverage")).toBeNull();
+  type(["t"]);
+  expect(liveErrors()).toBe(1);
+  toggleKeyboard();
+  type(["Backspace"]);
+  click("Shift");
+  click("t");
+  expect(document.querySelector(".coverage")).toBeNull();
+  toggleKeyboard();
+  toggleKeyboard();
+  click("Focus");
+  type(["h", "Escape"]);
+  expect(cursor()).toBe(2);
+  type([...text().slice(2)]);
+  expect(reports()[0].practice).toMatchObject({
+    length: "One round",
+    complete: true,
+    covered: "abcdefghijklmnopqrstuvwxyz",
+    capitals: { total: 2, bad: 1 },
+  });
+  expect(document.querySelector(".training-details")?.textContent).toContain(
+    "26/26",
+  );
+  click("Restart");
+  expect(document.querySelector(".coverage")).toBeNull();
+});
+it("shows shifted symbols, distinguishes physical feedback and practises only missed symbols", () => {
+  click("Content");
+  click("Symbols");
+  click("Apply and start practice");
+  toggleKeyboard();
+  keyEvent("keydown", "Shift", "ShiftLeft");
+  expect(cap("1").textContent).toBe("!");
+  keyEvent("keydown", "!", "Digit1");
+  expect(cap("1").matches(".pressed")).toBe(true);
+  keyEvent("keyup", "!", "Digit1");
+  keyEvent("keyup", "Shift", "ShiftLeft");
+  expect(cap("1").textContent).toBe("1");
+  type(["x", "x"]);
+  click("Finish");
+  const weak = reports()[0].weak;
+  click("Practise missed symbols");
+  expect([...text()].every((c) => c === " " || weak.includes(c))).toBe(true);
+  expect(document.querySelector(".coverage")).toBeNull();
+});
+it("saves practice choices in new profiles and restores custom frequencies without restoring input", async () => {
+  click("Difficulty");
+  click("Custom");
+  const slider = document.querySelector<HTMLInputElement>(
+    '[aria-label="Numbers frequency"]',
+  )!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(slider, "100");
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  click("Apply and start practice");
+  click("Profiles");
+  vi.spyOn(window, "prompt").mockReturnValue("Training");
+  click("Save current settings");
+  click("Close");
+  click("Difficulty");
+  click("Easy");
+  click("Apply and start practice");
+  await reload();
+  click("Profiles");
+  click("Training");
+  expect(button("Difficulty").textContent).toContain("Custom");
+  expect(text().split(" ")[1]).toMatch(/^\d+$/);
+  expect(
+    JSON.parse(localStorage.getItem("tp:practice")!).setup.rules.numberRate,
+  ).toBe(100);
+  expect(cursor()).toBe(0);
+});
+it("applies a custom group count and a real manual finish without inventing an eligible record", () => {
+  click("Content");
+  click("Numbers");
+  click("Apply and start practice");
+  click("Duration");
+  click("Groups");
+  click("Custom");
+  const field = document.querySelector<HTMLInputElement>(".chips input")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(field, "13");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  click("Apply and start practice");
+  expect(text().split(" ")).toHaveLength(13);
+  type([...text().slice(0, 5)]);
+  click("Finish");
+  expect(reports()[0].practice.complete).toBe(false);
+  expect(document.querySelector(".training-details")?.textContent).toContain(
+    "Number accuracy 100%",
+  );
+  click("Change difficulty");
+  click("Advanced");
+  click("Apply and start practice");
+  expect(button("Difficulty").textContent).toContain("Advanced");
+  expect(reports()).toHaveLength(1);
+});
 it("recovers the tab checkpoint if the last Pages write was interrupted", async () => {
   await openPages();
   type(["T", "h"]);
@@ -1318,4 +1521,179 @@ it("saves, renames and deletes custom material with confirmation and keeps draft
     JSON.parse(localStorage.getItem("tp:pages-shelf")!).custom,
   ).toHaveLength(0);
   expect(reports()).toHaveLength(0);
+});
+
+const active = () => document.querySelector("main.training")!;
+const pointer = () =>
+  act(() => {
+    window.dispatchEvent(new Event("pointermove"));
+  });
+const advance = (ms: number) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+
+it("fades on accepted input and restores controls on mouse movement, Tab and idle without pausing", () => {
+  const stage = document.querySelector(".copy");
+  expect(document.querySelector(".type-hint")?.textContent).toBe(
+    "Start typing to begin.",
+  );
+  expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
+  type(["t"]);
+  expect(document.querySelector(".type-hint")?.textContent).toBe("");
+  expect(active().matches(".quiet")).toBe(true);
+  expect(document.querySelector(".practice-bar[inert]")).toBeTruthy();
+  expect(document.querySelector(".stat-slot[inert]")).toBeNull();
+  expect(active().matches(".cursor-hidden")).toBe(false);
+  advance(400);
+  expect(active().matches(".cursor-hidden")).toBe(true);
+  pointer();
+  expect(active().matches(".quiet,.cursor-hidden")).toBe(false);
+  type(["h", "Tab"]);
+  expect(active().matches(".quiet")).toBe(false);
+  type(["e"]);
+  advance(1450);
+  type([" "]);
+  advance(500);
+  expect(active().matches(".quiet")).toBe(true);
+  vi.mocked(performance.now).mockReturnValue(4000);
+  advance(1300);
+  expect(active().matches(".quiet,.cursor-hidden")).toBe(false);
+  expect(metrics()).toContain("00:57");
+  expect(cursor()).toBe(4);
+  expect(document.querySelector(".copy")).toBe(stage);
+  expect(document.querySelector(".caret")?.textContent).toBe("l");
+});
+
+it("keeps manual focus independent of auto focus and restores the normal keyboard on Escape", () => {
+  toggleKeyboard();
+  type(["t"]);
+  pointer();
+  click("Focus");
+  expect(active().matches(".immersed")).toBe(true);
+  expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
+  expect(document.querySelector(".stat-slot[inert]")).toBeNull();
+  type(["h"]);
+  pointer();
+  advance(2000);
+  expect(active().matches(".immersed")).toBe(true);
+  type(["Escape"]);
+  expect(active().matches(".immersed")).toBe(false);
+  expect(document.querySelector(".keyboard-slot[inert]")).toBeNull();
+  expect(cursor()).toBe(2);
+  click("Settings");
+  type(["Escape"]);
+  expect(document.querySelector("aside")).toBeNull();
+  expect(cursor()).toBe(2);
+});
+
+it("loads legacy Text Only read-only, retaining keyboard and fixed size preferences", async () => {
+  const old = JSON.stringify({ textOnly: true, mode: "Time", seconds: 30 });
+  localStorage.setItem("tp:practice", old);
+  localStorage.setItem(
+    "tp:settings",
+    JSON.stringify({ keyboard: true, size: 36 }),
+  );
+  await reload();
+  expect(localStorage.getItem("tp:practice")).toBe(old);
+  expect(active().matches(".immersed")).toBe(true);
+  expect(document.querySelector(".stat-slot[inert]")).toBeTruthy();
+  expect(document.querySelector<HTMLElement>(".copy")?.style.fontSize).toBe(
+    "36px",
+  );
+  type(["t", "Escape"]);
+  expect(cursor()).toBe(1);
+  expect(document.querySelector(".keyboard-slot[inert]")).toBeNull();
+  expect(metrics()).toContain("00:30");
+  await reload();
+  expect(active().matches(".immersed")).toBe(false);
+});
+
+it("persists auto focus opt-out, keyboard guidance, metrics and appearance", async () => {
+  click("Settings");
+  act(() => preference("Fade controls").click());
+  click("Keyboard");
+  click("Show keyboard");
+  act(() => preference("Finger colours").click());
+  click("Statistics");
+  act(() => preference("WPM").click());
+  click("Appearance");
+  click("Dusk");
+  click("Close");
+  await reload();
+  type(["t"]);
+  expect(active().matches(".Dusk:not(.quiet)")).toBe(true);
+  expect(document.querySelector(".finger-guide")?.textContent).toContain(
+    "Right index finger",
+  );
+  expect(metrics()).not.toContain("WPM");
+  expect(cursor()).toBe(1);
+});
+
+it("preserves typing through pause, cancelling Keys, resume and repeated keyboard toggles", () => {
+  type(["t", "h"]);
+  pointer();
+  click("More actions");
+  click("Pause");
+  vi.mocked(performance.now).mockReturnValue(71000);
+  click("Keys");
+  click("Home Row");
+  type(["Escape", "e"]);
+  advance(160);
+  expect(cursor()).toBe(2);
+  click("Resume");
+  for (let n = 0; n < 6; n++) toggleKeyboard();
+  type(["e"]);
+  expect(cursor()).toBe(3);
+  expect(metrics()).toContain("01:00");
+  expect(reports()).toHaveLength(0);
+});
+
+it("opens the original dashboard once on counted completion even in a batch of key events", () => {
+  click("Duration");
+  click("Words");
+  click("10 words");
+  click("Apply");
+  click("Focus");
+  const words = text();
+  expect(words.split(" ")).toHaveLength(10);
+  type([words[0]]);
+  vi.mocked(performance.now).mockReturnValue(4000);
+  act(() => {
+    for (const key of words.slice(1) + "zzz")
+      window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+  });
+  advance(5000);
+  expect(reports()).toHaveLength(1);
+  expect(reports()[0].hits).toBe(words.length);
+  expect(
+    document.querySelector(".training,.quiet,.immersed,.cursor-hidden"),
+  ).toBeNull();
+  expect(document.querySelector(".report [role=slider]")).toBeTruthy();
+  expect(document.querySelector(".report")!.textContent).toContain(
+    "How Scores Work",
+  );
+});
+
+it("picks a level, selected keys and duration through the compact controls", () => {
+  click("Difficulty");
+  expect(document.querySelectorAll(".levels button")).toHaveLength(6);
+  click("Intermediate");
+  expect(document.querySelectorAll(".sample")).toHaveLength(1);
+  click("Apply");
+  click("Keys");
+  click("Left Hand");
+  click("Time");
+  click("30 sec");
+  click("Apply");
+  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(button("Duration").textContent).toBe("30s");
+  expect(text()).toMatch(/^[qwertasdfgzxcvb ]+$/i);
+  type([text()[0]]);
+  advance(400);
+  vi.mocked(performance.now).mockReturnValue(31000);
+  advance(2000);
+  expect(document.querySelector(".report")).toBeTruthy();
+  expect(document.querySelector(".quiet,.cursor-hidden")).toBeNull();
+  expect(reports()).toHaveLength(1);
 });

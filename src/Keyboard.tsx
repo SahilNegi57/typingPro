@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useState,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { useEffect, useEffectEvent, useState, memo } from "react";
 import { rows } from "./practice";
 
 export const feedbackModes = ["Reactive", "Learning", "Both"] as const;
@@ -56,6 +50,14 @@ export function usePracticeKeys({
   again: () => void;
 }) {
   const [pressed, setPressed] = useState<Pressed>(empty);
+  const [modifiers, setModifiers] = useState({ shift: false, caps: false });
+  function modifiersFor(e: KeyboardEvent) {
+    const shift = e.shiftKey || (e.key === "Shift" && e.type === "keydown");
+    const caps = e.getModifierState("CapsLock");
+    setModifiers((old) =>
+      old.shift === shift && old.caps === caps ? old : { shift, caps },
+    );
+  }
   const clear = () => setPressed(empty);
   useEffect(() => {
     if (blocked || done || !reactive) clear();
@@ -81,6 +83,7 @@ export function usePracticeKeys({
         target.closest("input, textarea, select, [contenteditable]"))
     )
       return;
+    modifiersFor(event);
     if (done) {
       if (key === "Enter" && !(target instanceof HTMLButtonElement)) again();
       return;
@@ -113,6 +116,7 @@ export function usePracticeKeys({
 
   useEffect(() => {
     function keyup(event: KeyboardEvent) {
+      modifiersFor(event);
       const id = physicalKey(event);
       setPressed((held) => {
         if (!held.has(id)) return held;
@@ -121,30 +125,57 @@ export function usePracticeKeys({
         return remaining;
       });
     }
+    function blur() {
+      clear();
+      setModifiers({ shift: false, caps: false });
+    }
     window.addEventListener("keydown", keydown);
     window.addEventListener("keyup", keyup);
-    window.addEventListener("blur", clear);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", keydown);
       window.removeEventListener("keyup", keyup);
-      window.removeEventListener("blur", clear);
+      window.removeEventListener("blur", blur);
     };
   }, []);
-  return { pressed, clear };
+  return { pressed, clear, modifiers };
 }
 
-export function VirtualKeyboard({
+const fingers = [
+  ["Left little finger", "`1qaz"],
+  ["Left ring finger", "2wsx"],
+  ["Left middle finger", "3edc"],
+  ["Left index finger", "45rtfgvb"],
+  ["Right index finger", "67yuhjnm"],
+  ["Right middle finger", "8ik,"],
+  ["Right ring finger", "9ol."],
+  ["Right little finger", "0-=p[]\\;'/"],
+  ["Either thumb", " "],
+];
+const zone = (key: string) =>
+  fingers.findIndex(([, keys]) => keys.includes(key));
+
+export const VirtualKeyboard = memo(function VirtualKeyboard({
   pressed,
   extended = false,
+  guidance = false,
+  hints = true,
+  modifiers,
   expected,
   press,
 }: {
   pressed: Pressed;
   extended?: boolean;
+  guidance?: boolean;
+  hints?: boolean;
+  modifiers?: { shift: boolean; caps: boolean };
   expected?: string;
   press: (key: string) => void;
 }) {
-  const [shift, setShift] = useState(false);
+  const [virtualShift, setShift] = useState(false);
+  const [virtualCaps, setCaps] = useState(false);
+  const shift = virtualShift || !!modifiers?.shift;
+  const caps = virtualCaps || !!modifiers?.caps;
   const plain = "\u00601234567890-=[]\\;',./",
     upper = '~!@#$%^&*()_+{}|:"<>?';
   const expectedKey =
@@ -153,43 +184,16 @@ export function VirtualKeyboard({
       : expected === "Backspace" || expected === "Enter"
         ? expected
         : expected?.toLowerCase();
-  const board = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = board.current!;
-    if (
-      extended ||
-      !el.animate ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    return () => {
-      // Fade an inert snapshot so input and passage layout update immediately.
-      const rect = el.getBoundingClientRect();
-      const snapshot = el.cloneNode(true) as HTMLDivElement;
-      snapshot.inert = true;
-      snapshot.setAttribute("aria-hidden", "true");
-      Object.assign(snapshot.style, {
-        position: "fixed",
-        left: rect.left + "px",
-        top: rect.top + "px",
-        width: rect.width + "px",
-        animation: "none",
-        pointerEvents: "none",
-      });
-      document.body.append(snapshot);
-      const animation = snapshot.animate(
-        [
-          { opacity: 1 },
-          { opacity: 0, transform: "translateY(12px) scale(.985)" },
-        ],
-        { duration: 210, easing: "ease-out" },
-      );
-      animation.onfinish = animation.oncancel = () => snapshot.remove();
-    };
-  }, [extended]);
+  const needsShift =
+    !!expected &&
+    (/^[a-z]$/i.test(expected)
+      ? caps !== /[A-Z]/.test(expected)
+      : upper.includes(expected));
   function keycap(key: string) {
     const symbol =
-      shift && key.length === 1 && key !== " "
+      (/[a-z]/.test(key) ? shift !== caps : shift) &&
+      key.length === 1 &&
+      key !== " "
         ? plain.includes(key)
           ? upper[plain.indexOf(key)]
           : key.toUpperCase()
@@ -204,8 +208,10 @@ export function VirtualKeyboard({
       <button
         key={key}
         aria-label={key === " " ? "Space" : key}
-        title={extended && key === "Backspace" ? key : undefined}
-        className={[key === expectedKey ? "expected" : "", state]
+        title={key === "Backspace" ? key : undefined}
+        data-symbol={symbol}
+        data-zone={guidance ? zone(key) : undefined}
+        className={[hints && key === expectedKey ? "expected" : "", state]
           .join(" ")
           .trim()}
         onClick={() => {
@@ -219,12 +225,19 @@ export function VirtualKeyboard({
   }
 
   return (
-    <div
-      ref={board}
-      className="board"
-      role="group"
-      aria-label="Virtual keyboard"
-    >
+    <div className="board" role="group" aria-label="Virtual keyboard">
+      {guidance && (
+        <div className="finger-guide">
+          {expectedKey ? (
+            <>
+              {fingers[zone(expectedKey)]?.[0]} · {needsShift && "Shift + "}
+              {expected === " " ? "Space" : expected}
+            </>
+          ) : (
+            "\u00a0"
+          )}
+        </div>
+      )}
       {(extended
         ? [
             "\u00601234567890-=",
@@ -239,15 +252,29 @@ export function VirtualKeyboard({
         </div>
       ))}
       <div className="row">
-        {extended && (
-          <button aria-pressed={shift} onClick={() => setShift(!shift)}>
+        {(extended || modifiers) && (
+          <button
+            aria-pressed={shift}
+            className={hints && needsShift ? "expected" : ""}
+            onClick={() => setShift(!virtualShift)}
+          >
             Shift
+          </button>
+        )}
+        {modifiers && (
+          <button
+            title="Caps Lock"
+            aria-label="Caps Lock"
+            aria-pressed={caps}
+            onClick={() => setCaps(!virtualCaps)}
+          >
+            Caps
           </button>
         )}
         {keycap(" ")}
         {keycap("Backspace")}
-        {extended && keycap("Enter")}
+        {extended && !modifiers && keycap("Enter")}
       </div>
     </div>
   );
-}
+});

@@ -1,83 +1,186 @@
-import { memo, useCallback, useLayoutEffect, useRef } from "react";
-import type { PassageView } from "./session";
+import {
+  memo,
+  useLayoutEffect,
+  useRef,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
+import type { PassageView, Session } from "./session";
+import { rounds } from "./training/model";
+import type { defaults } from "./usePreferences";
+
+// Keep the separating space on its own word's line, including its error mark.
+function nextLine(text: string, start: number, columns: number) {
+  const space = text.lastIndexOf(" ", start + columns - 1);
+  return space < start ? start + columns : space + 1;
+}
+
+// Session.view() trims its prefix at word boundaries, which need not be
+// line boundaries. Index whole lines in the append-only stream so the same
+// character always wraps at the same column, even on reverse traversal.
+export function lineIndex(session: Session, columns: number) {
+  const starts = [0];
+  let row = 0,
+    block = 0,
+    base = 0;
+  let text = session.blocks[0];
+  return (offset: number) => {
+    if (rounds(session.setup.content)) return 0;
+    while (row && starts[row - 1] >= offset) row--;
+    while (starts[row] < offset) {
+      if (row === starts.length - 1) {
+        // Only join a short trailing fragment to the next block.
+        while (
+          starts[row] - base + columns >= text.length &&
+          block + 1 < session.blocks.length
+        ) {
+          text = text.slice(starts[row] - base) + " " + session.blocks[++block];
+          base = starts[row];
+        }
+        starts.push(base + nextLine(text, starts[row] - base, columns));
+      }
+      row++;
+    }
+    return starts[row] - offset;
+  };
+}
+
+export function wrap(text: string, start: number, columns: number) {
+  const rows: number[] = [];
+  while (start < text.length) {
+    rows.push(start);
+    if (start + columns >= text.length) break;
+    start = nextLine(text, start, columns);
+  }
+  return rows;
+}
+
+const Line = memo(function Line({
+  text,
+  typed,
+  active,
+}: {
+  text: string;
+  typed: string;
+  active: boolean;
+}) {
+  return (
+    <div className="passage-line">
+      {[...text].map((c, i) => (
+        <span
+          key={i}
+          className={
+            i < typed.length
+              ? typed[i] === c
+                ? "right"
+                : "wrong"
+              : active && i === typed.length
+                ? "caret"
+                : ""
+          }
+        >
+          {c}
+        </span>
+      ))}
+      {active && (
+        <div
+          aria-hidden
+          className="typing-pointer"
+          style={{ transform: "translateX(" + typed.length + "ch)" }}
+        />
+      )}
+    </div>
+  );
+});
 
 export const Passage = memo(function Passage({
   view,
-  size,
-  expanded,
-  textOnly,
+  session,
+  preferences: p,
 }: {
   view: PassageView;
-  size: number;
-  expanded: boolean;
-  textOnly: boolean;
+  session: Session;
+  preferences: typeof defaults;
 }) {
-  const copy = useRef<HTMLDivElement>(null);
-  const previousTop = useRef<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
+  const [columns, resize] = useState(60);
   useLayoutEffect(() => {
-    const el = copy.current!;
-    const top = el.getBoundingClientRect().top;
-    if (
-      previousTop.current !== null &&
-      el.animate &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      el.animate(
-        [
-          {
-            transform: "translateY(" + (previousTop.current - top) + "px)",
-            opacity: 0.7,
-          },
-          { transform: "none", opacity: 1 },
-        ],
-        { duration: 220, easing: "ease-out" },
-      );
+    function fit() {
+      const width = measure.current!.getBoundingClientRect().width;
+      if (width)
+        resize(
+          Math.max(1, Math.floor((box.current!.clientWidth * 100) / width)),
+        );
     }
-    previousTop.current = top;
-    const measure = () => {
-      previousTop.current = el.getBoundingClientRect().top;
-    };
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [expanded, textOnly]);
-  const current = useRef<HTMLSpanElement>(null);
-  const align = useCallback(() => {
-    const el = current.current;
-    if (el?.parentElement) el.parentElement.scrollTop = el.offsetTop;
-  }, []);
-  useLayoutEffect(align, [align, view, size, expanded]);
+    fit();
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    observer?.observe(box.current!);
+    observer?.observe(measure.current!);
+    return () => observer?.disconnect();
+  }, [p.font, p.size, p.responsiveSize]);
+
+  const { text, typed, offset } = view;
+  const firstLine = useMemo(
+    () => lineIndex(session, columns),
+    [session, columns],
+  );
+  const start = firstLine(offset);
+  const rows = wrap(text, start, columns);
+  const active = rows.filter((i) => i <= typed.length).length - 1;
+  const scroll = Math.max(0, active - 1);
+  const track = useRef<HTMLDivElement>(null);
+  // Translate only for actual line changes. Re-basing the DOM window and
+  // reflowing after a resize must be instantaneous.
   useLayoutEffect(() => {
-    window.addEventListener("resize", align);
-    return () => window.removeEventListener("resize", align);
-  }, [align]);
+    track.current!.classList.remove("moving");
+    // A single animation frame can run before the new transform is painted.
+    // Leave transitions off for that paint, including when reversing a cut.
+    let id = window.requestAnimationFrame?.(() => {
+      id = window.requestAnimationFrame(() =>
+        track.current?.classList.add("moving"),
+      );
+    });
+    return () => {
+      if (id !== undefined) window.cancelAnimationFrame(id);
+    };
+  }, [session, offset, columns, p.line]);
 
   return (
     <div
-      ref={copy}
-      className={expanded ? "copy expanded" : "copy"}
+      tabIndex={0}
+      className="copy"
       aria-label="Typing passage"
-      style={{ fontSize: "min(" + size + "px, 5vw)" }}
+      ref={box}
+      data-caret={p.caret}
+      style={
+        {
+          fontSize: p.responsiveSize ? undefined : p.size,
+          fontFamily: p.font + ", 'Liberation Mono', monospace",
+          lineHeight: p.line / 100,
+          "--upcoming": p.upcoming,
+          "--correct": p.correct,
+          "--wrong": p.wrong,
+        } as CSSProperties
+      }
     >
-      {[...view.text].map((c, index) => {
-        const caret = index === view.typed.length;
-        return (
-          <span
-            key={view.offset + index}
-            ref={caret ? current : null}
-            className={
-              caret
-                ? "caret"
-                : index >= view.typed.length
-                  ? ""
-                  : view.typed[index] === c
-                    ? "right"
-                    : "wrong"
-            }
-          >
-            {c}
-          </span>
-        );
-      })}
+      <div className="measure" aria-hidden ref={measure} />
+      <div
+        ref={track}
+        className="passage-track"
+        style={{ transform: "translateY(-" + scroll + "lh)" }}
+      >
+        {rows.map((i, n) => (
+          <Line
+            key={offset + i}
+            active={n === active}
+            text={text.slice(i, rows[n + 1])}
+            typed={typed.slice(i, rows[n + 1])}
+          />
+        ))}
+      </div>
     </div>
   );
 });

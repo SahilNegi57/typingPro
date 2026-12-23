@@ -1,40 +1,37 @@
 import { PagesMode } from "./pages/PagesMode";
 import { dismiss, usePanel } from "./modal";
 import { createRoot } from "react-dom/client";
-import { useEffect, useEffectEvent, useState as state } from "react";
 import {
-  Mountain,
-  ChartNoAxesColumn,
-  Maximize,
-  Minimize,
-  SlidersHorizontal,
-  Timer,
-  AlignLeft,
-  Keyboard,
-  KeyboardOff,
-  Volume2,
-  PanelsTopLeft,
-  RotateCcw,
-  RefreshCw,
-  ChevronDown,
-  X,
-  Flag,
-} from "lucide-react";
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState as state,
+} from "react";
+import { Mountain, ChartNoAxesColumn, Minimize, X } from "lucide-react";
+import { useTypingFocus } from "./training/useTypingFocus";
+import { PracticeSettings } from "./training/Settings";
+import { Controls, PracticeHeader } from "./training/Controls";
+import {
+  rounds,
+  unit,
+  standard,
+  defaultRules,
+  symbols,
+  punctuation,
+} from "./training/model";
+import { practiceInfo, special } from "./training/analytics";
 import { click, validKeys, type KeyDrill } from "./practice";
-import { PracticeOptions } from "./PracticeOptions";
-import { feedbackModes, usePracticeKeys, VirtualKeyboard } from "./Keyboard";
+import { PracticeOptions, setupPanels } from "./PracticeOptions";
+import { usePracticeKeys, VirtualKeyboard } from "./Keyboard";
 import { Passage } from "./Passage";
 import { clock, limitLabel, Session, type Exercise } from "./session";
 import "./style.css";
+import "./training/practice.css";
 import { Report, report, type Result } from "./Report";
 import { drillSignature } from "./results/metrics";
 
-import {
-  defaults,
-  exercise,
-  usePreferences,
-  wordCounts,
-} from "./usePreferences";
+import { defaults, exercise, usePreferences, initial } from "./usePreferences";
 import { usePracticeHistory } from "./usePracticeHistory";
 import { ProgressDashboard } from "./progress/ProgressDashboard";
 function App() {
@@ -47,15 +44,43 @@ function App() {
     profiles,
     saveProfile,
     practice,
+    persist,
     remember,
-    setTextOnly,
+    setFocus,
     warning,
     resetPreferences,
   } = usePreferences();
-  const { keys: activeKeys, textOnly } = practice;
+  const { keys: activeKeys, focus } = practice;
   const [panel, open] = state("");
+  const [paused, setPaused] = state(false);
+  const recorded = useRef<Session | null>(null);
+  const configuring = setupPanels.includes(panel) || panel === "Keys";
+  function configure(name: string) {
+    if (name === "Content" || name === "Keys")
+      setDraft({ keys: activeKeys, strategy: "custom" });
+    if (setupPanels.includes(name) || name === "Keys") {
+      const now = performance.now();
+      if (!session.done && session.expired(now)) return finish(now);
+      session.pause(now);
+    }
+    open(name);
+  }
+  function approve() {
+    return (
+      !session.events.length ||
+      session.done ||
+      confirm(
+        "Start a new practice session? Your current attempt will be discarded.",
+      )
+    );
+  }
   const { ref, trigger } = usePanel(panel);
-  const closePanel = () => dismiss(ref.current, () => open(""));
+  const closePanel = () =>
+    dismiss(ref.current, () => {
+      if (configuring && !progress && !pages && !paused)
+        session.resume(performance.now());
+      open("");
+    });
   const archive = usePracticeHistory();
   const { days } = archive;
   const [session, setSession] = state(() => new Session(exercise(practice)));
@@ -71,10 +96,35 @@ function App() {
   const config = session.config;
   const { mode } = config;
   const { speed, accuracy, hits, errors, elapsed } = stats;
-  const running = hits > 0 && !selected && !progress && !pages;
-  const unlimited = "seconds" in config && config.seconds === null;
-  const showKeyboard = p.keyboard && !textOnly;
-  const toggleLabel = p.keyboard ? "Hide keyboard" : "Show keyboard";
+  const practicing = !selected && !progress && !pages;
+  const running = hits > 0 && practicing && !paused;
+  const showKeyboard = focus ? p.focusKeyboard : p.keyboard;
+  const showStats =
+    p.stats &&
+    (!focus || p.focusStats) &&
+    (p.timer || p.wpm || p.accuracy || p.errors);
+  const auto = useTypingFocus(
+    practicing && !panel && !paused,
+    !focus && p.automaticFocus,
+    () =>
+      set(
+        focus
+          ? { ...p, focusKeyboard: !p.focusKeyboard }
+          : { ...p, keyboard: !p.keyboard },
+      ),
+  );
+  const hidden = focus || auto.quiet;
+  function pause() {
+    const now = performance.now();
+    if (session.expired(now)) return finish(now);
+    if (paused) session.resume(now);
+    else session.pause(now);
+    setPaused(!paused);
+    open("");
+  }
+  function retry(same: boolean) {
+    if (!p.confirmRestart || approve()) reset(config, same);
+  }
 
   function reset(next: Exercise = config, restart = false) {
     if (next.mode === "Keys" && !validKeys(next.drill.keys)) return;
@@ -85,6 +135,9 @@ function App() {
   }
 
   function replaceSession(fresh: Session) {
+    recorded.current = null;
+    auto.restore();
+    setPaused(false);
     setSession(fresh);
     setView(fresh.view());
     setStats(fresh.stats(0));
@@ -96,11 +149,25 @@ function App() {
 
   function showProgress(show: boolean) {
     if (show) session.pause(performance.now());
-    else if (!pages) session.resume(performance.now());
+    else if (!pages && !paused) session.resume(performance.now());
     navigate(show);
     window.scrollTo(0, 0);
   }
 
+  function targeted(keys: string[]) {
+    const chars = keys.filter(special);
+    if (!chars.length) return trainWeak(keys);
+    const rules = {
+      ...defaultRules,
+      marks: chars.filter((k) => punctuation.includes(k)).join(""),
+      symbols: chars.filter((k) => symbols.includes(k)).join(""),
+    };
+    reset({
+      mode: "Words",
+      count: 25,
+      setup: { ...standard, content: "Symbols", difficulty: "Custom", rules },
+    });
+  }
   function trainWeak(weak: string[], preview = false) {
     const keys = weak.filter((key) => /^[a-z]$/.test(key)).join("");
     if (!keys) {
@@ -120,10 +187,19 @@ function App() {
   }
 
   function finish(now: number) {
-    if (selected || !session.events.length || !session.blocks[0].trim()) return;
+    if (
+      recorded.current === session ||
+      selected ||
+      !session.events.length ||
+      !session.blocks[0].trim()
+    )
+      return;
+    recorded.current = session;
+    const metadata = practiceInfo(session, now);
     session.done = true;
+    auto.restore();
     open("");
-    if (textOnly) setTextOnly(false);
+    if (focus) setFocus(false);
     const { elapsed, speed, accuracy } = session.stats(now);
     const result: Result = {
       ...report(
@@ -135,6 +211,7 @@ function App() {
       ),
       rhythm: session.rhythm(now),
       drill: drillSignature(config),
+      practice: metadata,
     };
     archive.add(result);
     selectResult(result);
@@ -156,27 +233,33 @@ function App() {
       setStats(next);
   });
   useEffect(() => {
-    if (!running) return;
+    if (!running || configuring) return;
     const id = setInterval(tick, 80);
     return () => clearInterval(id);
-  }, [running, session]);
+  }, [running, session, configuring]);
 
   function press(key: string) {
-    if (panel || selected) return;
+    if (panel || selected || paused) return;
     const now = performance.now();
     const ok = session.press(key, now);
     if (ok === undefined) return;
     void click(p.sound, key, p.volume);
     if (session.done) finish(now);
     else {
+      if (session.events.length) auto.typed();
       setView(session.view());
       setStats(session.stats(now));
     }
     return ok;
   }
 
-  const { pressed, clear } = usePracticeKeys({
-    blocked: !!panel || progress || pages,
+  const input = useRef(press);
+  useLayoutEffect(() => {
+    input.current = press;
+  });
+  const [virtualPress] = state(() => (key: string) => input.current(key));
+  const { pressed, clear, modifiers } = usePracticeKeys({
+    blocked: !!panel || progress || pages || paused,
     done: !!selected,
     reactive: showKeyboard && p.feedback !== "Learning",
     press,
@@ -184,7 +267,7 @@ function App() {
       if (panel) closePanel();
       else if (progress) showProgress(false);
       else if (pages) return;
-      else if (textOnly) setTextOnly(false);
+      else if (focus) setFocus(false);
     },
     again: () => reset(),
   });
@@ -193,8 +276,14 @@ function App() {
     <div
       className="app-shell"
       onClickCapture={(e) => {
-        if (!panel && e.target instanceof Element)
-          trigger.current = e.target.closest("button");
+        if (!panel && e.target instanceof Element) {
+          const clicked = e.target.closest("button");
+          // Pointer users may need to type a space immediately after closing a panel.
+          trigger.current =
+            e.detail && clicked?.closest(".training")
+              ? document.querySelector<HTMLElement>(".training .copy")
+              : clicked;
+        }
       }}
     >
       {visited && (
@@ -206,7 +295,7 @@ function App() {
           archive={archive}
           practice={() => {
             showPages(false);
-            session.resume(performance.now());
+            if (!paused) session.resume(performance.now());
           }}
           progress={() => showProgress(true)}
           open={open}
@@ -234,17 +323,37 @@ function App() {
           reset={() => {
             resetPreferences();
             if (!hits && !selected)
-              replaceSession(new Session({ mode: "Time", seconds: 60 }));
+              replaceSession(new Session(exercise(initial)));
           }}
         />
       ) : pages ? null : (
         <main
           className={
             p.theme.split(" ")[0] +
-            (textOnly ? " text-only" : "") +
-            (selected ? " results-page" : "")
+            (selected
+              ? " results-page"
+              : " training" +
+                (focus ? " immersed" : auto.quiet ? " quiet" : "") +
+                (auto.hidden ? " cursor-hidden" : ""))
           }
-          style={{ backgroundColor: "rgba(0,10,23," + p.dim / 100 + ")" }}
+          data-background={selected ? undefined : p.background}
+          data-keycaps={selected ? undefined : p.keycaps}
+          style={
+            selected
+              ? { backgroundColor: "rgba(0,10,23," + p.dim / 100 + ")" }
+              : ({
+                  "--dim": p.dim / 100,
+                  "--extra": p.focusDim / 100,
+                } as React.CSSProperties)
+          }
+          onMouseDownCapture={(e) => {
+            if (
+              !selected &&
+              e.target instanceof Element &&
+              e.target.closest(".practice-bar button,.board button,.exit")
+            )
+              e.preventDefault();
+          }}
           onClickCapture={(e) => {
             if (!selected && e.detail && e.target instanceof Element)
               e.target.closest("button")?.blur();
@@ -273,198 +382,150 @@ function App() {
               </button>
             </header>
           ) : (
-            !textOnly && (
-              <header inert={!!panel}>
-                <strong>TypingPRo</strong>
-                <button className="active" onClick={() => reset()}>
-                  Practice
-                </button>
-                <button
-                  onClick={() => {
-                    session.pause(performance.now());
-                    visit(true);
-                    showPages(true);
-                  }}
-                >
-                  Pages
-                </button>
-                {["Progress", "Profiles"].map((t) => (
-                  <button
-                    key={t}
-                    onClick={() =>
-                      t === "Progress" ? showProgress(true) : open(t)
-                    }
-                  >
-                    {t}
-                  </button>
-                ))}
-                <button className="theme" onClick={() => open("Theme")}>
-                  {p.theme}
-                  <ChevronDown />
-                </button>
-                {!selected && (
-                  <button
-                    onClick={() => setTextOnly(true)}
-                    title="Text Only · Escape to exit"
-                  >
-                    <Maximize />
-                    Text Only
-                  </button>
-                )}
-                <button onClick={() => open("Customize")}>
-                  <SlidersHorizontal />
-                  Customize
-                </button>
-              </header>
-            )
+            <PracticeHeader
+              p={p}
+              inert={hidden || !!panel}
+              open={open}
+              focus={() => setFocus(true)}
+              pages={() => {
+                session.pause(performance.now());
+                visit(true);
+                showPages(true);
+              }}
+              progress={() => showProgress(true)}
+            />
           )}
           {selected && archive.warning && (
             <div role="status">{archive.warning}</div>
           )}
           <section inert={!!panel} className={!showKeyboard ? "centered" : ""}>
-            {p.stats && !selected && !textOnly && (
-              <div className="glass metrics">
-                <span>
-                  {"count" in config ? (
-                    <>
-                      <b>
-                        {stats.groups}/{config.count}
-                      </b>{" "}
-                      {mode === "Keys" ? "groups" : "words"}
-                    </>
-                  ) : config.seconds === null ? (
-                    <>
-                      <b>{clock(Math.floor(elapsed / 1000))}</b> elapsed
-                    </>
-                  ) : (
-                    <>
-                      <b>
-                        {clock(config.seconds - Math.floor(elapsed / 1000))}
-                      </b>{" "}
-                      left
-                    </>
+            {!selected && (
+              <div className="stat-slot" inert={!showStats}>
+                <div className="glass metrics">
+                  {p.timer && (
+                    <span className={"count" in config ? "count" : "time"}>
+                      {"count" in config ? (
+                        <>
+                          <b
+                            style={{
+                              minWidth: config.one
+                                ? undefined
+                                : String(config.count).length * 2 + 1 + "ch",
+                            }}
+                          >
+                            {config.one
+                              ? "1"
+                              : (rounds(session.setup.content)
+                                  ? session.round
+                                  : stats.groups) +
+                                "/" +
+                                config.count}
+                          </b>{" "}
+                          {config.one
+                            ? "round"
+                            : unit(session.setup.content, config.count)}
+                        </>
+                      ) : config.seconds === null ? (
+                        <>
+                          <b>{clock(Math.floor(elapsed / 1000))}</b> elapsed
+                        </>
+                      ) : (
+                        <>
+                          <b>
+                            {clock(config.seconds - Math.floor(elapsed / 1000))}
+                          </b>{" "}
+                          left
+                        </>
+                      )}
+                    </span>
                   )}
-                </span>
-                <span>
-                  <b>{speed}</b> WPM
-                </span>
-                <span>
-                  <b>{accuracy}%</b> accuracy
-                </span>
-                <span className="error-count">
-                  <b key={errors} className={errors ? "has-errors" : ""}>
-                    {errors}
-                  </b>{" "}
-                  Errors
-                </span>
+                  {p.wpm && (
+                    <span>
+                      <b>{speed}</b> WPM
+                    </span>
+                  )}
+                  {p.accuracy && (
+                    <span className="accuracy">
+                      <b>{accuracy}%</b> accuracy
+                    </span>
+                  )}
+                  {p.errors && (
+                    <span className="error-count">
+                      <b className={errors ? "has-errors" : ""}>{errors}</b>{" "}
+                      errors
+                    </span>
+                  )}
+                </div>
               </div>
             )}
             {selected ? (
               <Report
                 r={selected}
-                targeted={(keys) => trainWeak(keys)}
+                targeted={targeted}
                 days={days}
                 history={archive.loading ? [] : archive.reports}
                 restart={() => reset(config, true)}
+                difficulty={() => configure("Difficulty")}
                 again={() => reset()}
                 train={() => trainWeak(selected.weak)}
               />
             ) : (
               <>
-                <Passage
-                  view={view}
-                  size={p.size}
-                  expanded={!showKeyboard}
-                  textOnly={textOnly}
-                />
-                {showKeyboard && (
-                  <VirtualKeyboard
-                    pressed={pressed}
-                    expected={
-                      p.feedback === "Reactive"
-                        ? undefined
-                        : view.text[view.typed.length]
-                    }
-                    press={press}
-                  />
-                )}
+                <div className="practice-stage">
+                  <Passage session={session} view={view} preferences={p} />
+                  <div className="type-hint">
+                    {paused
+                      ? "Paused"
+                      : session.betweenRounds && p.instructions
+                        ? "Press Space for the next round."
+                        : (session.source ??
+                          (!hits && p.instructions && !focus
+                            ? "Start typing to begin."
+                            : ""))}
+                  </div>
+                </div>
+                <div
+                  className="train-fold keyboard-slot"
+                  data-hidden={!showKeyboard}
+                  inert={!showKeyboard || paused}
+                >
+                  <div>
+                    <VirtualKeyboard
+                      extended={!p.lettersOnly}
+                      guidance={p.guidance}
+                      hints={p.feedback !== "Reactive"}
+                      pressed={pressed}
+                      modifiers={modifiers}
+                      expected={
+                        !showKeyboard ||
+                        (p.feedback === "Reactive" && !p.guidance)
+                          ? undefined
+                          : view.text[view.typed.length]
+                      }
+                      press={virtualPress}
+                    />
+                  </div>
+                </div>
               </>
             )}
           </section>
-          {!textOnly && !selected && (
-            <footer
-              className="glass"
-              aria-label="Practice controls"
-              inert={!!panel}
-            >
-              {["Time", "Words", "Keys", "Sound", "Layout"].map((m, j) => {
-                const Icon = [
-                  Timer,
-                  AlignLeft,
-                  Keyboard,
-                  Volume2,
-                  PanelsTopLeft,
-                ][j];
-                return (
-                  <button
-                    key={m}
-                    className={mode === m ? "selected" : ""}
-                    onClick={() => {
-                      if (m === "Keys")
-                        setDraft({ keys: activeKeys, strategy: "custom" });
-                      open(m);
-                    }}
-                  >
-                    <Icon />
-                    {m}{" "}
-                    {m === "Sound"
-                      ? "· " + p.sound
-                      : mode === m
-                        ? limitLabel(config)
-                        : ""}
-                  </button>
-                );
-              })}
-              <div className="actions">
-                <button
-                  aria-label={toggleLabel}
-                  title={toggleLabel}
-                  onClick={() => set({ ...p, keyboard: !p.keyboard })}
-                >
-                  {p.keyboard ? <KeyboardOff /> : <Keyboard />}
-                </button>
-                <button
-                  aria-label="Restart"
-                  title="Restart this exact passage"
-                  onClick={() => reset(config, true)}
-                >
-                  <RotateCcw />
-                </button>
-                <button
-                  aria-label="Refresh"
-                  title="Refresh with a new passage"
-                  onClick={() => reset()}
-                >
-                  <RefreshCw />
-                </button>
-                {unlimited && (
-                  <button
-                    className="on"
-                    disabled={!hits}
-                    onClick={() => finish(performance.now())}
-                  >
-                    <Flag /> Finish
-                  </button>
-                )}
-              </div>
-            </footer>
+          {!selected && (
+            <Controls
+              session={session}
+              open={configure}
+              inert={hidden || !!panel}
+              restart={() => retry(true)}
+              finish={() => finish(performance.now())}
+              paused={paused}
+              resume={pause}
+            />
           )}
-          {textOnly && (
+          {focus && !selected && (
             <button
               className="exit"
-              aria-label="Exit Text Only"
-              title="Exit Text Only (Escape)"
-              onClick={() => setTextOnly(false)}
+              aria-label="Exit focus"
+              title="Return to practice (Esc)"
+              onClick={() => setFocus(false)}
             >
               <Minimize /> Esc
             </button>
@@ -482,13 +543,15 @@ function App() {
             className={
               panel === "Review"
                 ? "review-panel"
-                : panel === "Keys"
-                  ? "keys-panel"
-                  : undefined
+                : configuring
+                  ? "keys-panel setup-panel"
+                  : practicing
+                    ? "preferences-panel"
+                    : undefined
             }
             onClick={(e) => e.stopPropagation()}
           >
-            {panel !== "Keys" && (
+            {!configuring && (
               <>
                 <button
                   autoFocus
@@ -509,131 +572,61 @@ function App() {
             {panel === "Review" && review && (
               <Report
                 r={review}
-                targeted={(keys) => trainWeak(keys)}
+                targeted={targeted}
                 days={days}
                 again={() => reset()}
                 train={() => trainWeak(review.weak, true)}
               />
             )}
-            {panel === "Words" &&
-              wordCounts.map((count) => (
-                <button
-                  key={count}
-                  onClick={() => reset({ mode: "Words", count })}
-                >
-                  {count} words
-                </button>
-              ))}
-            {(panel === "Time" || panel === "Keys") && (
+            {configuring && (
               <PracticeOptions
-                key={panel}
                 panel={panel}
+                practice={practice}
                 initial={draft}
+                session={session}
                 cancel={closePanel}
-                groups={practice.groups}
-                keyTime={practice.lastKeyTime}
-                config={
-                  draft.strategy === "weak" && panel === "Keys"
-                    ? { mode: "Keys", count: 25, drill: draft }
-                    : exercise(practice, panel)
-                }
-                apply={reset}
+                apply={(preview) => {
+                  if (approve()) {
+                    remember(preview.config);
+                    showPages(false);
+                    navigate(false);
+                    replaceSession(preview);
+                  }
+                }}
               />
             )}
-            {["Sound", "Customize"].includes(panel) && (
-              <>
-                <h3>Keystroke sound</h3>
-                <p>
-                  Mechanical uses Holy Panda recordings. Select a sound to
-                  preview it.
-                </p>
-                <label>
-                  Volume {p.volume}%{" "}
-                  <input
-                    type="range"
-                    value={p.volume}
-                    onChange={(e) => set({ ...p, volume: +e.target.value })}
-                  />
-                </label>
-                <br />
-                {["Mechanical", "Silent", "Creamy", "Thock", "Clicky"].map(
-                  (sound) => (
+            {["Sound", "Theme", "Settings", "More actions"].includes(panel) &&
+              (!practicing && panel === "Theme" ? (
+                <>
+                  <h3>Appearance</h3>
+                  {["Alpine Glass", "Midnight", "Dusk"].map((theme) => (
                     <button
-                      key={sound}
-                      className={p.sound === sound ? "on" : ""}
-                      onClick={() => {
-                        set({ ...p, sound });
-                        void click(sound, "a", p.volume);
-                      }}
+                      key={theme}
+                      className={p.theme === theme ? "on" : ""}
+                      onClick={() => set({ ...p, theme })}
                     >
-                      {sound}
+                      {theme}
                     </button>
-                  ),
-                )}
-              </>
-            )}
-            {["Theme", "Customize"].includes(panel) && (
-              <>
-                <h3>Appearance</h3>
-                {["Alpine Glass", "Midnight", "Dusk"].map((theme) => (
-                  <button
-                    key={theme}
-                    className={p.theme === theme ? "on" : ""}
-                    onClick={() => set({ ...p, theme })}
-                  >
-                    {theme}
-                  </button>
-                ))}
-              </>
-            )}
-            {["Layout", "Customize"].includes(panel) && (
-              <>
-                <h3>Keyboard feedback</h3>
-                {feedbackModes.map((feedback) => (
-                  <button
-                    key={feedback}
-                    aria-pressed={p.feedback === feedback}
-                    className={p.feedback === feedback ? "on" : ""}
-                    onClick={() => set({ ...p, feedback })}
-                  >
-                    {feedback}
-                  </button>
-                ))}
-                <p>Reactive shows your presses. Learning marks the next key.</p>
-                <h3>Layout</h3>
-                <button onClick={() => set({ ...p, keyboard: !p.keyboard })}>
-                  Keyboard · {p.keyboard ? "On" : "Off"}
-                </button>
-                <button onClick={() => set({ ...p, stats: !p.stats })}>
-                  Stats · {p.stats ? "On" : "Off"}
-                </button>
-                <p>
-                  Text size{" "}
-                  <input
-                    type="range"
-                    aria-label="Text size"
-                    min="22"
-                    max="52"
-                    value={p.size}
-                    onChange={(e) => set({ ...p, size: +e.target.value })}
-                  />
-                </p>
-                <p>
-                  Dim background{" "}
-                  <input
-                    type="range"
-                    aria-label="Dim background"
-                    max="90"
-                    value={p.dim}
-                    onChange={(e) => set({ ...p, dim: +e.target.value })}
-                  />
-                </p>
-                <button onClick={() => set(defaults)}>Reset settings</button>
-              </>
-            )}
+                  ))}
+                </>
+              ) : (
+                <PracticeSettings
+                  panel={panel}
+                  p={p}
+                  set={set}
+                  customize={() => configure("Custom rules")}
+                  refresh={() => retry(false)}
+                  pause={pause}
+                  paused={paused}
+                  started={!!hits}
+                />
+              ))}
             {panel === "Profiles" && (
               <>
-                <p>Save your appearance, layout and sound on this device.</p>
+                <p>
+                  Save appearance, sound, layout and practice choices on this
+                  device.
+                </p>
                 <button
                   className="on"
                   onClick={() => {
@@ -647,6 +640,11 @@ function App() {
                   <button
                     key={v.name}
                     onClick={() => {
+                      if (v.practice && !pages) {
+                        if (!approve()) return;
+                        persist({ ...v.practice, focus: false });
+                        replaceSession(new Session(exercise(v.practice)));
+                      }
                       set({ ...defaults, ...v.p });
                       open("");
                     }}

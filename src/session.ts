@@ -1,13 +1,16 @@
 import { passage, timeBlock, type KeyDrill } from "./practice";
 import type { Hit } from "./Report";
 import { collectRhythm, speed } from "./results/metrics";
+import { generator, quoteSource } from "./training/generate";
+import { rounds, standard, type Setup } from "./training/model";
 
 // A null duration is unlimited. Counted exercises never have a duration.
 type Timing = { seconds: number | null };
-export type Exercise =
+export type Exercise = { setup?: Setup; one?: boolean } & (
   | ({ mode: "Time" } & Timing)
   | { mode: "Words"; count: number }
-  | ({ mode: "Keys"; drill: KeyDrill } & ({ count: number } | Timing));
+  | ({ mode: "Keys"; drill: KeyDrill } & ({ count: number } | Timing))
+);
 
 export function clock(seconds: number) {
   const padded = (n: number) => String(n).padStart(2, "0");
@@ -21,6 +24,7 @@ export function duration(n: number | null) {
 }
 
 export function limitLabel(config: Exercise) {
+  if (config.one) return "One round";
   return "count" in config ? String(config.count) : duration(config.seconds);
 }
 
@@ -51,6 +55,25 @@ export type PassageView = {
 // Keep generated blocks for exact restart and backtracking. Only inspect the
 // current block and its neighbours while typing, regardless of session length.
 export class Session {
+  readonly covered = new Set<string>();
+  readonly missed = new Set<string>();
+  readonly capitals = { total: 0, bad: 0 };
+  readonly setup: Setup;
+  private readonly stream: (count: number) => string;
+  private readonly roundLimit: number;
+  get round() {
+    return this.block + 1;
+  }
+  get source() {
+    return quoteSource.get(this.blocks[this.block]);
+  }
+  get betweenRounds() {
+    return (
+      rounds(this.setup.content) &&
+      !this.done &&
+      this.position === this.blocks[this.block].length
+    );
+  }
   readonly events: Hit[] = [];
   private readonly removedCorrect: number[] = [];
   readonly blocks: string[];
@@ -71,6 +94,22 @@ export class Session {
     previous?: Session,
     restart = false,
   ) {
+    this.setup = config.setup ?? {
+      ...standard,
+      content: config.mode === "Keys" ? "Selected Keys" : "Common Words",
+    };
+    this.roundLimit =
+      "seconds" in config
+        ? Infinity
+        : rounds(this.setup.content)
+          ? config.count
+          : 1;
+    this.stream = generator(
+      this.setup,
+      config.mode === "Keys" ? config.drill : undefined,
+      Math.random,
+      previous?.blocks[0],
+    );
     this.durationMs =
       "seconds" in config && config.seconds !== null
         ? config.seconds * 1000
@@ -78,21 +117,44 @@ export class Session {
     this.blocks =
       restart && previous
         ? previous.blocks.slice()
-        : [generate(config, previous?.blocks[0])];
-    if ("seconds" in config && this.blocks.length === 1) this.extend();
+        : [this.generate(previous?.blocks[0])];
+    if (restart && previous && rounds(this.setup.content))
+      for (const _ of this.blocks) this.stream(1);
+    if (this.blocks.length === 1 && this.roundLimit > 1) this.extend();
   }
 
+  private generate(previous?: string) {
+    if (!this.config.setup) return generate(this.config, previous);
+    if (
+      !previous &&
+      this.config.mode === "Time" &&
+      this.setup.content === "Common Words" &&
+      this.setup.difficulty === "Beginner"
+    )
+      return timeBlock();
+    const count = this.config.one
+      ? 10
+      : "count" in this.config
+        ? this.config.count
+        : 50;
+    return this.stream(count);
+  }
   private extend() {
-    this.blocks.push(generate(this.config, this.blocks.at(-1)));
+    if (this.blocks.length < this.roundLimit)
+      this.blocks.push(this.generate(this.blocks.at(-1)));
   }
 
   view(): PassageView {
     const current = this.blocks[this.block];
-    const prefix = this.block
-      ? this.blocks[this.block - 1].slice(-160) + " "
-      : "";
+    // Keep attribution and the visible prompt in sync across round boundaries.
+    const prompt = rounds(this.setup.content);
+    const prefix =
+      this.block && !prompt
+        ? this.blocks[this.block - 1].slice(-160) + " "
+        : "";
     const suffix = this.blocks[this.block + 1];
-    const context = prefix + current + (suffix ? " " + suffix : "");
+    const context =
+      prefix + current + (suffix ? (prompt ? " " : " " + suffix) : "");
     const cursor = prefix.length + this.position;
     const cut =
       cursor < 300
@@ -172,14 +234,25 @@ export class Session {
     if (key.length !== 1) return;
     const target = this.expected();
     const ok = key === target;
+    if (/^[a-z]$/i.test(target)) {
+      (ok ? this.covered : this.missed).add(target.toLowerCase());
+      if (/[A-Z]/.test(target)) {
+        this.capitals.total++;
+        if (!ok) this.capitals.bad++;
+      }
+    }
     this.events.push({
-      key: target,
+      key: target.toLowerCase(),
       ok,
       delay: this.start === null ? null : now - this.last,
       ms: this.elapsed(now),
     });
     this.last = now;
     this.start ??= now;
+    if (!ok && this.setup.strict) {
+      this.errors++;
+      return false;
+    }
     if (key !== " " && (!this.typed.length || this.typed.at(-1) === " "))
       this.groups++;
     this.typed.push(key);
@@ -188,7 +261,7 @@ export class Session {
 
     this.position++;
     const length = this.blocks[this.block].length;
-    if ("count" in this.config) {
+    if (this.round === this.roundLimit) {
       this.done = this.position === length;
     } else if (this.position > length) {
       // The inter-block space is a normal scored character.

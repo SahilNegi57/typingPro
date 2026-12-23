@@ -31,6 +31,39 @@ import {
 import { Details, explanations, type Detail } from "./Details";
 import { PerformanceTimeline } from "./PerformanceTimeline";
 import "./results.css";
+import { alphabet } from "../training/content";
+import { breakdown, special, practiceLabel } from "../training/analytics";
+import { numeric, fixed, type Setup } from "../training/model";
+
+function CustomRules({ setup }: { setup: Setup }) {
+  const { content, rules: r } = setup;
+  if (setup.difficulty !== "Custom" || fixed(content)) return null;
+  const formats = r.formats.join(", ");
+  const description =
+    content === "Numbers"
+      ? formats
+      : content === "Symbols"
+        ? r.marks + r.symbols
+        : [
+            r.vocabulary + " vocabulary",
+            r.length + " length",
+            r.repeat ? "Early repeats allowed" : "Avoid early repeats",
+            r.capsRate &&
+              "Case " +
+                r.capsRate +
+                "% (" +
+                [r.capital && "Initial", r.upper && "UPPER", r.mixed && "MiXeD"]
+                  .filter(Boolean)
+                  .join(", ") +
+                ")",
+            r.numberRate && "Numbers " + r.numberRate + "% (" + formats + ")",
+            r.markRate && "Punctuation " + r.markRate + "% " + r.marks,
+            r.symbolRate && "Symbols " + r.symbolRate + "% " + r.symbols,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+  return <p>Custom rules · {description}</p>;
+}
 
 function SecondaryMetrics({ r, daily }: { r: Result; daily: number }) {
   const { peak, consistency } = rhythmStats(r.rhythm, r.duration);
@@ -86,6 +119,7 @@ function SecondaryMetrics({ r, daily }: { r: Result; daily: number }) {
 }
 
 function modeLabel(r: Result) {
+  if (r.practice) return practiceLabel(r);
   if (r.pages) {
     const limit = /^Pages · (\d+) sec$/.exec(r.mode);
     if (limit) {
@@ -131,6 +165,7 @@ type Props = {
   again: () => void;
   resume?: () => void;
   restart?: () => void;
+  difficulty?: () => void;
 };
 export function ResultsDashboard({
   r,
@@ -141,10 +176,12 @@ export function ResultsDashboard({
   again,
   resume,
   restart,
+  difficulty,
 }: Props) {
   const [detail, show] = useState<Detail | null>(null);
   const [expanded, expand] = useState(false);
   const missed = missedRows(r.rows);
+  const signs = missed.filter((row) => special(row.key));
   const top = missed[0];
   const compare = history && comparison(r, history);
   const Indicator =
@@ -248,6 +285,43 @@ export function ResultsDashboard({
           <ChevronRight />
         </button>
       </div>
+      {r.practice && (
+        <details className="training-details">
+          <summary>
+            Practice details · {r.practice.setup.content}
+            {!numeric(r.practice.setup.content) &&
+              " · " + r.practice.covered.length + "/26 letters"}
+          </summary>
+          <PracticeBreakdown results={[r]} />
+          {!numeric(r.practice.setup.content) && (
+            <>
+              <p>
+                Missing letters ·{" "}
+                {[...alphabet]
+                  .filter((k) => !r.practice!.covered.includes(k))
+                  .join(" ")
+                  .toUpperCase() || "None"}
+              </p>
+              <p>
+                Letters to improve ·{" "}
+                {r.practice.missed.toUpperCase().split("").join(" ") || "None"}
+              </p>
+            </>
+          )}
+          <p>
+            Missed digits ·{" "}
+            {missed
+              .filter((row) => /^[0-9]$/.test(row.key))
+              .map((row) => row.key + " × " + row.bad)
+              .join(", ") || "None"}
+          </p>
+          <p>
+            Missed marks and symbols ·{" "}
+            {signs.map((row) => row.key + " × " + row.bad).join(", ") || "None"}
+          </p>
+          <CustomRules setup={r.practice.setup} />
+        </details>
+      )}
       <footer className="result-actions">
         {resume && (
           <button className="new-test" onClick={resume}>
@@ -278,6 +352,12 @@ export function ResultsDashboard({
             Practise Missed Keys
           </button>
         )}
+        {r.practice && !!signs.length && (
+          <button onClick={() => targeted(signs.map((r) => r.key))}>
+            Practise missed symbols
+          </button>
+        )}
+        {difficulty && <button onClick={difficulty}>Change difficulty</button>}
         <button
           title="Learn how each result is calculated"
           onClick={(e) => open(e, { kind: "scores" })}
@@ -295,5 +375,24 @@ export function ResultsDashboard({
         />
       )}
     </article>
+  );
+}
+export function PracticeBreakdown({ results }: { results: Result[] }) {
+  return (
+    <div className="practice-breakdown">
+      {breakdown(results).map(({ name, total, bad, accuracy }) => (
+        <div key={name}>
+          {name} accuracy <b>{accuracy}</b>
+          <small>
+            {total
+              ? bad +
+                " missed / " +
+                total +
+                (total === 1 ? " attempt" : " attempts")
+              : "No attempts"}
+          </small>
+        </div>
+      ))}
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 
 import { timeLabel } from "../analytics";
 import type { Entry } from "../history";
+import { practiceLabel } from "../training/analytics";
 
 const columns = [
   "Date",
@@ -32,7 +33,9 @@ function field(r: Entry, column: number) {
       new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
     );
   }
-  return [r.mode, r.duration, r.wpm, r.accuracy, r.errors][column - 2];
+  return [practiceLabel(r), r.duration, r.wpm, r.accuracy, r.errors][
+    column - 2
+  ];
 }
 
 export function SessionHistory({
@@ -128,7 +131,7 @@ export function SessionHistory({
                 const fields = [
                   date,
                   time,
-                  r.mode,
+                  practiceLabel(r),
                   timeLabel(r.duration),
                   r.wpm,
                   r.accuracy + "%",

@@ -1,0 +1,323 @@
+import { it, expect, vi, beforeAll, afterAll } from "vitest";
+import {
+  alphabet,
+  isPangram,
+  pangrams,
+  sentences,
+  twisters,
+  vocabulary,
+} from "../src/training/content";
+import { quotes } from "../src/training/quotes";
+import {
+  categories,
+  levels,
+  formats,
+  loadSetup,
+  rounds,
+  setupError,
+  standard,
+  defaultRules,
+  tracker,
+  type Setup,
+  type Rules,
+} from "../src/training/model";
+import { practiceInfo, breakdown } from "../src/training/analytics";
+import { report, type Result } from "../src/Report";
+import { backup, parseBackup, entries } from "../src/history";
+import { comparison } from "../src/results/metrics";
+
+let generator: typeof import("../src/training/generate").generator;
+let Session: typeof import("../src/session").Session;
+beforeAll(async () => {
+  vi.stubGlobal("fetch", async () => new Response());
+  ({ generator } = await import("../src/training/generate"));
+  ({ Session } = await import("../src/session"));
+});
+afterAll(() => vi.unstubAllGlobals());
+function seeded(n = 431) {
+  return () => {
+    n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+    return n / 4294967296;
+  };
+}
+const keys = { keys: "asdf", strategy: "custom" as const };
+function custom(
+  part: Partial<Rules>,
+  content: Setup["content"] = "Common Words",
+): Setup {
+  return {
+    ...standard,
+    content,
+    difficulty: "Custom",
+    rules: { ...defaultRules, ...part },
+  };
+}
+it("validates the offline collections and every alphabet prompt", () => {
+  expect(new Set(pangrams).size).toBeGreaterThanOrEqual(25);
+  expect(pangrams.every(isPangram)).toBe(true);
+  expect(isPangram("the quick brown fox")).toBe(false);
+  expect(new Set(quotes.map((q) => q.text)).size).toBeGreaterThanOrEqual(50);
+  expect(
+    quotes.every((q) => q.source.startsWith("William Shakespeare · ")),
+  ).toBe(true);
+  expect(new Set(vocabulary).size).toBeGreaterThanOrEqual(1000);
+  expect(new Set(twisters).size).toBeGreaterThanOrEqual(30);
+  expect(new Set(sentences.map((row) => row[1])).size).toBeGreaterThanOrEqual(
+    300,
+  );
+});
+for (const content of categories)
+  it.each(levels)(
+    content + " produces valid, varied %s practice",
+    (difficulty) => {
+      const draw = generator(
+        { ...standard, content, difficulty },
+        keys,
+        seeded(),
+      );
+      const samples = Array.from({ length: 8 }, () => draw(17));
+      expect(new Set(samples).size).toBeGreaterThan(1);
+      for (const text of samples) {
+        expect(text).toMatch(/^[ -~]+$/);
+        expect(text).not.toMatch(/undefined|NaN|  /);
+        if (!rounds(content)) expect(text.split(" ")).toHaveLength(17);
+        if (content === "Selected Keys")
+          expect(text.toLowerCase()).toMatch(/^[asdf ]+$/);
+        if (content === "Famous Quotes")
+          expect(quotes.some((q) => q.text === text)).toBe(true);
+        if (content === "Pangrams") expect(isPangram(text)).toBe(true);
+        if (content === "Numbers") expect(text).not.toMatch(/[a-z]/i);
+        if (content === "Symbols") expect(text).not.toMatch(/[\da-z]/i);
+      }
+    },
+  );
+it("does not mutate quotations or remove pangram letters under restrictive rules", () => {
+  for (const content of ["Pangrams", "Famous Quotes"] as const) {
+    const draw = generator(
+      custom({ capsRate: 0, markRate: 0, numberRate: 100, marks: "" }, content),
+      undefined,
+      seeded(),
+    );
+    const list = content === "Pangrams" ? pangrams : quotes.map((q) => q.text);
+    expect(new Set(list.map(() => draw(1)))).toEqual(new Set(list));
+  }
+});
+it("generates meaningful sentence variants at each level", () => {
+  for (const [i, pattern] of [
+    /^[a-z ]+$/,
+    /^(?:[A-Z])[a-z ]+\.$/,
+    /[,?]/,
+    /\d/,
+    /[\[()%#]/,
+  ].entries()) {
+    const draw = generator(
+      { ...standard, content: "Sentences", difficulty: levels[i] },
+      undefined,
+      seeded(),
+    );
+    for (let n = 0; n < 25; n++) expect(draw(1)).toMatch(pattern);
+  }
+});
+it("applies rates to eligible slots, keeps exact counts and respects character sets", () => {
+  const all = {
+    capsRate: 100,
+    markRate: 100,
+    marks: "!",
+    numberRate: 100,
+    symbolRate: 100,
+    symbols: "#",
+    capital: false,
+    upper: true,
+  };
+  const draw = generator(custom(all), undefined, seeded());
+  const words = draw(500).split(" ");
+  expect(words).toHaveLength(500);
+  words.forEach((w, i) =>
+    expect(w).toMatch([/^[A-Z]+!$/, /^\d+$/, /^[A-Z]+!$/, /^#$/][i % 4]),
+  );
+  const none = generator(custom({ capsRate: 0 }), undefined, seeded())(250);
+  expect(none).toMatch(/^[a-z ]+$/);
+  expect(new Set(none.split(" ")).size).toBe(250);
+  const mixed = generator(
+    custom({ ...all, numberRate: 50, markRate: 50, symbolRate: 50 }),
+    undefined,
+    seeded(),
+  )(4000).split(" ");
+  const numbers = mixed.filter((w) => /^\d+$/.test(w)).length;
+  expect(numbers).toBeGreaterThan(430);
+  expect(numbers).toBeLessThan(570);
+  expect(mixed.filter((w) => w === "#").length).toBeCloseTo(500, -2);
+  expect(mixed.filter((w) => w.endsWith("!")).length).toBeCloseTo(1500, -2);
+});
+it("honours each number format and generates only requested symbols", () => {
+  const patterns = [
+    /^\d+$/,
+    /^\d+\.\d\d$/,
+    /^\d+%$/,
+    /^20\d\d-\d\d-\d\d$/,
+    /^\d\d:\d\d$/,
+    /^\$\d+\.\d\d$/,
+  ];
+  formats.forEach((format, i) => {
+    const draw = generator(
+      custom({ formats: [format] }, "Numbers"),
+      undefined,
+      seeded(),
+    );
+    for (const group of draw(40).split(" ")) expect(group).toMatch(patterns[i]);
+  });
+  const draw = generator(
+    custom({ marks: "?", symbols: "^" }, "Symbols"),
+    undefined,
+    seeded(),
+  );
+  expect(draw(51)).toMatch(/^[?^ ]+$/);
+  expect(
+    setupError(custom({ marks: "", symbols: "" }, "Symbols")),
+  ).toBeTruthy();
+  expect(setupError(custom({ formats: [] }, "Numbers"))).toBeTruthy();
+  expect(setupError(custom({ numberRate: 10, formats: [] }))).toBeTruthy();
+});
+it("restricts selected keys, word size and optional features", () => {
+  const draw = generator(
+    custom(
+      {
+        capsRate: 0,
+        length: "Long",
+        numberRate: 100,
+        markRate: 100,
+        marks: "?",
+      },
+      "Selected Keys",
+    ),
+    keys,
+    seeded(),
+  );
+  const words = draw(40).split(" ");
+  words.forEach((w, i) =>
+    expect(w).toMatch(i % 4 === 1 ? /^\d+$/ : /^[asdf]{8}\?$/),
+  );
+  expect(
+    loadSetup({
+      content: "Numbers",
+      difficulty: "Custom",
+      rules: { formats: [], numberRate: -1 },
+    }).rules,
+  ).toEqual(defaultRules);
+});
+it("tracks coverage across case, strict errors, pauses and backspace and resets on restart", () => {
+  const setup: Setup = {
+    ...standard,
+    content: "Pangrams",
+    strict: true,
+    pangram: 0,
+  };
+  expect(tracker(setup)).toBe(true);
+  expect(tracker({ ...setup, content: "Numbers", coverage: true })).toBe(false);
+  const s = new Session({ mode: "Words", one: true, count: 1, setup });
+  expect(s.press("t", 1)).toBe(false);
+  expect(s.view().typed).toBe("");
+  expect(s.missed.has("t")).toBe(true);
+  expect(s.covered.size).toBe(0);
+  s.press("T", 2);
+  s.press("Backspace", 3);
+  s.pause(4);
+  expect(s.press("T", 30)).toBeUndefined();
+  expect([...s.covered]).toEqual(["t"]);
+  s.resume(40);
+  for (const ch of s.blocks[0]) s.press(ch, 100);
+  expect(s.done).toBe(true);
+  expect(s.capitals).toEqual({ total: 3, bad: 1 });
+  expect([...s.covered].sort().join("")).toBe(alphabet);
+  const replay = new Session(s.config, s, true);
+  expect(replay.covered.size).toBe(0);
+  expect(replay.blocks).toEqual(s.blocks);
+});
+it("keeps a quotation and its attribution together when crossing and undoing a round boundary", () => {
+  const s = new Session({
+    mode: "Words",
+    count: 2,
+    setup: { ...standard, content: "Famous Quotes" },
+  });
+  const [first, second] = s.blocks;
+  for (const ch of first) s.press(ch, 100);
+  expect(s.view().text).toBe(first + " ");
+  expect(s.betweenRounds).toBe(true);
+  s.press(" ", 110);
+  expect(s.view().text).toBe(second);
+  expect(s.view().typed).toBe("");
+  expect(s.source).toBe(quotes.find((q) => q.text === second)?.source);
+  s.press("Backspace", 120);
+  expect(s.view().typed).toBe(first);
+  expect(s.source).toBe(quotes.find((q) => q.text === first)?.source);
+});
+it("finishes a sequence on its last character and repeats a pinned prompt in unlimited mode", () => {
+  const setup: Setup = { ...standard, content: "Pangrams", pangram: 2 };
+  const s = new Session({ mode: "Words", count: 3, setup });
+  for (const ch of pangrams.slice(2, 5).join(" "))
+    expect(s.press(ch, 100)).toBe(true);
+  expect(s.done).toBe(true);
+  const repeated = new Session({
+    mode: "Time",
+    seconds: null,
+    setup: { ...setup, sequence: false },
+  });
+  for (const ch of pangrams[2] + " ") repeated.press(ch, 5);
+  expect(repeated.blocks[2]).toEqual(pangrams[2]);
+  expect(repeated.expired(200000)).toBe(false);
+});
+it("records compatible completions and preserves legacy comparisons and JSON data", () => {
+  const s = new Session({ mode: "Time", seconds: 30, setup: standard });
+  s.press("t", 0);
+  expect(s.press("h", 30000)).toBeUndefined();
+  const info = practiceInfo(s, 30000);
+  const r: Result = {
+    ...report(s.events, 30000, 20, 100, "30 sec"),
+    practice: info,
+    timestamp: 100,
+  };
+  const old = { ...r, timestamp: 50, wpm: 10 };
+  const legacy = { ...old, practice: undefined };
+  expect(comparison(r, [legacy])).toBeUndefined();
+  expect(
+    comparison(r, [
+      {
+        ...old,
+        practice: { ...info, setup: { ...standard, difficulty: "Expert" } },
+      },
+    ]),
+  ).toBeUndefined();
+  expect(comparison(r, [old])?.kind).toBe("best");
+  expect(breakdown([r]).every((v) => v.accuracy === "—")).toBe(true);
+  const data = entries([r, legacy]);
+  const restored = parseBackup(
+    backup({ reports: data, days: [], legacy: [] }),
+  ).reports;
+  expect(restored[0].practice).toEqual(info);
+  expect(restored[1].practice).toBeUndefined();
+});
+
+it("keeps common vocabulary separate from sentences and uses real technical tokens", () => {
+  for (const difficulty of levels.slice(0, 5)) {
+    const draw = generator({ ...standard, difficulty }, undefined, seeded());
+    const groups = draw(250).split(" ");
+    expect(groups).toHaveLength(250);
+    expect(groups.every((w) => !/[.,?!;:]$/.test(w))).toBe(true);
+    if (difficulty === "Easy" || difficulty === "Beginner")
+      expect(groups.join(" ")).toMatch(/^[a-z ]+$/);
+    if (difficulty === "Expert")
+      expect(
+        groups.some((w) =>
+          [
+            "C++",
+            "user_id",
+            "UTF-8",
+            "index.html",
+            "x86_64",
+            "input/output",
+            "#include",
+          ].includes(w),
+        ),
+      ).toBe(true);
+  }
+});

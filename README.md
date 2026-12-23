@@ -1,5 +1,5 @@
-# TypingPRo · Alpine Glass
-Open dist/index.html in Chrome for offline desktop practice. Start by typing the displayed text. Escape closes settings or exits Text Only. Opening settings leaves the timer running. Changing drills restarts the test.
+# TypingPRo · Alpine Focus
+Open dist/index.html in Chrome for offline desktop practice. Start by typing the displayed text. Escape closes settings or exits Focus. Content, Difficulty and Duration pause the clock while you preview changes. Cancelling resumes the attempt. Sound, Theme and Settings leave the timer running.
 
 For development install Node 22 and run npm ci followed by npm run dev. Run npm run build to regenerate the standalone HTML.
 
@@ -7,7 +7,8 @@ For development install Node 22 and run npm ci followed by npm run dev. Run npm 
 - src/Keyboard.tsx handles physical input and virtual key feedback.
 - src/session.ts tracks practice, timing and the visible passage window.
 - src/Passage.tsx and src/PracticeOptions.tsx render the passage and drill controls.
-- src/practice.ts generates drills and plays recorded mechanical key samples.
+- src/practice.ts handles balanced letter groups, targeted drills and recorded mechanical key samples.
+- src/training/ contains the content, practice rules, generator, toolbar, settings, automatic focus and character analytics.
 - src/style.css styles the layout and uses the generated lake.png scenery.
 
 Accuracy counts correct attempts including spaces divided by all character attempts. Backspace removes a character but preserves the attempt. WPM uses remaining correct characters divided by five and elapsed minutes with a one-second minimum. Settings, practice choices and appearance profiles use LocalStorage when available. File moves or different browser origins may separate saved data.
@@ -15,13 +16,28 @@ Accuracy counts correct attempts including spaces divided by all character attem
 ## v0.2
 For a v0.1 upgrade, stop Vite, back up your original folder, and copy the new src folder and index.html into your existing project. No dependencies changed. Start with npm run dev and use the same browser and local URL to retain preferences. Choose Sound → Mechanical for original pitch. Other sounds use pitch variations. See src/audio/LICENSE.txt.
 
-## Practice controls
+## Practice Mode 2.0
 
-- Time offers 30 seconds, 60 seconds, 3 minutes, 5 minutes, Custom and Unlimited. For Custom, fill in both fields with whole numbers. Enter 0 for an unused field. The total can range from 1 second to 60 minutes.
-- Words supports up to 500 words. Keys offers 10, 25, 50, 100 or 250 groups, plus the same timing options as Time. Edit any preset and choose Start to apply it. Reset restores the original seven letters. Closing the panel discards changes.
-- Unlimited displays elapsed time. Choose Finish after typing to view results.
-- Restart replays the same passage. Refresh generates another passage with the same settings. With a single letter, every group can be identical.
-- Layout offers Reactive feedback for physical presses, Learning for the next expected key, and Both. Use the keyboard icon in the toolbar to show or hide the keyboard. Text Only hides controls and statistics until you press Escape or use the exit button. These changes keep your position.
+Start typing immediately. The first Common Words warm-up begins with the familiar lake passage. Choose **Content**, **Difficulty** or **Duration** to edit a draft. Refresh the example without changing the current score. **Apply** starts the previewed exercise and asks before discarding an active attempt. Cancel, Escape or a backdrop click keeps the original exercise.
+
+- **Content** offers Common Words, Sentences, Pangrams, Famous Quotes, Tongue Twisters, Numbers, Symbols, Selected Keys and Mixed Practice. Selected Keys includes row, hand, random and individual selections. When real words run out, letter groups use the selected alphabet. Missed-letter drills balance letters across groups. Space-only practice uses short words.
+- **Pangrams** contain A through Z. Choose a starting line or draw one at random. Repeat and sequence practice can run continuously or use a limit. Each correct letter counts once regardless of case, even if subsequently erased. Misses never complete letters. Open Practice details in the results dashboard to check alphabet coverage for letter exercises.
+- **Difficulty** ranges from Beginner through Expert. Choose Custom for advanced controls. Complete literary prompts keep their wording and case. Presets favour shorter or longer prompts, Custom includes all lengths and a pinned pangram overrides length preferences. Numbers and Symbols use dedicated formats and group sizes.
+- **Custom** word exercises reserve positions two and four of each four-group cycle for optional numbers and symbols. Unused slots remain words. Capitalization and punctuation apply per remaining word. In custom Sentences the rates apply per sentence, with case applied to the opening word and codes printed on signs or labels. Rates are probabilities per eligible position. Zero skips it and 100% always uses it. Formatted numbers carry their own separators, percent and currency signs. Select Integers alone for digits without those marks.
+- **Duration** offers 30 seconds, 1, 3 or 5 minutes, custom timers from 1 second through 60 minutes, counts from 1 through 10,000, One round and Unlimited. Counts use whole rounds for sentences, quotations, tongue twisters and pangrams. One round is one complete prompt or ten word or key groups. Separating spaces between prompts count as input. Finish ends any attempt early once typing has started.
+- **Restart** replays the same exercise. **More actions → Generate new exercise** generates a new one with the same rules. Pinned lines and single-character pools may repeat. Strict input counts mistakes but holds the cursor until the expected key is pressed.
+- **Settings → Keyboard** offers a full keyboard or compact letters, Reactive feedback for presses, Learning for the next key and Both. Shift applies to the next virtual character. Caps toggles letter case. The full board uses US QWERTY positions. Physical input follows the character supplied by the browser.
+- **Focus** hides navigation, the toolbar and by default the keyboard. Escape restores the normal view. In **Settings → General**, turn off both Focus visibility options for text alone. The automatic fade during typing ends when you move the pointer, press Tab or stop typing for 1.8 seconds. Neither focus behavior pauses the clock.
+- **Alt + K** toggles the keyboard in the current view. More actions also offers keyboard visibility and manual pause. New users start with the keyboard hidden. Saved visibility and text sizes still apply. Choose automatic text size in Appearance for responsive sizing.
+- **Profiles** saved in Practice include the current setup and appearance. Older appearance-only profiles still work. Practice choices persist across refreshes, while the live attempt starts fresh. Reset preferences in Progress keeps history and profiles.
+
+### Offline content and scoring
+
+The word bank is drawn from the application's original passage library. Sentence templates combine compatible subjects and actions. The bundled quotation library contains 70 excerpts from Shakespeare's plays, transcribed from the public-domain Hurst edition of [A Collection of Familiar Quotations](https://www.gutenberg.org/ebooks/16732). Each quotation identifies the play. No content is requested from the network during practice.
+
+The existing LocalStorage keys retain previous settings. Reports add optional practice metadata to the existing IndexedDB records and JSON backups. Old reports remain available under Earlier practice with no inferred level. The session calendar and streak still cover all activity. Apply the Content, Difficulty and Practice length filters to compare specific exercises. Best comparisons require matching content, difficulty, limits and relevant rules. Incomplete and unlimited sessions do not earn these comparisons.
+
+Expand Practice details for coverage, missed targets and character accuracy. Number accuracy measures digit targets. Capitalization measures uppercase targets. Punctuation used in Symbols also counts toward that exercise's symbol accuracy. A dash indicates no recorded attempts.
 
 ### Practice results
 

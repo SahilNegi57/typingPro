@@ -1,4 +1,5 @@
 import { validInfo } from "./pages/model";
+import { parseInfo } from "./training/analytics";
 import { day, type Result } from "./Report";
 import { list, read, record } from "./storage";
 import { validRhythm } from "./results/metrics";
@@ -133,6 +134,11 @@ export function entries(input: unknown[], strict = false): Entry[] {
         delete entry.rhythm;
       }
       if (typeof entry.drill !== "string") delete entry.drill;
+      if (entry.practice !== undefined) {
+        const info = parseInfo(entry.practice);
+        if (info) entry.practice = info;
+        else delete entry.practice;
+      }
       results.push(entry);
     }
     seen.add(id);

@@ -1,5 +1,6 @@
 import type { Hit, Result } from "../Report";
 import type { Exercise } from "../session";
+import { signature } from "../training/analytics";
 
 // Store only changed seconds. Cumulative counters let the chart query long idle
 // periods without materializing a sample for each second of an unlimited test.
@@ -185,6 +186,8 @@ export function drillSignature(config: Exercise) {
     : undefined;
 }
 export function comparison(r: Result, history: Result[]) {
+  if (r.practice && !r.practice.complete) return;
+  const setup = signature(r.practice);
   if (
     !r.timestamp ||
     !r.hits ||
@@ -210,6 +213,7 @@ export function comparison(r: Result, history: Result[]) {
       : Number(timed[3]) * 60 + Number(timed[4]);
     if (seconds * 1000 !== r.duration) return;
   } else if (
+    r.practice?.length !== "One round" &&
     !(pages && limit === "Complete passage") &&
     !/^(Keys|Words) · [1-9]\d*$/.test(r.mode)
   )
@@ -221,6 +225,8 @@ export function comparison(r: Result, history: Result[]) {
       !old.timestamp ||
       old.timestamp >= r.timestamp ||
       old.mode !== r.mode ||
+      (old.practice && !old.practice.complete) ||
+      signature(old.practice) !== setup ||
       !old.hits ||
       !old.duration ||
       (timed && old.duration !== r.duration) ||

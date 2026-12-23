@@ -4,15 +4,37 @@ import { defaultKeys, validKeys, type KeyDrill } from "./practice";
 import { feedbackModes, type Feedback } from "./Keyboard";
 import type { Exercise } from "./session";
 import { list, read, record, save } from "./storage";
+import { loadSetup, standard } from "./training/model";
 
 export const defaults = {
   reading: readingDefaults,
   theme: "Alpine Glass",
   sound: "Mechanical",
   volume: 70,
-  keyboard: true,
+  keyboard: false,
+  lettersOnly: false,
   feedback: "Reactive" as Feedback,
-  size: 36,
+  automaticFocus: true,
+  instructions: true,
+  confirmRestart: false,
+  focusStats: true,
+  focusKeyboard: false,
+  focusDim: 38,
+  timer: true,
+  wpm: true,
+  accuracy: true,
+  errors: true,
+  guidance: false,
+  keycaps: "Classic",
+  font: "Consolas",
+  size: 30,
+  responsiveSize: true,
+  line: 180,
+  upcoming: "#d2e3eb",
+  correct: "#7af6d2",
+  wrong: "#ff9898",
+  caret: "Bar",
+  background: "Theme",
   dim: 25,
   stats: true,
 };
@@ -30,7 +52,38 @@ function settings(value: unknown) {
   ): T {
     return options.find((o) => o === x) ?? fallback;
   }
+  const color = (x: unknown, fallback: string) =>
+    typeof x === "string" && /^#[\da-f]{6}$/i.test(x) ? x : fallback;
   return {
+    automaticFocus: v.automaticFocus !== false,
+    instructions: v.instructions !== false,
+    confirmRestart: v.confirmRestart === true,
+    focusStats: v.focusStats !== false,
+    focusKeyboard: v.focusKeyboard === true,
+    focusDim: number(v.focusDim, 0, 90, defaults.focusDim),
+    timer: v.timer !== false,
+    wpm: v.wpm !== false,
+    accuracy: v.accuracy !== false,
+    errors: v.errors !== false,
+    guidance: v.guidance === true,
+    keycaps: choice(v.keycaps, ["Classic", "Slate", "Frost"], defaults.keycaps),
+    font: choice(
+      v.font,
+      ["Consolas", "Courier New", "monospace"],
+      defaults.font,
+    ),
+    responsiveSize:
+      v.responsiveSize === true || number(v.size, 22, 52, 0) === 0,
+    line: number(v.line, 145, 210, defaults.line),
+    upcoming: color(v.upcoming, defaults.upcoming),
+    correct: color(v.correct, defaults.correct),
+    wrong: color(v.wrong, defaults.wrong),
+    caret: choice(v.caret, ["Bar", "Underline", "Block"], defaults.caret),
+    background: choice(
+      v.background,
+      ["Theme", "Lake", "Plain"],
+      defaults.background,
+    ),
     reading: readingSettings(v.reading),
     theme: choice(
       v.theme,
@@ -44,16 +97,18 @@ function settings(value: unknown) {
     ),
     feedback: choice(v.feedback, feedbackModes, defaults.feedback),
     volume: number(v.volume, 0, 100, 70),
-    size: number(v.size, 22, 52, 36),
+    size: number(v.size, 22, 52, defaults.size),
     dim: number(v.dim, 0, 90, 25),
-    keyboard: typeof v.keyboard === "boolean" ? v.keyboard : true,
+    keyboard: v.keyboard === true,
+    lettersOnly: v.lettersOnly === true,
     stats: typeof v.stats === "boolean" ? v.stats : true,
   };
 }
 
-export const groupCounts = [10, 25, 50, 100, 250];
-export const wordCounts = [...groupCounts, 500];
-const initial = {
+export const groupCounts = [10, 25, 50, 100, 250, 500];
+export const initial = {
+  setup: standard,
+  one: false,
   mode: "Time" as Exercise["mode"],
   keys: defaultKeys,
   strategy: "custom" as KeyDrill["strategy"],
@@ -63,12 +118,11 @@ const initial = {
   keySeconds: 60 as number | null,
   lastKeyTime: 60,
   timedKeys: false,
-  textOnly: false,
+  focus: false,
 };
-type Practice = typeof initial;
+export type Practice = typeof initial;
 
-function loadPractice(): Practice {
-  const v = read("practice");
+export function loadPractice(v: unknown = read("practice")): Practice {
   if (!record(v)) return initial;
   const seconds = (s: unknown) =>
     s === null ||
@@ -76,6 +130,8 @@ function loadPractice(): Practice {
       ? s
       : 60;
   return {
+    setup: loadSetup(v.setup, v.mode === "Keys"),
+    one: v.one === true,
     mode: v.mode === "Keys" || v.mode === "Words" ? v.mode : "Time",
     strategy:
       v.strategy === "weak" || v.strategy === "spacing" ? v.strategy : "custom",
@@ -83,33 +139,61 @@ function loadPractice(): Practice {
       typeof v.keys === "string" && validKeys(v.keys)
         ? [...new Set(v.keys)].join("")
         : defaultKeys,
-    groups: groupCounts.find((n) => n === v.groups) ?? 25,
-    words: wordCounts.find((n) => n === v.words) ?? 25,
+    groups:
+      typeof v.groups === "number" &&
+      Number.isInteger(v.groups) &&
+      v.groups >= 1 &&
+      v.groups <= 10000
+        ? v.groups
+        : 25,
+    words:
+      typeof v.words === "number" &&
+      Number.isInteger(v.words) &&
+      v.words >= 1 &&
+      v.words <= 10000
+        ? v.words
+        : 25,
     seconds: seconds(v.seconds),
     keySeconds: seconds(v.keySeconds),
     lastKeyTime: seconds(v.keySeconds) ?? seconds(v.lastKeyTime) ?? 60,
     timedKeys: v.timedKeys === true,
-    textOnly: v.textOnly === true,
+    focus: v.focus === true || v.textOnly === true,
   };
 }
 
 export function exercise(p: Practice, mode = p.mode): Exercise {
-  if (mode === "Time") return { mode, seconds: p.seconds };
-  if (mode === "Words") return { mode, count: p.words };
+  const { setup, one } = p;
+  if (mode === "Time") return { mode, seconds: p.seconds, setup };
+  if (mode === "Words") return { mode, count: one ? 1 : p.words, setup, one };
   const drill = { keys: p.keys, strategy: p.strategy };
   return p.timedKeys
-    ? { mode, drill, seconds: p.keySeconds }
-    : { mode, drill, count: p.groups };
+    ? { mode, drill, seconds: p.keySeconds, setup }
+    : { mode, drill, count: one ? 1 : p.groups, setup, one };
 }
 
 // Hydration is read-only. Only explicit edits write settings, never cursor, hits or elapsed time.
 export function usePreferences() {
-  const [p, update] = useState(() => settings(read("settings")));
+  const [p, update] = useState(() => {
+    const saved = settings(read("settings"));
+    const old = read("practice");
+    // Legacy Text Only is Focus with both optional surfaces switched off.
+    return record(old) && old.textOnly === true
+      ? { ...saved, focusStats: false, focusKeyboard: false }
+      : saved;
+  });
   const [practice, change] = useState(loadPractice);
   const [profiles, setProfiles] = useState(() =>
     list("profiles").flatMap((v) =>
       record(v) && typeof v.name === "string" && record(v.p)
-        ? [{ name: v.name, p: settings(v.p) }]
+        ? [
+            {
+              name: v.name,
+              p: settings(v.p),
+              practice: record(v.practice)
+                ? loadPractice(v.practice)
+                : undefined,
+            },
+          ]
         : [],
     ),
   );
@@ -123,9 +207,20 @@ export function usePreferences() {
     if (!save("practice", next)) warn(true);
   }
   function remember(config: Exercise) {
-    const next = { ...practice, mode: config.mode };
+    const next = {
+      ...practice,
+      mode: config.mode,
+      one: !!config.one,
+      setup: config.setup ?? {
+        ...standard,
+        content:
+          config.mode === "Keys"
+            ? ("Selected Keys" as const)
+            : ("Common Words" as const),
+      },
+    };
     if (config.mode === "Time") next.seconds = config.seconds;
-    if (config.mode === "Words") next.words = config.count;
+    if (config.mode === "Words" && !config.one) next.words = config.count;
     if (config.mode === "Keys") {
       next.keys = config.drill.keys;
       next.strategy = config.drill.strategy;
@@ -133,12 +228,15 @@ export function usePreferences() {
       if ("seconds" in config) {
         next.keySeconds = config.seconds;
         if (config.seconds !== null) next.lastKeyTime = config.seconds;
-      } else next.groups = config.count;
+      } else if (!config.one) next.groups = config.count;
     }
     persist(next);
   }
   function saveProfile(name: string) {
-    const next = [{ name, p }, ...profiles.filter((v) => v.name !== name)];
+    const next = [
+      { name, p, practice },
+      ...profiles.filter((v) => v.name !== name),
+    ];
     setProfiles(next);
     if (!save("profiles", next)) warn(true);
   }
@@ -148,9 +246,10 @@ export function usePreferences() {
     profiles,
     saveProfile,
     practice,
+    persist,
     remember,
     warning,
-    setTextOnly: (textOnly: boolean) => persist({ ...practice, textOnly }),
+    setFocus: (focus: boolean) => persist({ ...practice, focus }),
     resetPreferences: () => {
       set(defaults);
       persist(initial);

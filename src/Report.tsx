@@ -83,6 +83,7 @@ export function report(
 export type Result = Omit<ReturnType<typeof report>, "timestamp"> & {
   timestamp?: number;
   pages?: import("./pages/model").PageInfo[];
+  practice?: import("./training/analytics").PracticeInfo;
   rhythm?: Rhythm;
   drill?: string;
 };
@@ -97,6 +98,7 @@ export function Report({
   again: () => void;
   resume?: () => void;
   restart?: () => void;
+  difficulty?: () => void;
   targeted: (keys: string[]) => void;
   train: () => void;
 }) {
