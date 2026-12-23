@@ -2,103 +2,23 @@ import {
   AlignLeft,
   ChartNoAxesColumn,
   Timer,
-  Volume2,
-  VolumeX,
   Settings2,
   Keyboard,
   RotateCcw,
-  Flag,
   Target,
   Shuffle,
   Pause,
-  Mountain,
-  Palette,
-  CircleUserRound,
-  Maximize,
   Play,
 } from "lucide-react";
 import { duration, type Session } from "../session";
-import type { defaults } from "../usePreferences";
+import { FinishButton } from "./Shared";
 import { unit } from "./model";
-
-type Common = {
-  p: typeof defaults;
-  open: (name: string) => void;
-  inert: boolean;
-};
-
-export function PracticeHeader({
-  p,
-  open,
-  inert,
-  pages,
-  progress,
-  focus,
-}: Common & {
-  pages: () => void;
-  progress: () => void;
-  focus: () => void;
-}) {
-  return (
-    <header className="top-nav" inert={inert}>
-      <strong>
-        <Mountain />
-        Typing<span>PRo</span>
-      </strong>
-      <nav aria-label="Main navigation">
-        <button
-          aria-current="page"
-          onClick={() =>
-            document
-              .querySelector<HTMLElement>(".training .copy")
-              ?.focus({ preventScroll: true })
-          }
-        >
-          Practice
-        </button>
-        <button onClick={pages}>Pages</button>
-        <button onClick={progress}>Progress</button>
-      </nav>
-      <div className="tools">
-        <button
-          aria-label="Theme"
-          title={"Theme · " + p.theme}
-          onClick={() => open("Theme")}
-        >
-          <Palette />
-        </button>
-        <button
-          aria-label="Sound"
-          title={"Sound · " + p.sound + " · " + p.volume + "%"}
-          onClick={() => open("Sound")}
-        >
-          {p.sound === "Silent" || !p.volume ? <VolumeX /> : <Volume2 />}
-        </button>
-        <button
-          className="focus-button"
-          title="Focus mode (Esc to exit)"
-          aria-label="Focus"
-          onClick={focus}
-        >
-          <Maximize />
-          <span>Focus</span>
-        </button>
-        <button
-          aria-label="Profiles"
-          title="Appearance profiles"
-          onClick={() => open("Profiles")}
-        >
-          <CircleUserRound />
-        </button>
-      </div>
-    </header>
-  );
-}
 
 export function Controls({
   session,
   open,
   inert,
+  minimal,
   restart,
   refresh,
   keyboard,
@@ -107,7 +27,10 @@ export function Controls({
   finish,
   paused,
   resume,
-}: Omit<Common, "p"> & {
+}: {
+  open: (name: string) => void;
+  inert: boolean;
+  minimal: boolean;
   session: Session;
   restart: () => void;
   refresh: () => void;
@@ -143,10 +66,11 @@ export function Controls({
   return (
     <footer
       className="practice-bar"
+      data-minimal={minimal}
       aria-label="Practice controls"
       inert={inert}
     >
-      <div className="primary-controls">
+      <div className="primary-controls" inert={minimal}>
         {primary.map(([Icon, name, value]) => (
           <button
             key={name}
@@ -169,39 +93,43 @@ export function Controls({
         ))}
       </div>
       <div className="practice-actions">
-        <button
-          className="restart"
-          aria-label="Restart"
-          title="Restart this exercise"
-          onClick={restart}
-        >
-          <RotateCcw /> Restart {shortcut !== "Off" && <kbd>{shortcut}</kbd>}
-        </button>
-        <button
-          aria-label={visibility}
-          title={visibility}
-          aria-pressed={keyboard}
-          aria-keyshortcuts="Alt+K"
-          onClick={toggleKeyboard}
-        >
-          <Keyboard />
-        </button>
-        <button
-          aria-label="Settings"
-          title="Practice settings"
-          onClick={() => open("Settings")}
-        >
-          <Settings2 />
-        </button>
-        <button
-          aria-label="Generate new exercise"
-          title="Generate new exercise"
-          onClick={refresh}
-        >
-          <Shuffle />
-        </button>
+        <div className="practice-commands" inert={minimal}>
+          <button
+            className="restart"
+            aria-label="Restart"
+            title="Restart this exercise"
+            onClick={restart}
+          >
+            <RotateCcw /> Restart {shortcut !== "Off" && <kbd>{shortcut}</kbd>}
+          </button>
+          <button
+            aria-label={visibility}
+            title={visibility}
+            aria-pressed={keyboard}
+            aria-keyshortcuts="Alt+K"
+            onClick={toggleKeyboard}
+          >
+            <Keyboard />
+          </button>
+          <button
+            aria-label="Settings"
+            title="Practice settings"
+            onClick={() => open("Settings")}
+          >
+            <Settings2 />
+          </button>
+          <button
+            aria-label="Generate new exercise"
+            title="Generate new exercise"
+            onClick={refresh}
+          >
+            <Shuffle />
+          </button>
+        </div>
         {!!session.events.length && (
           <button
+            className="pause-control"
+            inert={minimal && !paused}
             onClick={resume}
             aria-label={paused ? "Resume" : "Pause"}
             title={paused ? "Resume" : "Pause"}
@@ -210,17 +138,7 @@ export function Controls({
             <span>{paused ? "Resume" : "Pause"}</span>
           </button>
         )}
-        {!!session.events.length && (
-          <button
-            className="finish"
-            aria-label="Finish"
-            title="Finish and view results"
-            onClick={finish}
-          >
-            <Flag />
-            <span>Finish</span>
-          </button>
-        )}
+        {!!session.events.length && <FinishButton finish={finish} />}
       </div>
     </footer>
   );

@@ -12,6 +12,10 @@ main.training,
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
+.app-shell {
+  --nav-top: 3dvh;
+  --nav-inset: 4vw;
+}
 main.training {
   --gap: clamp(8px, 2.6dvh, 30px);
   display: grid;
@@ -21,7 +25,7 @@ main.training {
   align-items: stretch;
   position: relative;
   isolation: isolate;
-  padding: 3dvh 4vw 4dvh;
+  padding: var(--nav-top) var(--nav-inset) 4dvh;
   gap: var(--gap);
 }
 .training.Midnight {
@@ -33,12 +37,9 @@ main.training {
   --navy: linear-gradient(130deg, #38274bfa, #171831fa);
 }
 .training:is(.Alpine, [data-background="Lake"]) {
-  background-image: linear-gradient(
-    #04182c38,
-    #031b2e46 23%,
-    #00182492 57%,
-    #00102430
-  );
+  background-image:
+    radial-gradient(ellipse 77% 36% at 50% 50%, #00152a60, transparent),
+    linear-gradient(#04182c38, #031b2e46 23%, #00182492 57%, #00102430);
 }
 .training[data-background="Plain"] {
   background: #0b2638;
@@ -64,8 +65,16 @@ main.training {
 .training.cursor-hidden * {
   cursor: none !important;
 }
-.training .top-nav {
+:is(.training, .pg) .top-nav {
   width: min(1480px, 100%);
+  margin-inline: auto;
+  font:
+    16px/1.4 "Segoe UI",
+    Arial,
+    sans-serif;
+  color: white;
+  --mint: #7af6d2;
+  --edge: #c7f4ff3d;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   gap: 8px;
@@ -80,7 +89,7 @@ main.training {
   align-items: center;
   gap: 3px;
 }
-.training .top-nav strong {
+:is(.training, .pg) .top-nav strong {
   margin: 0;
   gap: 0;
   letter-spacing: -1px;
@@ -101,7 +110,7 @@ main.training {
 .top-nav .tools {
   justify-self: end;
 }
-.training :is(.top-nav, .practice-bar) button {
+:is(.training, .pg) :is(.top-nav, .practice-bar) button {
   padding: 10px 14px;
   gap: 9px;
   font:
@@ -110,10 +119,10 @@ main.training {
     sans-serif;
   white-space: nowrap;
 }
-.training .top-nav .tools button {
+:is(.training, .pg) .top-nav .tools button {
   padding: 10px;
 }
-.training .top-nav .tools .focus-button {
+:is(.training, .pg) .top-nav .tools .focus-button {
   border-color: var(--edge);
   padding-inline: 14px;
 }
@@ -128,19 +137,21 @@ main.training {
   border-radius: 4px;
   background: currentColor;
 }
-.training :is(.top-nav, .practice-bar) button:hover {
+:is(.training, .pg) :is(.top-nav, .practice-bar) button:hover {
   background: #b7f5ff19;
   color: var(--mint);
   border-color: transparent;
 }
-.training button:focus-visible {
+.training button:focus-visible,
+.top-nav button:focus-visible {
   outline-offset: -2px;
 }
-.training :is(.top-nav, .practice-bar) svg {
+:is(.training, .pg) :is(.top-nav, .practice-bar) svg {
   flex: none;
   stroke-width: 1.8;
 }
-.training:is(.quiet, .immersed) :is(.top-nav, .practice-bar) {
+.training:is(.quiet, .immersed)
+  :is(.top-nav, .practice-bar:not([data-minimal="true"])) {
   opacity: 0;
   pointer-events: none;
 }
@@ -229,7 +240,9 @@ main.training section {
   overflow: clip;
   cursor: text;
   outline: none;
-  text-shadow: 0 2px 5px #011727b0;
+  text-shadow:
+    0 2px 5px #011727e6,
+    0 0 10px #03162888;
 }
 .training .measure {
   width: 100ch;
@@ -238,6 +251,17 @@ main.training section {
 }
 .training .passage-line {
   position: relative;
+}
+.training .upcoming {
+  opacity: 0.79;
+}
+.training .current-word {
+  color: var(--upcoming);
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .training .upcoming {
+    opacity: 1;
+  }
 }
 .training .caret {
   color: white;
@@ -422,7 +446,7 @@ main.training section {
   .training::after {
     transition: opacity 350ms;
   }
-  .training .top-nav,
+  :is(.training, .pg) .top-nav,
   .training .practice-bar {
     transition: opacity 250ms;
   }
@@ -450,13 +474,13 @@ main.training section {
   }
 }
 @media (max-width: 1000px) {
-  main.training {
-    padding-inline: 2vw;
+  .app-shell {
+    --nav-inset: 2vw;
   }
   .training .practice-stage {
     width: 94%;
   }
-  .training :is(.top-nav, .practice-bar) button {
+  :is(.training, .pg) :is(.top-nav, .practice-bar) button {
     font-size: 14px;
     padding: 9px;
     gap: 6px;
@@ -466,16 +490,16 @@ main.training section {
   }
 }
 @media (max-width: 820px) {
-  .training .top-nav {
+  :is(.training, .pg) .top-nav {
     grid-template-columns: 1fr auto;
     gap: 3px;
   }
-  .training .top-nav nav {
+  :is(.training, .pg) .top-nav nav {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: center;
   }
-  .training .top-nav .tools {
+  :is(.training, .pg) .top-nav .tools {
     gap: 0;
   }
   .training .practice-bar {
@@ -519,21 +543,24 @@ main.training section {
   }
 }
 @media (max-width: 580px) {
+  .app-shell {
+    --nav-top: 2dvh;
+  }
   main.training {
     --gap: 1.5dvh;
-    padding-block: 2dvh;
+    padding-bottom: 2dvh;
   }
   .training .stat-slot {
     margin-top: 1dvh;
   }
-  .training .top-nav strong {
+  :is(.training, .pg) .top-nav strong {
     font-size: clamp(18px, 5vw, 23px);
   }
-  .training .top-nav .tools button,
-  .training .top-nav .tools .focus-button {
+  :is(.training, .pg) .top-nav .tools button,
+  :is(.training, .pg) .top-nav .tools .focus-button {
     padding: 8px;
   }
-  .training .focus-button span,
+  .top-nav .focus-button span,
   .training .primary-controls svg {
     display: none;
   }
@@ -608,9 +635,12 @@ main.training section {
   }
 }
 @media (max-height: 750px) {
+  .app-shell {
+    --nav-top: 12px;
+  }
   main.training {
     --gap: 1.6dvh;
-    padding-block: 12px;
+    padding-bottom: 12px;
   }
   .training .stat-slot {
     margin-top: 0;
@@ -631,9 +661,12 @@ main.training section {
   }
 }
 @media (max-height: 650px) {
+  .app-shell {
+    --nav-top: 9px;
+  }
   main.training {
     --gap: 8px;
-    padding-block: 9px;
+    padding-bottom: 9px;
   }
   .training .practice-stage {
     --hint: 24px;
@@ -652,9 +685,12 @@ main.training section {
   }
 }
 @media (max-height: 580px) {
+  .app-shell {
+    --nav-top: 7px;
+  }
   main.training {
     --gap: 6px;
-    padding-block: 7px;
+    padding-bottom: 7px;
   }
   .training .practice-stage {
     --hint: 20px;
@@ -664,7 +700,7 @@ main.training section {
   }
 }
 @media (max-height: 600px) and (max-width: 820px) {
-  .training .top-nav button,
+  :is(.training, .pg) .top-nav button,
   .training .practice-bar button {
     padding-block: 5px;
   }
@@ -1062,5 +1098,71 @@ article.preferences-panel {
 @media (max-width: 800px) {
   .practice-breakdown {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+.practice-commands {
+  display: contents;
+}
+.training .practice-bar[data-minimal="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.training
+  .practice-bar[data-minimal="true"]
+  :is(.primary-controls, .practice-commands button, .pause-control[inert]) {
+  visibility: hidden;
+}
+.training .practice-bar[data-minimal="true"] .practice-actions::before {
+  visibility: hidden;
+}
+.training
+  .practice-bar[data-minimal="true"]
+  :is(.pause-control:not([inert]), .finish) {
+  pointer-events: auto;
+  background: var(--glass);
+  border-color: var(--edge);
+  backdrop-filter: blur(12px);
+}
+.training .practice-bar[data-minimal="true"] .finish:hover {
+  background: #174c52;
+}
+.training .metrics .has-errors {
+  color: #ff9899;
+}
+@media (max-width: 580px) {
+  .training .metrics {
+    font-size: clamp(10px, 2.6vw, 13px);
+    padding: 6px 0;
+  }
+  .training .metrics span {
+    display: grid;
+    gap: 1px;
+    justify-items: center;
+    padding-inline: 2vw;
+  }
+  .training .metrics b {
+    text-align: center;
+  }
+  .training .practice-actions {
+    gap: 1px;
+  }
+  .training .practice-actions button {
+    padding-inline: 4px;
+  }
+  .training .practice-actions .finish {
+    gap: 4px;
+  }
+}
+@media (max-width: 359px) {
+  .training .practice-actions button {
+    padding-inline: 2px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .training .restart kbd {
+    padding-inline: 3px;
   }
 }

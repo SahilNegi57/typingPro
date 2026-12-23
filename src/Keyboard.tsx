@@ -85,7 +85,12 @@ export function usePracticeKeys({
       return;
     modifiersFor(event);
     if (done) {
-      if (key === "Enter" && !(target instanceof HTMLButtonElement)) again();
+      if (
+        key === "Enter" &&
+        !event.repeat &&
+        !(target instanceof HTMLButtonElement)
+      )
+        again();
       return;
     }
     if (

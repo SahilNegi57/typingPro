@@ -65,6 +65,7 @@ const Line = memo(function Line({
   typed: string;
   active: boolean;
 }) {
+  const end = active ? text.indexOf(" ", typed.length) : 0;
   return (
     <div className="passage-line">
       {[...text].map((c, i) => (
@@ -77,7 +78,9 @@ const Line = memo(function Line({
                 : "wrong"
               : active && i === typed.length
                 ? "caret"
-                : ""
+                : active && (end < 0 || i < end)
+                  ? "current-word"
+                  : "upcoming"
           }
         >
           {c}
@@ -168,12 +171,25 @@ export const Passage = memo(function Passage({
           e.currentTarget.closest("[inert]") ||
           e.defaultPrevented ||
           e.nativeEvent.isComposing ||
-          e.shiftKey ||
           e.ctrlKey ||
           e.altKey ||
           e.metaKey
         )
           return;
+        if (e.shiftKey) {
+          // In manual Focus there is no previous header control, and plain
+          // Tab may be assigned to Restart. Keep Finish in easy reach.
+          if (e.key === "Tab") {
+            const finish = e.currentTarget
+              .closest(".immersed")
+              ?.querySelector<HTMLButtonElement>(".finish");
+            if (finish) {
+              e.preventDefault();
+              finish.focus({ preventScroll: true });
+            }
+          }
+          return;
+        }
         if (e.key === "Escape") {
           e.currentTarget.blur();
           if (!e.currentTarget.closest(".immersed"))

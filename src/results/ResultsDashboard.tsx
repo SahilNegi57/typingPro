@@ -197,7 +197,9 @@ export function ResultsDashboard({
       <div className="result-heading">
         <h2>
           <Check />
-          Practice complete
+          {r.practice?.complete === false || r.pages?.at(-1)?.finished === false
+            ? "Session ended"
+            : "Practice complete"}
         </h2>
         <div className="result-meta">
           <span>

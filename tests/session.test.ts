@@ -239,8 +239,8 @@ const liveErrors = () =>
 
 it("counts character errors immediately and keeps them after Backspace and corrections", () => {
   const counter = document.querySelector(".metrics .error-count")!;
-  expect(counter.previousElementSibling?.textContent).toContain("accuracy");
-  expect(counter.textContent).toBe("0 errors");
+  expect(counter.previousElementSibling?.textContent).toContain("Accuracy");
+  expect(counter.textContent).toBe("0 Errors");
   expect(counter.querySelector(".has-errors")).toBeNull();
   type(["Shift", "Enter", "Tab", "ArrowLeft", "Backspace", "t"]);
   expect(liveErrors()).toBe(0);
@@ -396,13 +396,12 @@ it("retains the passage and keeps input working when the keyboard is hidden, inc
   ).toBeTruthy();
 });
 
-it("hides all controls except Exit in Text Only and preserves timing, position and scoring", () => {
+it("hides all controls except Exit and Finish in active Text Only and preserves timing, position and scoring", () => {
   type(["t"]);
   textOnly();
-  expect(document.querySelectorAll(".training [inert]")).toHaveLength(4);
-  expect(document.querySelectorAll("button:not([inert] button)")).toHaveLength(
-    1,
-  );
+  expect([
+    ...document.querySelectorAll("button:not([inert], [inert] button)"),
+  ]).toEqual([button("Finish"), button("Exit focus")]);
   type(["x"]);
   vi.mocked(performance.now).mockReturnValue(6000);
   act(() => {
@@ -539,7 +538,7 @@ it("finishes Unlimited with live stats and the normal results dashboard", () => 
   act(() => {
     vi.advanceTimersByTime(80);
   });
-  expect(metrics()).toContain("00:05 elapsed");
+  expect(metrics()).toContain("00:05 Elapsed time");
   expect(metrics()).toContain("12 WPM");
   expect(metrics()).toContain("100%");
   click("Finish");
@@ -2019,4 +2018,256 @@ it("keeps the active Pages clock and position when a saved profile hides Focus m
   expect(reader.style.fontSize).toBe("23px");
   click("Finish");
   expect(reports()[0]).toMatchObject({ hits: 5, errors: 1, duration: 5000 });
+});
+
+it("shares navigation, theme, sound and volume across sections and reloads without resetting progress", async () => {
+  function checkHeader(section: string) {
+    const nav = document.querySelector(".top-nav")!;
+    expect(nav.querySelector("strong")?.textContent).toBe("TypingPRo");
+    expect(
+      [...nav.querySelectorAll("button")].map(
+        (b) => b.getAttribute("aria-label") ?? b.textContent,
+      ),
+    ).toEqual([
+      "Practice",
+      "Pages",
+      "Progress",
+      "Theme",
+      "Sound",
+      "Focus",
+      "Profiles",
+    ]);
+    expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(
+      section,
+    );
+  }
+  checkHeader("Practice");
+  type(["t"]);
+  pointer();
+  click("Theme");
+  click("Dusk");
+  click("Close");
+  await openPages();
+  checkHeader("Pages");
+  expect(document.querySelector("main.pg.Dusk")).toBeTruthy();
+  expect(document.querySelector(".pg-actions button")).toBe(
+    button("Paste text"),
+  );
+  expect(button("Reading settings").closest(".pg-actions")).toBeTruthy();
+  expect(document.querySelector(".pg-hint")?.textContent).toBe(
+    "Start typing to begin.",
+  );
+  expect(document.querySelector(".finish")).toBeNull();
+  click("Sound");
+  click("Silent");
+  const slider = preference("Volume");
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(slider, "27");
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  click("Close");
+  type(["T"]);
+  expect(document.querySelector(".pg-hint")?.textContent).toBe("");
+  click("Theme");
+  click("Midnight");
+  click("Close");
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("h");
+  click("Practice");
+  checkHeader("Practice");
+  expect(cursor()).toBe(1);
+  const checkPrefs = () => {
+    expect(button("Theme").title).toContain("Midnight");
+    expect(button("Sound").title).toContain("Silent · 27%");
+  };
+  checkPrefs();
+  await reload();
+  checkPrefs();
+  await openPages();
+  checkPrefs();
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("h");
+});
+
+const archivedReports = () =>
+  JSON.parse(localStorage.getItem("tp:archive") ?? "{}").reports ?? [];
+function finishTwice() {
+  const finish = button("Finish");
+  expect(finish.closest("[inert]")).toBeNull();
+  expect(document.querySelectorAll("button.finish")).toHaveLength(1);
+  expect(dispatch(finish, "Enter", { repeat: true })).toBe(true);
+  act(() => {
+    finish.click();
+    finish.click();
+  });
+  advance(200);
+  expect(document.querySelector(".report")).toBeTruthy();
+  expect(document.querySelector(".finish")).toBeNull();
+  expect(archivedReports()).toHaveLength(1);
+}
+
+it("keeps Unlimited Finish reachable during automatic focus and saves the attempt just once", () => {
+  click("Duration");
+  click("Unlimited");
+  expect(document.querySelector(".finish")).toBeNull();
+  type(["!", "Backspace", text()[0]]);
+  expect(active().matches(".quiet")).toBe(true);
+  expect(button("Restart").closest("[inert]")).toBeTruthy();
+  vi.mocked(performance.now).mockReturnValue(4000);
+  finishTwice();
+  expect(archivedReports()[0]).toMatchObject({
+    hits: 2,
+    errors: 1,
+    duration: 3000,
+    practice: { complete: false },
+  });
+  expect(document.querySelector(".report")?.textContent).toContain(
+    "Session ended",
+  );
+});
+
+it.each(["Time", "10 words", "10 groups"])(
+  "finishes a partial %s exercise while paused, counting only active time",
+  (limit) => {
+    if (limit === "10 groups") {
+      openKeys();
+      click("Apply");
+    }
+    if (limit !== "Time") {
+      click("Duration");
+      click(limit);
+    }
+    const original = text();
+    type([original[0]]);
+    pointer();
+    vi.mocked(performance.now).mockReturnValue(3500);
+    click("Pause");
+    click("Focus");
+    expect(button("Resume").closest("[inert]")).toBeNull();
+    vi.mocked(performance.now).mockReturnValue(9000);
+    click("Resume");
+    type([original[1], "Escape"]);
+    pointer();
+    expect(reports()).toHaveLength(0);
+    vi.mocked(performance.now).mockReturnValue(10000);
+    click("Pause");
+    type(["x"]);
+    vi.mocked(performance.now).mockReturnValue(90000);
+    finishTwice();
+    expect(archivedReports()[0]).toMatchObject({
+      hits: 2,
+      errors: 0,
+      duration: 3500,
+      practice: { complete: false },
+    });
+  },
+);
+
+it("lets Escape leave manual focus and Finish end the same short attempt from focus", () => {
+  click("Focus");
+  type(["t", "Escape"]);
+  expect(cursor()).toBe(1);
+  expect(archivedReports()).toHaveLength(0);
+  click("Focus");
+  const copy = document.querySelector<HTMLElement>(".copy")!;
+  copy.focus();
+  expect(dispatch(copy, "Tab", { shiftKey: true })).toBe(true);
+  expect(document.activeElement).toBe(button("Finish"));
+  finishTwice();
+  expect(archivedReports()[0]).toMatchObject({
+    hits: 1,
+    duration: 0,
+    practice: { complete: false },
+  });
+});
+
+it("records one full test when Finish races the deadline and ignores held Enter on results", () => {
+  type(["t"]);
+  pointer();
+  vi.mocked(performance.now).mockReturnValue(61000);
+  finishTwice();
+  dispatch(document.body, "Enter", { repeat: true });
+  expect(document.querySelector(".report")).toBeTruthy();
+  expect(archivedReports()[0]).toMatchObject({
+    duration: 60000,
+    practice: { complete: true },
+  });
+});
+
+it.each([true, false])(
+  "continues the exact paragraph with fresh statistics after early Finish (Enter required %s)",
+  async (enter) => {
+    localStorage.setItem("tp:settings", JSON.stringify({ reading: { enter } }));
+    await reload();
+    await openPages();
+    click("Duration");
+    click("Unlimited");
+    click("Paste text");
+    const el = document.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )!.set!.call(el, "A.\nB!");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    click("Start practice");
+    type(["A", "."]);
+    expect(!!document.querySelector(".pg-break")).toBe(enter);
+    if (enter) {
+      expect(document.querySelector(".pg-caret.pg-break")?.textContent).toBe(
+        "↵",
+      );
+      type(["Enter"]);
+    }
+    expect(document.querySelector(".pg-caret")?.textContent).toBe("B");
+    click("Focus");
+    expect(button("Finish").closest("[inert]")).toBeNull();
+    type(["Escape"]);
+    expect(archivedReports()).toHaveLength(0);
+    vi.mocked(performance.now).mockReturnValue(3500);
+    if (enter) click("Focus");
+    else click("Pause");
+    vi.mocked(performance.now).mockReturnValue(6000);
+    finishTwice();
+    expect(archivedReports()[0]).toMatchObject({
+      hits: enter ? 3 : 2,
+      errors: 0,
+      duration: enter ? 5000 : 2500,
+      pages: [{ finished: false, percent: 60, paragraphs: 1 }],
+    });
+    click("Continue passage");
+    expect(document.querySelector(".pg-caret")?.textContent).toBe("B");
+    expect(document.querySelector(".pg-stats b")?.textContent).toBe("00:00");
+    expect(document.querySelector(".finish")).toBeNull();
+    type(["B"]);
+    click("Finish");
+    expect(archivedReports()).toHaveLength(2);
+    expect(archivedReports()[0]).toMatchObject({
+      hits: 1,
+      pages: [{ percent: 80 }],
+    });
+  },
+);
+
+it("protects an unfinished passage, restarts the same text, then chooses different material", async () => {
+  await openPages();
+  const title = () => document.querySelector(".pg-name h1")?.textContent;
+  const first = title();
+  type(["T", "x"]);
+  const confirm = vi
+    .spyOn(window, "confirm")
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  click("Restart");
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  click("Restart");
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(title()).toBe(first);
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("T");
+  expect(document.querySelector(".pg-stats .bad, button.finish")).toBeNull();
+  click("New passage");
+  expect(title()).not.toBe(first);
+  expect(localStorage.getItem("tp:archive")).toBeNull();
 });

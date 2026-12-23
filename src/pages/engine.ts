@@ -20,7 +20,9 @@ export class PageSession {
   readonly id = uid();
   events: Hit[] = [];
   deleted: number[] = [];
-  marks: boolean[] = [];
+  // One entry per traversed source character. Automatic paragraph breaks
+  // keep their source index but have no keystroke, score or timing sample.
+  marks: (boolean | null)[] = [];
   correct = 0;
   errors = 0;
   rejected = false;
@@ -45,6 +47,7 @@ export class PageSession {
     this.chars.forEach((c, i) => {
       if (c === "\n") this.starts.push(i + 1);
     });
+    if (!prefs.enter) while (this.chars[offset] === "\n") offset++;
     this.startAt = offset;
     while (this.starts[this.paragraph + 1] <= offset) this.paragraph++;
   }
@@ -56,7 +59,7 @@ export class PageSession {
   }
   get expected() {
     const c = this.chars[this.position];
-    return c === "\n" ? (this.prefs.enter ? "Enter" : " ") : c;
+    return c === "\n" ? "Enter" : c;
   }
   get percent() {
     return this.end
@@ -93,6 +96,11 @@ export class PageSession {
     this.active = this.events.length ? now : null;
     this.paused = false;
   }
+  private advanceParagraph() {
+    if (!this.prefs.enter)
+      while (this.chars[this.position] === "\n") this.marks.push(null);
+    while (this.starts[this.paragraph + 1] <= this.position) this.paragraph++;
+  }
   press(key: string, now: number) {
     if (this.finished || this.paused || this.elapsed(now) >= this.maximum)
       return;
@@ -101,11 +109,18 @@ export class PageSession {
       this.lastPractised = Date.now();
       this.last = this.elapsed(now);
       this.rejected = false;
-      if (this.marks.pop()) {
-        this.correct--;
-        this.deleted.push(this.last);
-      }
-      if (this.position < this.starts[this.paragraph]) this.paragraph--;
+      // Older bookmarks could contain a scored Space for a paragraph break.
+      do {
+        if (this.marks.pop()) {
+          this.correct--;
+          this.deleted.push(this.last);
+        }
+      } while (
+        this.marks.length &&
+        !this.prefs.enter &&
+        this.chars[this.position] === "\n"
+      );
+      while (this.position < this.starts[this.paragraph]) this.paragraph--;
       return true;
     }
     if (
@@ -137,7 +152,7 @@ export class PageSession {
     this.rejected = !ok && (this.prefs.stop || this.expected === "Enter");
     if (!this.rejected) {
       this.marks.push(ok);
-      if (this.starts[this.paragraph + 1] === this.position) this.paragraph++;
+      this.advanceParagraph();
     }
     return ok;
   }
@@ -253,9 +268,10 @@ export class PageSession {
     )
       throw Error("Invalid bookmark");
     Object.assign(a, {
+      startAt: s.marks.length ? s.startAt : a.startAt,
       id: s.id,
       events: s.events,
-      marks: s.marks,
+      marks: s.marks.slice(),
       previous: s.previous,
       deleted: s.deleted,
       correct: s.correct,
@@ -267,6 +283,8 @@ export class PageSession {
       paused: s.events.length > 0,
       lastPractised: s.lastPractised ?? s.updated,
     });
+    // Legacy bookmarks may be waiting for a Space at a line break.
+    a.advanceParagraph();
     return a;
   }
 }

@@ -56,6 +56,10 @@ const Run = memo(function Run({
   const parts = [];
   for (let i = 0; i < text.length;) {
     const c = text[i];
+    if (c === "\n" && !session.prefs.enter) {
+      i++;
+      continue;
+    }
     const state = (n: number) =>
       n === cursor
         ? "pg-caret"
@@ -81,19 +85,13 @@ const Run = memo(function Run({
         className={
           style +
           (c === "\n"
-            ? session.prefs.enter
-              ? " pg-break"
-              : " pg-break pg-space"
+            ? " pg-break"
             : c === " " && j === i + 1
               ? " pg-space"
               : "")
         }
       >
-        {c === "\n"
-          ? session.prefs.enter
-            ? "↵"
-            : " "
-          : text.slice(i, j).join("")}
+        {c === "\n" ? "↵" : text.slice(i, j).join("")}
       </span>,
     );
     i = j;
@@ -158,6 +156,25 @@ const Runs = memo(function Runs({
     </>
   );
 });
+// The trailing scroll cushion is not passage content. Fade only beyond
+// the current line, tapering to zero as the last line comes into view.
+export function fadeDepth(
+  height: number,
+  line: number,
+  activeBottom: number,
+  contentBottom: number,
+) {
+  return Math.max(
+    0,
+    Math.min(
+      height * 0.18,
+      line * 1.25,
+      height - activeBottom,
+      contentBottom - height,
+    ),
+  );
+}
+
 export const Reader = memo(function Reader({
   focus,
   rejected,
@@ -187,6 +204,23 @@ export const Reader = memo(function Reader({
     let position = -1;
     let height = 0;
     let width = 0;
+    let line = 0;
+    let contentBottom = 0;
+    function fade() {
+      const scroll = box.scrollTop;
+      const depth = fadeDepth(
+        height,
+        line,
+        top + line - scroll,
+        contentBottom - scroll,
+      );
+      box.style.setProperty(
+        "--fade",
+        depth > 1
+          ? "linear-gradient(black calc(100% - " + depth + "px), transparent)"
+          : "none",
+      );
+    }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     function stop() {
       cancelAnimationFrame(frame);
@@ -198,10 +232,12 @@ export const Reader = memo(function Reader({
       const caret = box.querySelector<HTMLElement>(".pg-caret");
       if (!caret) {
         stop();
+        line = 0;
+        fade();
         return;
       }
       const prefs = session.prefs;
-      const line =
+      line =
         parseFloat(getComputedStyle(box).lineHeight) || prefs.line * prefs.size;
       const { offsetTop, offsetHeight, offsetWidth, offsetLeft } = caret;
       // Absolute positioning starts inside the reserved scrollbar gutter.
@@ -229,6 +265,9 @@ export const Reader = memo(function Reader({
       cursor.style.transform = `translate(${x}px, ${offsetTop}px)`;
       cursor.style.width = offsetWidth + "px";
       cursor.style.height = offsetHeight + "px";
+      if (!resized && moved && previous === y) return;
+      contentBottom = (text.lastElementChild as HTMLElement).offsetTop;
+      fade();
       if (!resized && previous === y) return;
       stop();
       const manual = prefs.scroll === "Manual";
@@ -273,9 +312,11 @@ export const Reader = memo(function Reader({
     observer?.observe(box);
     observer?.observe(text);
     box.addEventListener("wheel", stop);
+    box.addEventListener("scroll", fade, { passive: true });
     return () => {
       observer?.disconnect();
       box.removeEventListener("wheel", stop);
+      box.removeEventListener("scroll", fade);
       stop();
     };
   }, [session]);
@@ -326,6 +367,7 @@ export const Reader = memo(function Reader({
           from={0}
           to={list.length}
         />
+        <span className="pg-text-end" aria-hidden />
       </div>
       <span
         ref={guide}

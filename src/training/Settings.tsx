@@ -11,6 +11,7 @@ type KeysOf<T> = {
 
 export function PracticeSettings({
   panel,
+  pages,
   p,
   set,
   customize,
@@ -18,6 +19,7 @@ export function PracticeSettings({
   setStrict,
 }: {
   panel: string;
+  pages: boolean;
   p: Preferences;
   set: (next: Preferences) => void;
   customize: () => void;
@@ -126,7 +128,10 @@ export function PracticeSettings({
           </p>
           {check("automaticFocus", "Fade controls while typing")}
           {check("instructions", "Show typing instructions")}
-          {check("confirmRestart", "Confirm before restarting or generating a new exercise")}
+          {check(
+            "confirmRestart",
+            "Confirm before restarting or generating a new exercise",
+          )}
           <p>
             Focus stays on until you press Esc or finish. Choose what stays
             visible below.
@@ -147,11 +152,12 @@ export function PracticeSettings({
               {theme}
             </button>
           ))}
-          {menu("background", "Practice background", [
-            "Theme",
-            "Lake",
-            "Plain",
-          ])}
+          {!pages &&
+            menu("background", "Practice background", [
+              "Theme",
+              "Lake",
+              "Plain",
+            ])}
           {range("dim", "Dim background", 0, 90)}
         </>
       )}
@@ -256,8 +262,8 @@ export function PracticeSettings({
         <>
           <button onClick={customize}>Custom typing rules</button>
           <p>
-            Adjust the difficulty and character mix. Applying a new setup starts a
-            new exercise.
+            Adjust the difficulty and character mix. Applying a new setup starts
+            a new exercise.
           </p>
           <button onClick={() => set({ ...defaults, reading: p.reading })}>
             Reset practice settings

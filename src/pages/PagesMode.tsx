@@ -9,24 +9,21 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Mountain,
-  ChevronDown,
   Plus,
   Settings2,
-  Maximize,
   Minimize,
   Pause,
   Play,
   RotateCcw,
   Shuffle,
-  Flag,
   Keyboard,
   Library as LibraryIcon,
   Timer,
 } from "lucide-react";
 import { usePracticeKeys, VirtualKeyboard } from "../Keyboard";
 import { click } from "../practice";
-import { clock, duration } from "../session";
+import { TrainingHeader, LiveMetrics, FinishButton } from "../training/Shared";
+import { duration } from "../session";
 import { Report, type Result } from "../Report";
 import type { defaults } from "../usePreferences";
 import type { usePracticeHistory } from "../usePracticeHistory";
@@ -123,6 +120,12 @@ export function PagesMode({
   const [, refresh] = useReducer((n) => n + 1, 0);
   const r = s.prefs;
   const locked = blocked || !!panel || !active || !ready;
+  useLayoutEffect(() => {
+    if (!locked && !result && document.activeElement === document.body)
+      document
+        .querySelector<HTMLElement>(".pg-reader")
+        ?.focus({ preventScroll: true });
+  }, [locked, result, s]);
   const dirty = useRef(false),
     writable = useRef(true);
   function saveLibrary() {
@@ -299,10 +302,6 @@ export function PagesMode({
       </main>
     );
   const stats = s.stats(now());
-  const time =
-    typeof s.limit === "number"
-      ? Math.ceil((s.maximum - stats.elapsed) / 1000)
-      : Math.floor(stats.elapsed / 1000);
   function start(passage: Passage, resume: boolean) {
     if (!s.finished) persist(s);
     const bookmark = shelf.current.bookmarks[passage.id];
@@ -417,36 +416,8 @@ export function PagesMode({
   const reading = () => dialog("Reading settings");
   const hidden = focus && r.focusControls;
   const hideStats = !r.stats || (focus && r.focusStats);
-  const hideTools = hidden && !s.paused && !s.end;
-  const nav = (
-    <header>
-      <strong>
-        <Mountain /> Typing<span>PRo</span>
-      </strong>
-      <button onClick={practice}>Practice</button>
-      <button
-        className="active"
-        aria-current="page"
-        onClick={() => dialog("Passage library")}
-      >
-        Pages
-      </button>
-      <button onClick={progress}>Progress</button>
-      <button onClick={() => open("Profiles")}>Profiles</button>
-      <button className="theme" onClick={() => open("Theme")}>
-        {p.theme}
-      </button>
-      {!result && (
-        <>
-          <button onClick={() => editText()}>
-            <Plus />
-            Paste text
-          </button>
-          <button onClick={reading}>Aa　Reading settings</button>
-        </>
-      )}
-    </header>
-  );
+  const started = !!s.events.length;
+  const compact = hidden && !s.paused && !s.end;
   return (
     <main
       inert={blocked}
@@ -462,7 +433,7 @@ export function PagesMode({
       onMouseDownCapture={(e) => {
         if (
           e.target instanceof Element &&
-          e.target.closest(".pg-glass button, .exit")
+          e.target.closest(".pg-glass button, .pg-nav button")
         ) {
           e.preventDefault();
           e.currentTarget
@@ -472,7 +443,23 @@ export function PagesMode({
       }}
     >
       <Fold name="pg-nav" hidden={focus && r.focusNav}>
-        {nav}
+        <TrainingHeader
+          p={p}
+          current="Pages"
+          open={open}
+          inert={blocked || !!panel}
+          practice={practice}
+          pages={() =>
+            result
+              ? dialog("Passage library")
+              : document
+                  .querySelector<HTMLElement>(".pg-reader")
+                  ?.focus({ preventScroll: true })
+          }
+          progress={progress}
+          focused={focus}
+          focus={result ? undefined : () => toggleFocus(!focus)}
+        />
       </Fold>
       {(problem || archive.warning) && (
         <div role="status">{problem || archive.warning}</div>
@@ -500,7 +487,7 @@ export function PagesMode({
           onPaste={(e) => e.preventDefault()}
         >
           <div className="pg-head">
-            {focus && hidden && (
+            {focus && r.focusNav && (
               <button
                 className="pg-exit"
                 aria-label="Exit focus mode"
@@ -515,34 +502,34 @@ export function PagesMode({
                 <small>
                   <em>PAGES</em>　/　{s.passage.category}
                 </small>
-                <h1>
-                  <button
-                    onClick={() => dialog("Passage library")}
-                    aria-label={"Choose passage, " + s.passage.title}
-                  >
-                    <span>{s.passage.title}</span>
-                    <ChevronDown />
-                  </button>
-                </h1>
+                <h1 title={s.passage.title}>{s.passage.title}</h1>
               </div>
             </Fold>
-            <Fold name="pg-stat-slot" hidden={hideStats}>
-              <div className="pg-stats">
-                {[
-                  [
-                    clock(time),
-                    typeof s.limit === "number" ? "Time left" : "Elapsed",
-                  ],
-                  [stats.wpm, "WPM"],
-                  [stats.accuracy + "%", "Accuracy"],
-                  [stats.errors, "Errors"],
-                ].map(([n, label]) => (
-                  <div key={label}>
-                    <b className={label === "Errors" && n ? "bad" : ""}>{n}</b>
-                    {label}
-                  </div>
-                ))}
+            {!focus && (
+              <div className="pg-actions">
+                <button
+                  title="Paste text"
+                  aria-label="Paste text"
+                  onClick={() => editText()}
+                >
+                  <Plus />
+                  Paste text
+                </button>
+                <button
+                  title="Reading settings"
+                  aria-label="Reading settings"
+                  onClick={reading}
+                >
+                  <Settings2 />
+                  Reading settings
+                </button>
               </div>
+            )}
+            <Fold name="pg-stat-slot" hidden={hideStats}>
+              <LiveMetrics
+                {...stats}
+                seconds={typeof s.limit === "number" ? s.limit : null}
+              />
             </Fold>
           </div>
           <Fold name="pg-progress-slot" hidden={false}>
@@ -554,6 +541,7 @@ export function PagesMode({
                 aria-label="Passage completion"
               />
               <em>{s.percent}%</em>
+              {compact && started && <FinishButton finish={finish} />}
             </div>
           </Fold>
           <Reader
@@ -573,25 +561,17 @@ export function PagesMode({
               }
             />
           </Fold>
-          <Fold name="pg-toolbar" hidden={hideTools}>
-            <footer>
-              {(!hidden || hideTools) && (
+          <Fold name="pg-toolbar" hidden={compact}>
+            <footer aria-label="Pages controls">
+              {!hidden && (
                 <>
                   <button
                     aria-label="Duration"
+                    title="Practice duration"
                     onClick={() => dialog("Duration")}
                   >
                     <Timer />
                     {typeof s.limit === "number" ? duration(s.limit) : s.limit}
-                  </button>
-                  <button
-                    className="pg-focus"
-                    aria-label={focus ? "Exit focus mode" : "Focus"}
-                    title={focus ? "Exit focus" : "Focus mode"}
-                    onClick={() => toggleFocus(!focus)}
-                  >
-                    <Maximize />
-                    {focus ? "Exit focus" : "Focus"}
                   </button>
                   <button
                     aria-label="Passage library"
@@ -599,6 +579,7 @@ export function PagesMode({
                     onClick={() => dialog("Passage library")}
                   >
                     <LibraryIcon />
+                    <span>Library</span>
                   </button>
                   <button
                     aria-label="Toggle keyboard"
@@ -613,13 +594,7 @@ export function PagesMode({
                     <Keyboard />
                   </button>
                   <button
-                    aria-label="Reading settings"
-                    title="Reading settings"
-                    onClick={reading}
-                  >
-                    <Settings2 />
-                  </button>
-                  <button
+                    className="restart"
                     title="Restart passage"
                     onClick={() => start(s.passage, false)}
                   >
@@ -628,42 +603,30 @@ export function PagesMode({
                   </button>
                 </>
               )}
-              <button onClick={another}>
-                <Shuffle />
-                {s.end ? "Continue to next" : "New passage"}
-              </button>
-              <button disabled={!s.events.length} onClick={finish}>
-                <Flag />
-                Finish
-              </button>
-              {!s.end && (
+              {(!started || s.end) && (
+                <button onClick={another}>
+                  <Shuffle />
+                  {s.end ? "Continue to next" : "New passage"}
+                </button>
+              )}
+              {started && !s.end && (
                 <button
-                  className="on"
+                  className="pg-pause"
                   onClick={() => {
                     if (s.paused) {
                       s.resume(now());
                       refresh();
-                    } else if (s.events.length) pause();
+                    } else pause();
                     document
                       .querySelector<HTMLElement>(".pg-reader")
                       ?.focus({ preventScroll: true });
                   }}
                 >
-                  {s.paused ? (
-                    <>
-                      <Play />
-                      Resume
-                    </>
-                  ) : s.events.length ? (
-                    <>
-                      <Pause />
-                      Pause
-                    </>
-                  ) : (
-                    <>Start typing →</>
-                  )}
+                  {s.paused ? <Play /> : <Pause />}
+                  {s.paused ? "Resume" : "Pause"}
                 </button>
               )}
+              {started && !compact && <FinishButton finish={finish} />}
             </footer>
           </Fold>
         </div>
@@ -671,14 +634,13 @@ export function PagesMode({
       {!result && (
         <Fold name="pg-hint-slot" hidden={hidden}>
           <div className="pg-hint">
-            {s.end
-              ? "Passage complete. Continue or finish to view results."
-              : s.paused
-                ? "Paused. Resume when you’re ready."
-                : s.events.length
-                  ? (r.enter ? "Enter" : "Space") +
-                    " for a new paragraph · Esc to pause"
-                  : "Start with the highlighted character. The clock starts on your first keystroke."}
+            {!started
+              ? "Start typing to begin."
+              : s.end
+                ? "Passage complete. Continue or finish to view results."
+                : s.paused
+                  ? "Paused"
+                  : ""}
           </div>
         </Fold>
       )}

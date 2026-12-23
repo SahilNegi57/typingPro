@@ -1,4 +1,5 @@
 import { it, expect } from "vitest";
+import { fadeDepth } from "../src/pages/Reader";
 import { PageSession } from "../src/pages/engine";
 import { empty, recordProgress } from "../src/pages/storage";
 import {
@@ -88,7 +89,9 @@ it("restricts deletion and stops at a missed target", () => {
   s.press("Backspace", 200);
   expect(s.position).toBe(1);
   s.press("!", 300);
-  expect(s.press(" ", 400)).toBe(true);
+  expect(s.expected).toBe("B");
+  expect(s.press(" ", 400)).toBe(false);
+  expect(s.press("B", 500)).toBe(true);
 });
 it("pauses across a serialized refresh, excludes downtime and resumes after a timeout with fresh scores", () => {
   const s = new PageSession(custom, prefs, 30);
@@ -170,13 +173,14 @@ it.each([true, false])(
       "Complete passage",
     );
     expect(s.chars.join("")).toBe("A  B  C\nD");
+    let hits = 0;
     for (const [i, c] of s.chars.entries()) {
-      const k = c === "\n" ? (enter ? "Enter" : " ") : c;
-      expect(s.press(k, i * 10)).toBe(true);
-      expect(s.position).toBe(i + 1);
-      expect(s.events).toHaveLength(i + 1);
+      if (!enter && c === "\n") continue;
+      expect(s.press(c === "\n" ? "Enter" : c, i * 10)).toBe(true);
+      expect(s.position).toBe(!enter && i === 6 ? 8 : i + 1);
+      expect(s.events).toHaveLength(++hits);
       expect(s.stats(i * 10)).toMatchObject({ accuracy: 100, errors: 0 });
-      expect(s.paragraph).toBe(i >= 7 ? 1 : 0);
+      expect(s.paragraph).toBe(s.position >= 8 ? 1 : 0);
     }
     expect(s.passage.content).toBe(content);
   },
@@ -216,4 +220,78 @@ it("preserves a legacy bookmark's typography and hidden metrics without changing
   });
   expect(restored.position).toBe(1);
   expect(restored.stats(30)).toEqual(s.stats(20));
+});
+
+it("skips unscored blank lines in both directions, including across a saved position", () => {
+  const passage = { ...custom, content: "A\n\nB" };
+  const s = new PageSession(
+    passage,
+    { ...prefs, enter: false, lines: false },
+    "Unlimited",
+  );
+  s.press("A", 100);
+  expect(s).toMatchObject({
+    position: 3,
+    paragraph: 2,
+    expected: "B",
+    correct: 1,
+  });
+  const saved = s.snapshot(200);
+  const resumed = PageSession.restore(passage, saved);
+  resumed.resume(1000);
+  resumed.press("Backspace", 1050);
+  expect(resumed).toMatchObject({
+    position: 0,
+    paragraph: 0,
+    expected: "A",
+    correct: 0,
+  });
+  expect(saved.marks).toEqual([true, null, null]);
+  resumed.press("A", 1150);
+  resumed.press("B", 1250);
+  expect(resumed.events.map((e) => e.key)).toEqual(["a", "a", "b"]);
+  expect(resumed.complete(1300)).toMatchObject({
+    hits: 3,
+    errors: 0,
+    duration: 400,
+    pages: [{ finished: true, paragraphs: 3 }],
+  });
+});
+
+it("upgrades a bookmark waiting on a legacy paragraph space without changing its hits", () => {
+  const s = new PageSession(custom, { ...prefs, enter: false }, "Unlimited");
+  s.press("A", 0);
+  s.press("!", 100);
+  const old = { ...s.snapshot(200), marks: [true, true], paragraph: 0 };
+  const resumed = PageSession.restore(custom, old);
+  expect(resumed).toMatchObject({
+    position: 3,
+    expected: "B",
+    paragraph: 1,
+    correct: 2,
+  });
+  expect(resumed.events).toHaveLength(2);
+  const continuation = PageSession.restore(custom, {
+    ...old,
+    startAt: 2,
+    events: [],
+    marks: [],
+    correct: 0,
+    elapsed: 0,
+  });
+  expect(continuation).toMatchObject({
+    startAt: 3,
+    position: 3,
+    expected: "B",
+    paused: false,
+  });
+});
+
+it("limits the reader fade to the space below the active line and tapers at the final line", () => {
+  expect(fadeDepth(500, 40, 200, 900)).toBe(50);
+  expect(fadeDepth(500, 40, 485, 900)).toBe(15);
+  expect(fadeDepth(500, 40, 510, 900)).toBe(0);
+  expect(fadeDepth(500, 40, 200, 505)).toBe(5);
+  expect(fadeDepth(500, 40, 200, 500)).toBe(0);
+  expect(fadeDepth(500, 40, 200, 220)).toBe(0);
 });

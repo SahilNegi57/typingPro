@@ -11,7 +11,8 @@ import {
 import { Mountain, ChartNoAxesColumn, Minimize, X } from "lucide-react";
 import { useTypingFocus } from "./training/useTypingFocus";
 import { PracticeSettings } from "./training/Settings";
-import { Controls, PracticeHeader } from "./training/Controls";
+import { Controls } from "./training/Controls";
+import { TrainingHeader, LiveMetrics } from "./training/Shared";
 import {
   rounds,
   unit,
@@ -25,7 +26,7 @@ import { click, validKeys, type KeyDrill } from "./practice";
 import { PracticeOptions, setupPanels } from "./PracticeOptions";
 import { usePracticeKeys, VirtualKeyboard } from "./Keyboard";
 import { Passage } from "./Passage";
-import { clock, limitLabel, Session, type Exercise } from "./session";
+import { limitLabel, Session, type Exercise } from "./session";
 import "./style.css";
 import "./training/practice.css";
 import { Report, report, type Result } from "./Report";
@@ -160,6 +161,9 @@ function App() {
     toggleKeyboard,
   );
   const hidden = focus || auto.quiet;
+  const finishOnly =
+    !!hits &&
+    (focus || (auto.quiet && "seconds" in config && config.seconds === null));
   function pause() {
     const now = performance.now();
     if (session.expired(now)) return finish(now);
@@ -330,8 +334,10 @@ function App() {
           const clicked = e.target.closest("button");
           // Pointer users may need to type a space immediately after closing a panel.
           trigger.current =
-            e.detail && clicked?.closest(".training")
-              ? document.querySelector<HTMLElement>(".training .copy")
+            e.detail && clicked?.closest(".training, .pg:not(.results-page)")
+              ? document.querySelector<HTMLElement>(
+                  ".training .copy, .pg-reader",
+                )
               : clicked;
         }
       }}
@@ -437,7 +443,13 @@ function App() {
               </button>
             </header>
           ) : (
-            <PracticeHeader
+            <TrainingHeader
+              current="Practice"
+              practice={() =>
+                document
+                  .querySelector<HTMLElement>(".training .copy")
+                  ?.focus({ preventScroll: true })
+              }
               p={p}
               inert={hidden || !!panel}
               open={open}
@@ -456,61 +468,37 @@ function App() {
           <section inert={!!panel} className={!showKeyboard ? "centered" : ""}>
             {!selected && (
               <div className="stat-slot" inert={!showStats}>
-                <div className="glass metrics">
-                  {p.timer && (
-                    <span className={"count" in config ? "count" : "time"}>
-                      {"count" in config ? (
-                        <>
-                          <b
-                            style={{
-                              minWidth: config.one
-                                ? undefined
-                                : String(config.count).length * 2 + 1 + "ch",
-                            }}
-                          >
-                            {config.one
-                              ? "1"
-                              : (rounds(session.setup.content)
-                                  ? session.round
-                                  : stats.groups) +
-                                "/" +
-                                config.count}
-                          </b>{" "}
-                          {config.one
-                            ? "round"
-                            : unit(session.setup.content, config.count)}
-                        </>
-                      ) : config.seconds === null ? (
-                        <>
-                          <b>{clock(Math.floor(elapsed / 1000))}</b> elapsed
-                        </>
-                      ) : (
-                        <>
-                          <b>
-                            {clock(config.seconds - Math.floor(elapsed / 1000))}
-                          </b>{" "}
-                          left
-                        </>
-                      )}
+                <LiveMetrics
+                  visibility={p}
+                  elapsed={elapsed}
+                  seconds={"seconds" in config ? config.seconds : null}
+                  wpm={speed}
+                  accuracy={accuracy}
+                  errors={errors}
+                >
+                  {"count" in config && (
+                    <span className="count">
+                      <b
+                        style={{
+                          minWidth: config.one
+                            ? undefined
+                            : String(config.count).length * 2 + 1 + "ch",
+                        }}
+                      >
+                        {config.one
+                          ? "1"
+                          : (rounds(session.setup.content)
+                              ? session.round
+                              : stats.groups) +
+                            "/" +
+                            config.count}
+                      </b>{" "}
+                      {config.one
+                        ? "round"
+                        : unit(session.setup.content, config.count)}
                     </span>
                   )}
-                  {p.wpm && (
-                    <span>
-                      <b>{speed}</b> WPM
-                    </span>
-                  )}
-                  {p.accuracy && (
-                    <span className="accuracy">
-                      <b>{accuracy}%</b> accuracy
-                    </span>
-                  )}
-                  {p.errors && (
-                    <span className="error-count">
-                      <b className={errors ? "has-errors" : ""}>{errors}</b>{" "}
-                      errors
-                    </span>
-                  )}
-                </div>
+                </LiveMetrics>
               </div>
             )}
             {selected ? (
@@ -574,7 +562,8 @@ function App() {
             <Controls
               session={session}
               open={configure}
-              inert={hidden || !!panel}
+              inert={!!panel || (hidden && !finishOnly)}
+              minimal={finishOnly}
               restart={() => retry(true)}
               refresh={() => retry(false)}
               keyboard={showKeyboard}
@@ -611,7 +600,7 @@ function App() {
                 ? "review-panel"
                 : configuring
                   ? "keys-panel setup-panel"
-                  : practicing
+                  : practicing || pages
                     ? "preferences-panel"
                     : undefined
             }
@@ -662,7 +651,7 @@ function App() {
               />
             )}
             {["Sound", "Theme", "Settings"].includes(panel) &&
-              (!practicing && panel === "Theme" ? (
+              (!practicing && !pages && panel === "Theme" ? (
                 <>
                   <h3>Appearance</h3>
                   {["Alpine Glass", "Midnight", "Dusk"].map((theme) => (
@@ -677,6 +666,7 @@ function App() {
                 </>
               ) : (
                 <PracticeSettings
+                  pages={pages}
                   panel={panel}
                   p={p}
                   set={set}
