@@ -384,7 +384,29 @@ main.training section {
   gap: 5px;
 }
 .training .practice-bar button {
-  padding: 11px 14px;
+  padding: 10px 11px;
+}
+.training .practice-bar .restart {
+  background: #ffffff0d;
+  border-color: #c7f4ff24;
+  border-radius: 14px;
+}
+.restart kbd {
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  padding: 1px 5px;
+  color: var(--sub);
+  font:
+    600 11px/1.4 "Segoe UI",
+    sans-serif;
+}
+.training .practice-bar button[aria-pressed="true"] {
+  background: #51eeba26;
+  color: var(--mint);
+  border-color: #76fbd463;
+}
+.training .practice-bar button:active {
+  transform: translateY(1px);
 }
 .training .practice-actions::before {
   content: "";
@@ -420,6 +442,11 @@ main.training section {
   }
   .training .passage-track.moving {
     transition: transform 155ms ease-out;
+  }
+}
+@media (max-width: 1120px) {
+  .practice-actions button span {
+    display: none;
   }
 }
 @media (max-width: 1000px) {
@@ -478,7 +505,9 @@ main.training section {
     display: none;
   }
   .training .practice-actions {
-    gap: 8px;
+    gap: 3px;
+    flex-wrap: wrap;
+    justify-content: center;
   }
   .training .primary-controls {
     flex-wrap: wrap;
@@ -657,8 +686,86 @@ article.preferences-panel {
   max-height: 94dvh;
   box-shadow: 0 16px 80px #00122380;
 }
+aside:has(.setup-panel) {
+  background: #00101d33;
+}
+article.setup-panel {
+  width: min(370px, 94vw);
+  outline: none;
+}
+article.setup-panel[aria-label="Duration"] {
+  width: min(356px, 94vw);
+}
 article.setup-panel:has(.key-editor, .rules-body) {
-  width: min(550px, 94vw);
+  width: min(614px, 94vw);
+}
+.setup .length-options h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 14px;
+}
+.length-options .chips {
+  gap: 4px;
+}
+.length-options .chips button {
+  flex: auto;
+  padding-inline: 5px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.length-options .custom-time {
+  align-items: end;
+  gap: 6px;
+}
+.length-options .custom-time input {
+  display: block;
+  margin: 3px 0 0;
+  width: 5em;
+}
+.count-entry input {
+  width: 5em;
+}
+.setup .key-editor .row button {
+  padding: 0;
+}
+.setup .key-editor .row .on {
+  background: var(--mint);
+  color: #092c39;
+}
+.setup .key-editor .presets button {
+  padding-inline: 3px;
+  font-size: 13px;
+}
+.setup .key-editor .row {
+  margin-block: 9px;
+}
+.setup .key-editor .presets {
+  margin-block: 14px 18px;
+}
+.setup .setup-end small {
+  font-size: 13px;
+}
+.setup .setup-scroll {
+  overflow-x: hidden;
+}
+.setup .setup-scroll :focus-visible {
+  outline-offset: -2px;
+}
+.setup .choice-grid button {
+  margin: 0;
+}
+.setup .choice-grid button[aria-pressed="true"] {
+  background: #51eeba1e;
+}
+@media (max-width: 360px) {
+  .setup .setup-end {
+    flex-wrap: wrap;
+  }
+  .setup .setup-end small {
+    width: 100%;
+  }
 }
 article.preferences-panel {
   width: min(440px, 94vw);
@@ -681,8 +788,7 @@ article.preferences-panel {
   padding: 8px 10px;
   border-radius: 10px;
 }
-.practice-settings label,
-.action-list button {
+.practice-settings label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -726,22 +832,16 @@ article.preferences-panel {
   height: 17px;
   flex: none;
 }
-.action-list button {
-  width: 100%;
-  margin: 4px 0;
-  justify-content: start;
-}
+
 .setup {
   display: flex;
   flex-direction: column;
-  max-height: 93dvh;
+  max-height: min(93dvh, var(--available, 93dvh));
 }
 .setup-top,
 .setup-end,
 .sample-head,
-.setup-tabs,
-.chips,
-.check-line {
+.chips {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -756,12 +856,6 @@ article.preferences-panel {
 .setup-top h2 {
   font-size: 21px;
   margin: 0;
-}
-.setup-tabs {
-  padding: 0 16px 10px;
-}
-.setup-tabs button {
-  flex: 1;
 }
 .setup-scroll {
   overflow-y: auto;
@@ -812,13 +906,6 @@ article.preferences-panel {
   font-size: 16px;
   margin: 10px 0 6px;
 }
-.setup .keys-heading {
-  padding: 0;
-  gap: 14px;
-}
-.setup .keys-heading span {
-  margin-top: 6px;
-}
 .setup input:not([type="checkbox"], [type="range"]),
 .setup select {
   background: #0b2336;
@@ -833,20 +920,9 @@ article.preferences-panel {
   font-size: 14px;
   cursor: pointer;
 }
-.setup .segments {
-  grid-template-columns: repeat(4, auto);
-  margin: 4px 0;
-}
-.setup .segments button {
-  padding-inline: 5px;
-  white-space: nowrap;
-}
 .chips {
   flex-wrap: wrap;
   margin: 8px 0;
-}
-.check-line {
-  margin-top: 8px;
 }
 .rule-grid {
   display: grid;
@@ -903,16 +979,11 @@ article.preferences-panel {
   color: #ffb0b0;
 }
 @media (max-width: 430px) {
-  .setup .segments {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .setup-tabs button,
   .preferences-panel button {
     font-size: 13px;
     padding-inline: 4px;
   }
   .setup-top,
-  .setup-tabs,
   .setup-scroll,
   .setup-bottom,
   article.preferences-panel {
@@ -926,9 +997,7 @@ article.preferences-panel {
   .setup-top h2 {
     font-size: 18px;
   }
-  .setup-tabs {
-    padding-bottom: 4px;
-  }
+
   .setup .choice-grid button {
     padding-block: 3px;
     font-size: 14px;
@@ -945,6 +1014,7 @@ article.preferences-panel {
 }
 @media (max-height: 400px) {
   article.setup-panel {
+    max-height: var(--available, 94dvh);
     overflow: auto;
   }
   .setup {

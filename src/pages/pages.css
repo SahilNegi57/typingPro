@@ -186,7 +186,7 @@ main.pg {
 .pg-reader > div {
   margin: auto;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  white-space: break-spaces;
   padding-bottom: calc(100dvh - 1lh);
   padding-bottom: calc(100cqh - 1lh);
 }
@@ -220,6 +220,24 @@ main.pg {
 .pg-caret {
   color: white;
   background: #63e6d326;
+}
+.pg-reader:is(.current-space, .all-spaces) .pg-caret.pg-space {
+  background-color: #72f6d235;
+  box-shadow: inset 0 -3px var(--mint);
+}
+.pg-reader.all-spaces :is(.pg-right, .pg-next).pg-space {
+  background: radial-gradient(circle, currentColor 1.3px, transparent 1.6px)
+    center / 100% 100% no-repeat;
+}
+.pg-reader.ruled > div > span:not(.pg-gap) {
+  border-bottom: 1px solid #b8efff1a;
+}
+.pg-reader.errors .pg-wrong.pg-space,
+.pg-reader.errors.rejected .pg-caret {
+  color: #ffe6e6;
+  background: #dc425b70;
+  box-shadow: inset 0 -3px #ff9899;
+  opacity: 1;
 }
 .pg-pointer {
   box-shadow: -2px 0 var(--mint);
@@ -737,4 +755,210 @@ body:has(.pg-dialog[open]) {
 .pg-glass .board .row button:is(:active, .pressed) {
   transform: translateY(2px);
   box-shadow: inset 0 2px 5px #001a263d;
+}
+
+/* Focus keeps the same mounted reader, controls and clock. */
+main.pg.focused:not(.results-page) {
+  justify-content: center;
+  padding-block: clamp(10px, 3dvh, 42px);
+}
+.pg.focused .pg-glass {
+  width: min(84vw, 1120px);
+  max-height: min(87dvh, 620px);
+  flex: 1 1 auto;
+  padding-block: clamp(12px, 2.5dvh, 28px);
+  box-shadow: 0 14px 58px #00102244;
+}
+.pg.focused .pg-glass[data-width="Narrow"] {
+  width: min(84vw, 860px);
+}
+.pg.focused .pg-glass[data-width="Wide"] {
+  width: min(92vw, 1280px);
+}
+.pg.focused.with-keys .pg-glass {
+  max-height: 94dvh;
+}
+.pg.focused .pg-glass .pg-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 40px;
+  gap: 0;
+}
+.pg.focused .pg-title-slot {
+  grid-column: 1;
+  grid-row: 1;
+}
+.pg.focused .pg-name small {
+  display: none;
+}
+.pg.focused .pg-name h1 {
+  font-size: 18px;
+}
+.pg.focused .pg-stat-slot {
+  grid-column: 2;
+  grid-row: 1;
+}
+.pg.focused .pg-stats {
+  width: fit-content;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: auto;
+  background: #96e5ff09;
+  border: 1px solid var(--rule);
+  border-radius: 50px;
+  padding: 10px 4px;
+  font-size: 13px;
+}
+.pg.focused .pg-stats div {
+  padding-inline: clamp(9px, 1.5vw, 22px);
+  white-space: nowrap;
+}
+.pg.focused .pg-stats div + div {
+  border-left: 1px solid var(--rule);
+}
+.pg.focused .pg-stats b {
+  display: inline;
+  font-size: 20px;
+  margin-right: 6px;
+}
+.pg.focused .pg-progress {
+  margin: clamp(10px, 2dvh, 22px) 6px;
+  font-size: 13px;
+}
+.pg.focused .pg-progress progress {
+  height: 3px;
+}
+.pg-exit {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  padding: 7px 12px;
+  color: var(--soft);
+  border: 1px solid var(--rule);
+  font-size: 13px;
+}
+.pg.focused .pg-guide {
+  background: #66f5da10;
+}
+.pg.focused .pg-reader:focus-visible {
+  box-shadow: none;
+}
+.pg.focused .pg-glass .pg-reader {
+  min-height: 2lh;
+}
+@media (max-width: 900px) {
+  .pg.focused .pg-glass[data-width] {
+    width: 100%;
+  }
+  .pg.focused .pg-stats b {
+    display: block;
+    margin: 0;
+    font-size: 17px;
+  }
+  .pg.focused .pg-stats {
+    padding: 6px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 520px) {
+  .pg.focused .pg-glass .pg-head {
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+  .pg.focused .pg-stat-slot {
+    grid-column: 1;
+    max-width: 100%;
+  }
+  .pg.focused .pg-stats div {
+    padding-inline: 1.5vw;
+  }
+  .pg.focused .pg-stats b {
+    font-size: 14px;
+  }
+  .pg.focused .pg-stats {
+    font-size: 10px;
+  }
+  .pg.focused .pg-title-slot {
+    display: none;
+  }
+  .pg-exit {
+    grid-column: 2;
+    padding: 8px;
+    font-size: 0;
+    gap: 0;
+  }
+  .pg-exit svg {
+    width: 18px;
+    height: 18px;
+  }
+  .pg.focused .pg-glass {
+    padding-inline: 8px;
+  }
+  .pg.focused .pg-progress {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main.pg:not(.results-page) {
+    transition: padding var(--layout);
+  }
+  .pg-glass {
+    max-height: 100dvh;
+    transition:
+      width var(--layout),
+      max-height var(--layout),
+      padding var(--layout);
+  }
+}
+@media (max-width: 600px) and (max-height: 780px) {
+  main.pg.with-keys:not(.focused) {
+    padding-bottom: 4px;
+  }
+  .pg.with-keys:not(.focused) .pg-glass {
+    padding: 7px;
+  }
+  .pg.with-keys .pg-nav header {
+    gap: 2px;
+    padding-block: 4px;
+  }
+  .pg.with-keys .pg-nav header button {
+    min-height: 30px;
+    padding: 4px;
+  }
+  .pg.with-keys .pg-name small,
+  .pg.with-keys .pg-hint-slot {
+    display: none;
+  }
+  .pg.with-keys .pg-name h1 {
+    font-size: 19px;
+  }
+  .pg.with-keys:not(.focused) .pg-stats {
+    font-size: 11px;
+  }
+  .pg.with-keys:not(.focused) .pg-stats b {
+    font-size: 16px;
+  }
+  .pg.with-keys .pg-progress {
+    margin-block: 4px;
+    font-size: 11px;
+  }
+  .pg.with-keys .pg-glass footer {
+    padding-top: 5px;
+    margin-top: 5px;
+    gap: 3px;
+  }
+  .pg.with-keys .pg-glass footer button {
+    min-height: 31px;
+    font-size: 11px;
+  }
+  .pg.with-keys .pg-glass footer button.pg-focus {
+    font-size: 0;
+  }
+  .pg.with-keys .pg-reader {
+    min-height: 2lh;
+  }
+  .pg.with-keys .pg-glass .board {
+    margin-block: 4px 0;
+  }
 }

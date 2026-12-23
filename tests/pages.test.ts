@@ -159,3 +159,61 @@ it("can process a long pasted passage without embedding its original text in his
   expect(r.pages?.[0].typed).toBe(11000);
   expect(JSON.stringify(r)).not.toContain(content);
 });
+
+it.each([true, false])(
+  "scores each preserved space once and handles CRLF transitions with Enter=%s",
+  (enter) => {
+    const content = "  A\u00a0\u2003B  C\r\nD  ";
+    const s = new PageSession(
+      { ...custom, content },
+      { ...prefs, enter, spaces: false },
+      "Complete passage",
+    );
+    expect(s.chars.join("")).toBe("A  B  C\nD");
+    for (const [i, c] of s.chars.entries()) {
+      const k = c === "\n" ? (enter ? "Enter" : " ") : c;
+      expect(s.press(k, i * 10)).toBe(true);
+      expect(s.position).toBe(i + 1);
+      expect(s.events).toHaveLength(i + 1);
+      expect(s.stats(i * 10)).toMatchObject({ accuracy: 100, errors: 0 });
+      expect(s.paragraph).toBe(i >= 7 ? 1 : 0);
+    }
+    expect(s.passage.content).toBe(content);
+  },
+);
+it("keeps tabs and unusual whitespace exact when conversion is disabled", () => {
+  const content = "a\tb\u00a0c";
+  const s = new PageSession(
+    { ...custom, content },
+    { ...prefs, whitespace: false, stop: true },
+    60,
+  );
+  expect(s.chars.join("")).toBe(content);
+  for (const key of ["a", "Tab", "b"]) expect(s.press(key, 10)).toBe(true);
+  expect(s.press(" ", 20)).toBe(false);
+  expect(s.rejected).toBe(true);
+  expect(s.position).toBe(3);
+  expect(s.press("\u00a0", 30)).toBe(true);
+  expect(s.rejected).toBe(false);
+});
+it("preserves a legacy bookmark's typography and hidden metrics without changing scores", () => {
+  const s = new PageSession(custom, prefs, 60);
+  s.press("A", 10);
+  const saved = JSON.parse(JSON.stringify(s.snapshot(20)));
+  saved.prefs = {
+    font: "Cambria",
+    size: 31,
+    line: 1.5,
+    letter: 2,
+    word: 4,
+    focusStats: true,
+  };
+  const restored = PageSession.restore(custom, saved);
+  expect(restored.prefs).toMatchObject({
+    ...saved.prefs,
+    preset: "Custom",
+    spacesShown: "Off",
+  });
+  expect(restored.position).toBe(1);
+  expect(restored.stats(30)).toEqual(s.stats(20));
+});

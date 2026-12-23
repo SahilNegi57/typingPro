@@ -15,6 +15,8 @@ import {
   normalize,
   randomPassage,
   readingDefaults,
+  editReading,
+  selectPreset,
   type Passage,
   type Reading,
 } from "./model";
@@ -463,7 +465,8 @@ export function Limits({
   );
 }
 
-export function Settings({ r, change }: SettingProps) {
+export function Settings({ r, change: apply }: SettingProps) {
+  const change = (next: Reading) => apply(editReading(r, next));
   function range(
     key: keyof Reading,
     label: string,
@@ -473,7 +476,7 @@ export function Settings({ r, change }: SettingProps) {
   ) {
     return (
       <label>
-        {label} · {r[key]}
+        {label} · {String(r[key])}
         <input
           type="range"
           min={min}
@@ -505,6 +508,17 @@ export function Settings({ r, change }: SettingProps) {
   );
   return (
     <>
+      <div className="pg-tools" role="group" aria-label="Typography preset">
+        {["Reading", "Typing", "Custom"].map((name) => (
+          <button
+            key={name}
+            aria-pressed={r.preset === name}
+            onClick={() => apply(selectPreset(r, name))}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="pg-fields">
         {select("font", "Font", Object.keys(fonts))}
         {select("width", "Reading width", [
@@ -512,6 +526,16 @@ export function Settings({ r, change }: SettingProps) {
           "Comfortable",
           "Wide",
           "Full width",
+        ])}
+        {select("focusWidth", "Focus reading width", [
+          "Narrow",
+          "Comfortable",
+          "Wide",
+        ])}
+        {select("spacesShown", "Show space indicators", [
+          "Off",
+          "Current space only",
+          "All spaces",
         ])}
         {range("size", "Font size", 16, 42)}
         {range("line", "Line height", 1.2, 2.5, 0.05)}
@@ -533,6 +557,7 @@ export function Settings({ r, change }: SettingProps) {
       </div>
       {checks({
         highlight: "Highlight current line",
+        separators: "Line separators",
         blink: "Animate caret",
         errors: "Highlight errors",
         breaks: "Paragraph marks",
@@ -558,7 +583,7 @@ export function Settings({ r, change }: SettingProps) {
         focusBackdrop: "Scenery",
         focusControls: "Secondary controls",
       })}
-      <button onClick={() => change(readingDefaults)}>Reset to Defaults</button>
+      <button onClick={() => apply(readingDefaults)}>Reset to Defaults</button>
     </>
   );
 }

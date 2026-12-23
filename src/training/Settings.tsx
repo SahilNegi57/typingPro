@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Keyboard, Pause, Play, RefreshCw } from "lucide-react";
+import { Keyboard } from "lucide-react";
 import { defaults } from "../usePreferences";
 import { feedbackModes } from "../Keyboard";
 import { click } from "../practice";
@@ -14,19 +14,15 @@ export function PracticeSettings({
   p,
   set,
   customize,
-  refresh,
-  pause,
-  paused,
-  started,
+  strict,
+  setStrict,
 }: {
   panel: string;
   p: Preferences;
   set: (next: Preferences) => void;
   customize: () => void;
-  refresh: () => void;
-  pause: () => void;
-  paused: boolean;
-  started: boolean;
+  strict: boolean;
+  setStrict: (strict: boolean) => void;
 }) {
   const [section, select] = useState(panel === "Settings" ? "General" : panel);
   const update = (patch: Partial<Preferences>) => set({ ...p, ...patch });
@@ -90,22 +86,6 @@ export function PracticeSettings({
       <kbd>Alt + K</kbd>
     </button>
   );
-  if (panel === "More actions")
-    return (
-      <div className="practice-settings action-list">
-        <button aria-label="Refresh" onClick={refresh}>
-          <RefreshCw />
-          Generate new exercise
-        </button>
-        {keyboard}
-        {started && (
-          <button onClick={pause}>
-            {paused ? <Play /> : <Pause />}
-            {paused ? "Resume" : "Pause"}
-          </button>
-        )}
-      </div>
-    );
   return (
     <div className="practice-settings">
       {panel === "Settings" && (
@@ -130,10 +110,23 @@ export function PracticeSettings({
       )}
       {section === "General" && (
         <>
-          {keyboard}
+          <h3>Typing Behaviour</h3>
+          <label>
+            Require the correct character to advance
+            <input
+              type="checkbox"
+              checked={strict}
+              onChange={(e) => setStrict(e.target.checked)}
+            />
+          </label>
+          {menu("restartKey", "Quick restart", ["Tab", "Enter", "Off"])}
+          <p>
+            Quick restart works only in the typing area. Press Esc or Shift+Tab
+            to leave it.
+          </p>
           {check("automaticFocus", "Fade controls while typing")}
           {check("instructions", "Show typing instructions")}
-          {check("confirmRestart", "Confirm restart and refresh")}
+          {check("confirmRestart", "Confirm before restarting or generating a new exercise")}
           <p>
             Focus stays on until you press Esc or finish. Choose what stays
             visible below.
@@ -263,8 +256,8 @@ export function PracticeSettings({
         <>
           <button onClick={customize}>Custom typing rules</button>
           <p>
-            Adjust the difficulty, character mix and accuracy requirement.
-            Applying a new setup starts a new exercise.
+            Adjust the difficulty and character mix. Applying a new setup starts a
+            new exercise.
           </p>
           <button onClick={() => set({ ...defaults, reading: p.reading })}>
             Reset practice settings

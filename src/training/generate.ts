@@ -296,6 +296,16 @@ export function generator(
     };
     let next = make();
     for (let i = 0; i < 3 && next === last; i++) next = make();
+    // A small alphabet can produce the same draw repeatedly. Reorder
+    // complete groups without changing coverage or custom frequency slots.
+    if (next === last && c === "Selected Keys" && !custom) {
+      const groups = next.split(" ");
+      const index = groups.findIndex((g) => g !== groups[0]);
+      if (index > 0) {
+        [groups[0], groups[index]] = [groups[index], groups[0]];
+        next = groups.join(" ");
+      }
+    }
     return (last = next);
   };
 }

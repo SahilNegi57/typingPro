@@ -98,10 +98,14 @@ export const Passage = memo(function Passage({
   view,
   session,
   preferences: p,
+  restart,
+  paused,
 }: {
   view: PassageView;
   session: Session;
   preferences: typeof defaults;
+  restart: () => void;
+  paused: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
@@ -153,6 +157,38 @@ export const Passage = memo(function Passage({
       tabIndex={0}
       className="copy"
       aria-label="Typing passage"
+      aria-description="Press Escape to leave the typing area. Shift+Tab moves to the previous control."
+      aria-keyshortcuts={
+        paused || p.restartKey === "Off" ? undefined : p.restartKey
+      }
+      onKeyDown={(e) => {
+        if (
+          e.target !== e.currentTarget ||
+          e.currentTarget !== document.activeElement ||
+          e.currentTarget.closest("[inert]") ||
+          e.defaultPrevented ||
+          e.nativeEvent.isComposing ||
+          e.shiftKey ||
+          e.ctrlKey ||
+          e.altKey ||
+          e.metaKey
+        )
+          return;
+        if (e.key === "Escape") {
+          e.currentTarget.blur();
+          if (!e.currentTarget.closest(".immersed"))
+            document
+              .querySelector<HTMLElement>(".primary-controls button")
+              ?.focus({ preventScroll: true });
+        } else if (
+          !paused &&
+          p.restartKey !== "Off" &&
+          e.key === p.restartKey
+        ) {
+          e.preventDefault();
+          if (!e.repeat) restart();
+        }
+      }}
       ref={box}
       data-caret={p.caret}
       style={

@@ -105,6 +105,8 @@ export function usePracticeKeys({
     )
       return;
     event.preventDefault();
+    // Holding Space must not consume the next letter. A new press still scores.
+    if (pages && key === " " && event.repeat) return;
     // Once typing resumes, the next space belongs to the passage.
     if (target instanceof HTMLButtonElement) target.blur();
     const ok = press(key);

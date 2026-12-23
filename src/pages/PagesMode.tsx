@@ -116,6 +116,9 @@ export function PagesMode({
   function toggleFocus(value: boolean) {
     overrideBoard(undefined);
     immerse(value);
+    document
+      .querySelector<HTMLElement>(".pg-reader")
+      ?.focus({ preventScroll: true });
   }
   const [, refresh] = useReducer((n) => n + 1, 0);
   const r = s.prefs;
@@ -283,7 +286,7 @@ export function PagesMode({
     press,
     escape: () => {
       if (locked || result) return;
-      if (focus) immerse(false);
+      if (focus) toggleFocus(false);
       else if (!s.paused && s.events.length) pause();
     },
     again: () => {},
@@ -491,8 +494,22 @@ export function PagesMode({
           }
         />
       ) : (
-        <div className="pg-glass" onPaste={(e) => e.preventDefault()}>
+        <div
+          className="pg-glass"
+          data-width={r.focusWidth}
+          onPaste={(e) => e.preventDefault()}
+        >
           <div className="pg-head">
+            {focus && hidden && (
+              <button
+                className="pg-exit"
+                aria-label="Exit focus mode"
+                title="Exit focus mode (Esc)"
+                onClick={() => toggleFocus(false)}
+              >
+                <Minimize /> Esc
+              </button>
+            )}
             <Fold name="pg-title-slot" hidden={hidden}>
               <div className="pg-name">
                 <small>
@@ -528,7 +545,7 @@ export function PagesMode({
               </div>
             </Fold>
           </div>
-          <Fold name="pg-progress-slot" hidden={hidden}>
+          <Fold name="pg-progress-slot" hidden={false}>
             <div className="pg-progress">
               Paragraph {s.paragraph + 1} of {s.starts.length}
               <progress
@@ -539,7 +556,13 @@ export function PagesMode({
               <em>{s.percent}%</em>
             </div>
           </Fold>
-          <Reader session={s} pos={s.position} r={r} />
+          <Reader
+            session={s}
+            pos={s.position}
+            r={r}
+            focus={focus}
+            rejected={s.rejected}
+          />
           <Fold name="pg-keyboard" hidden={!board}>
             <Board
               extended
@@ -563,6 +586,7 @@ export function PagesMode({
                   </button>
                   <button
                     className="pg-focus"
+                    aria-label={focus ? "Exit focus mode" : "Focus"}
                     title={focus ? "Exit focus" : "Focus mode"}
                     onClick={() => toggleFocus(!focus)}
                   >
@@ -657,16 +681,6 @@ export function PagesMode({
                   : "Start with the highlighted character. The clock starts on your first keystroke."}
           </div>
         </Fold>
-      )}
-      {focus && (
-        <button
-          className="exit"
-          aria-label="Exit focus mode"
-          title="Exit focus mode (Esc)"
-          onClick={() => toggleFocus(false)}
-        >
-          <Minimize /> Esc
-        </button>
       )}
       {!result && (
         <Dialog

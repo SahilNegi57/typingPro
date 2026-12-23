@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   X,
   BookOpen,
@@ -7,7 +7,6 @@ import {
   MessageCircle,
   Shuffle,
   Hash,
-  Keyboard,
   AtSign,
   Speech,
   RefreshCw,
@@ -21,18 +20,10 @@ import {
   validKeys,
   type KeyDrill,
 } from "./practice";
-import { duration, Session } from "./session";
-
+import { duration, Session, type Exercise } from "./session";
+import { groupCounts, type Practice } from "./usePreferences";
 import {
-  exercise,
-  groupCounts as counts,
-  type Practice,
-} from "./usePreferences";
-import {
-  categories,
   levels,
-  rounds,
-  numeric,
   fixed,
   unit,
   setupError,
@@ -55,40 +46,255 @@ const presets = {
   "Left Hand": "qwertasdfgzxcvb",
   "Right Hand": "yuiophjklnm",
 };
-
 export function customSeconds(minutes: string, seconds: string) {
   if (!/^\d+$/.test(minutes) || !/^\d+$/.test(seconds)) return;
   const total = Number(minutes) * 60 + Number(seconds);
   if (Number(seconds) < 60 && total > 0 && total <= 3600) return total;
 }
-
-const tabs = ["Content", "Difficulty", "Duration"];
-export const setupPanels = [...tabs, "Custom rules"];
+export const setupPanels = [
+  "Duration",
+  "Content",
+  "Difficulty",
+  "Keys",
+  "Custom rules",
+];
 const cards = [
-  [WholeWord, "Build speed with familiar vocabulary."],
-  [BookOpen, "Practise natural everyday writing."],
-  [MessageCircle, "Pangrams with every letter of the alphabet."],
-  [Quote, "Type original lines from Shakespeare."],
-  [Speech, "Improve coordination and precision."],
-  [Hash, "Build numerical accuracy."],
-  [AtSign, "Master punctuation and special keys."],
-  [Keyboard, "Choose letters or a hand to train."],
-  [Shuffle, "Combine words and other challenges."],
+  ["Common Words", WholeWord, "Build speed with familiar vocabulary."],
+  ["Sentences", BookOpen, "Practise everyday writing."],
+  ["Pangrams", MessageCircle, "Use all 26 letters in one sentence."],
+  ["Famous Quotes", Quote, "Type original lines from Shakespeare."],
+  ["Tongue Twisters", Speech, "Practise tricky letter combinations."],
+  ["Numbers", Hash, "Build numerical accuracy."],
+  ["Symbols", AtSign, "Master punctuation and special keys."],
+  ["Mixed Practice", Shuffle, "Combine words and other challenges."],
 ] as const;
 const descriptions = [
-  "Short lowercase words",
-  "Longer familiar words",
-  "Capitals and everyday punctuation",
-  "Numbers, dates and complex punctuation",
-  "Symbols and technical vocabulary",
-  "Choose your own rules",
+  "Short lowercase words.",
+  "Longer familiar words.",
+  "Capitals and everyday punctuation.",
+  "Numbers, dates and complex punctuation.",
+  "Symbols and technical vocabulary.",
+  "Choose your own rules.",
 ];
-const contentNames: Partial<Record<Category, string>> = {
-  Pangrams: "All 26 Letters",
-  "Famous Quotes": "Quotes",
-  "Mixed Practice": "Mixed",
+type Props = {
+  panel: string;
+  practice: Practice;
+  session: Session;
+  initial: KeyDrill;
+  cancel: () => void;
+  apply: (preview: Session) => void;
 };
-type Kind = "Groups" | "Words" | "Rounds" | "Time" | "Unlimited" | "One round";
+type Length = { seconds: number | null } | { count: number; one?: boolean };
+function lengthOf(config: Exercise): Length {
+  return "seconds" in config
+    ? { seconds: config.seconds }
+    : { count: config.count, one: config.one };
+}
+// Only the unit changes when moving between words, rounds and key groups.
+function configure(setup: Setup, length: Length, drill: KeyDrill): Exercise {
+  if (setup.content === "Selected Keys")
+    return { mode: "Keys", setup, drill, ...length };
+  return "seconds" in length
+    ? { mode: "Time", setup, ...length }
+    : { mode: "Words", setup, ...length };
+}
+
+function DurationMenu({
+  practice,
+  session,
+  choose,
+}: {
+  practice: Practice;
+  session: Session;
+  choose: (l: Length) => void;
+}) {
+  const c = session.setup.content;
+  const config = session.config;
+  const keys = config.mode === "Keys";
+  const time = "seconds" in config ? config.seconds : undefined;
+  const count = "count" in config && !config.one ? config.count : undefined;
+  const counts = keys ? groupCounts.slice(0, 5) : groupCounts;
+  const [custom, edit] = useState(
+    time && !times.includes(time)
+      ? "time"
+      : count && !counts.includes(count)
+        ? "count"
+        : "",
+  );
+  const initial =
+    time ?? (keys ? practice.lastKeyTime : practice.seconds) ?? 60;
+  const [minutes, min] = useState(String(Math.floor(initial / 60)));
+  const [seconds, sec] = useState(String(initial % 60));
+  const [amount, setAmount] = useState(
+    String(count ?? (keys ? practice.groups : practice.words)),
+  );
+  const total = customSeconds(minutes, seconds);
+  const valid = /^\d+$/.test(amount) && +amount >= 1 && +amount <= 10000;
+  function submit() {
+    if (custom === "time" && total) choose({ seconds: total });
+    if (custom === "count" && valid) choose({ count: +amount });
+  }
+  return (
+    <div
+      className="length-options"
+      onKeyDown={(e) => {
+        if (e.target instanceof HTMLInputElement && e.key === "Enter") {
+          e.preventDefault();
+          submit();
+        }
+      }}
+    >
+      <h3>Time</h3>
+      <div className="chips">
+        {times.map((t) => (
+          <button
+            key={t}
+            aria-pressed={!custom && time === t}
+            onClick={() => choose({ seconds: t })}
+          >
+            {t === 60 ? "60 sec" : duration(t)}
+          </button>
+        ))}
+        <button
+          aria-label="Custom time"
+          aria-pressed={custom === "time"}
+          onClick={() => edit("time")}
+        >
+          Custom
+        </button>
+      </div>
+      {custom === "time" && (
+        <>
+          <div className="custom-time">
+            <label>
+              Minutes
+              <input
+                autoFocus
+                inputMode="numeric"
+                value={minutes}
+                onChange={(e) => min(e.target.value)}
+              />
+            </label>
+            <label>
+              Seconds
+              <input
+                inputMode="numeric"
+                value={seconds}
+                onChange={(e) => sec(e.target.value)}
+              />
+            </label>
+            <button className="on" disabled={!total} onClick={submit}>
+              Apply
+            </button>
+          </div>
+          {!total && (
+            <p role="alert">
+              Enter 1 second to 60 minutes. Use whole numbers and 0 to 59
+              seconds.
+            </p>
+          )}
+        </>
+      )}
+      <h3>{unit(c, 1)} count</h3>
+      <div className="chips">
+        {counts.map((n) => (
+          <button
+            key={n}
+            aria-label={n + " " + unit(c)}
+            aria-pressed={!custom && count === n}
+            onClick={() => choose({ count: n })}
+          >
+            {n}
+          </button>
+        ))}
+        <button
+          aria-label="Custom count"
+          aria-pressed={custom === "count"}
+          onClick={() => edit("count")}
+        >
+          Custom
+        </button>
+      </div>
+      {custom === "count" && (
+        <>
+          <div className="chips count-entry">
+            <label>
+              Number of {unit(c)}{" "}
+              <input
+                autoFocus
+                inputMode="numeric"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
+            <button className="on" disabled={!valid} onClick={submit}>
+              Apply
+            </button>
+          </div>
+          {!valid && (
+            <p role="alert">Choose a whole number from 1 to 10,000.</p>
+          )}
+        </>
+      )}
+      <h3>Other</h3>
+      <div className="chips">
+        <button
+          aria-pressed={!custom && !!config.one}
+          onClick={() => choose({ count: 1, one: true })}
+        >
+          One round
+        </button>
+        <button
+          aria-pressed={!custom && time === null}
+          onClick={() => choose({ seconds: null })}
+        >
+          Unlimited
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LetterPicker({
+  keys,
+  edit,
+}: {
+  keys: string;
+  edit: (next: string) => void;
+}) {
+  return (
+    <div className="key-editor">
+      <p>Choose the letters you want to practise.</p>
+      <div className="chips presets">
+        {Object.entries(presets).map(([name, value]) => (
+          <button
+            key={name}
+            onClick={() => edit(typeof value === "function" ? value() : value)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {rows.map((row) => (
+        <div className="row" key={row}>
+          {[...row].map((k) => (
+            <button
+              key={k}
+              className={keys.includes(k) ? "on" : ""}
+              aria-pressed={keys.includes(k)}
+              onClick={() =>
+                edit(keys.includes(k) ? keys.replace(k, "") : keys + k)
+              }
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PracticeOptions({
   panel,
   practice,
@@ -96,304 +302,97 @@ export function PracticeOptions({
   initial,
   cancel,
   apply,
-}: {
-  panel: string;
-  practice: Practice;
-  session: Session;
-  initial: KeyDrill;
-  cancel: () => void;
-  apply: (preview: Session) => void;
-}) {
+}: Props) {
   const targeted = panel === "Keys" && initial.strategy === "weak";
-  const direct = panel === "Keys" && !targeted;
-  const rules = panel === "Custom rules";
-  const [tab, show] = useState(
-    panel === "Keys" ? "Content" : rules ? "Difficulty" : panel,
+  const config = session.config;
+  const [setup, setSetup] = useState<Setup>(() =>
+    panel === "Keys"
+      ? { ...(targeted ? standard : session.setup), content: "Selected Keys" }
+      : panel === "Custom rules"
+        ? { ...session.setup, difficulty: "Custom" }
+        : session.setup,
   );
-  const [s, update] = useState<Setup>(
-    targeted
-      ? { ...standard, content: "Selected Keys" }
-      : direct
-        ? { ...session.setup, content: "Selected Keys" }
-        : rules
-          ? { ...session.setup, difficulty: "Custom" }
-          : session.setup,
-  );
-  const c = s.content,
-    keysPanel = c === "Selected Keys",
-    fixedText = fixed(c);
-  const [keys, setKeys] = useState(targeted ? initial.keys : practice.keys);
-  const [strategy, setStrategy] = useState(
-    rules
-      ? "custom"
-      : targeted
-        ? initial.strategy
-        : session.config.mode === "Keys"
-          ? session.config.drill.strategy
-          : "custom",
-  );
+  const [drill, setDrill] = useState<KeyDrill>(() => {
+    if (targeted || config.mode !== "Keys") return initial;
+    return panel === "Custom rules"
+      ? { ...config.drill, strategy: "custom" }
+      : config.drill;
+  });
+  const [advanced, expand] = useState(panel === "Custom rules");
+  const [pangram, editPangram] = useState(false);
   const [alternative, regenerate] = useState<Session>();
-  const [advanced, expand] = useState(rules);
-  const [editor, editSelection] = useState<Category | null>(
-    panel === "Keys" ? "Selected Keys" : null,
+  const [problem, warn] = useState("");
+  const keys = panel === "Keys" && !advanced;
+  const length = useMemo(
+    () => (targeted ? { count: 25 } : lengthOf(config)),
+    [config, targeted],
   );
-  const [customCount, enterCount] = useState(false);
-  const [editedLength, markLengthEdited] = useState(false);
-  const [count, chooseCount] = useState(
-    String(targeted ? 25 : keysPanel ? practice.groups : practice.words),
-  );
-  const [kind, choose] = useState<Kind>(
-    targeted
-      ? "Groups"
-      : direct && session.config.mode !== "Keys"
-        ? practice.timedKeys
-          ? practice.keySeconds === null
-            ? "Unlimited"
-            : "Time"
-          : "Groups"
-        : session.config.one
-          ? "One round"
-          : "count" in session.config
-            ? rounds(c)
-              ? "Rounds"
-              : keysPanel || numeric(c)
-                ? "Groups"
-                : "Words"
-            : session.config.seconds === null
-              ? "Unlimited"
-              : "Time",
-  );
-  const [time, setTime] = useState(
-    keysPanel ? practice.lastKeyTime : (practice.seconds ?? 60),
-  );
-  const [minutes, min] = useState(String(Math.floor(time / 60)));
-  const [seconds, sec] = useState(String(time % 60));
-  const [custom, useCustom] = useState(!times.includes(time));
-  const selected = s.pangram;
-  const timed = kind === "Time" || kind === "Unlimited";
-  const counted = !timed && kind !== "One round";
-  const length =
-    kind === "Unlimited"
-      ? null
-      : custom
-        ? customSeconds(minutes, seconds)
-        : time;
-  const countKind = rounds(c)
-    ? "Rounds"
-    : keysPanel || numeric(c)
-      ? "Groups"
-      : "Words";
-  const countOK = /^\d+$/.test(count) && +count >= 1 && +count <= 10000;
   const issue =
-    keysPanel && !validKeys(keys)
+    keys && !validKeys(drill.keys)
       ? "Choose at least one letter."
-      : timed && length === undefined
-        ? "Enter whole minutes and seconds (0–59) for a total of 1 second to 60 minutes."
-        : counted && !countOK
-          ? "Choose a whole number from 1 to 10,000."
-          : setupError(s);
-  const preview = useMemo(() => {
-    if (issue) return;
-    const p: Practice = {
-      ...practice,
-      setup: s,
-      keys,
-      strategy,
-      mode: keysPanel ? "Keys" : timed ? "Time" : "Words",
-      timedKeys: timed,
-      seconds: length ?? null,
-      keySeconds: length ?? null,
-      one: kind === "One round",
-      groups: +count,
-      words: +count,
-    };
-    return new Session(exercise(p), alternative ?? session);
-  }, [
-    s,
-    keys,
-    strategy,
-    kind,
-    length,
-    count,
-    issue,
-    alternative,
-    session,
-    practice,
-  ]);
-  function change(part: Partial<Setup>) {
-    if (part.difficulty && keysPanel) setStrategy("custom");
-    update({ ...s, ...part });
+      : keys && setupError(setup)
+        ? "Your custom rules need a change for letter practice. Choose a difficulty preset first."
+        : setupError(setup);
+  const preview = useMemo(
+    () =>
+      advanced && !issue
+        ? new Session(configure(setup, length, drill), alternative ?? session)
+        : undefined,
+    [advanced, issue, setup, length, drill, alternative, session],
+  );
+  function commit(next: Setup, limit = length, selection = drill) {
+    const error = setupError(next);
+    if (error) {
+      setSetup(next);
+      warn(error);
+      return;
+    }
+    const sameLength =
+      "seconds" in limit
+        ? "seconds" in config && limit.seconds === config.seconds
+        : "count" in config &&
+          limit.count === config.count &&
+          !!limit.one === !!config.one;
+    if (
+      !session.done &&
+      !targeted &&
+      sameLength &&
+      next.content === session.setup.content &&
+      next.difficulty === session.setup.difficulty &&
+      !pangram &&
+      !keys
+    )
+      return cancel();
+    apply(new Session(configure(next, limit, selection), session));
   }
   function chooseContent(content: Category) {
-    editSelection(
-      content === "Selected Keys" || content === "Pangrams" ? content : null,
-    );
-    if (content === c) return;
-    if (editedLength) {
-      if (counted)
-        choose(
-          rounds(content)
-            ? "Rounds"
-            : numeric(content) || content === "Selected Keys"
-              ? "Groups"
-              : "Words",
-        );
-      if (content === "Selected Keys") setStrategy("custom");
-    } else if (content === "Selected Keys") {
-      choose(
-        practice.timedKeys
-          ? practice.keySeconds === null
-            ? "Unlimited"
-            : "Time"
-          : "Groups",
-      );
-      chooseCount(String(practice.groups));
-      pickTime(practice.lastKeyTime);
-      setStrategy("custom");
-    } else if (keysPanel || rounds(content) !== rounds(c)) {
-      choose(
-        rounds(content)
-          ? "One round"
-          : practice.mode === "Words"
-            ? numeric(content)
-              ? "Groups"
-              : "Words"
-            : practice.seconds === null
-              ? "Unlimited"
-              : "Time",
-      );
-      chooseCount(String(practice.words));
-      pickTime(practice.seconds ?? 60);
-    } else if (counted)
-      choose(
-        numeric(content) ? "Groups" : rounds(content) ? "Rounds" : "Words",
-      );
-    change({ content });
+    const next = { ...session.setup, content };
+    if (content === "Pangrams") {
+      setSetup(next);
+      editPangram(true);
+      warn("");
+    } else commit(next);
   }
-  function pickTime(t: number) {
-    setTime(t);
-    useCustom(!times.includes(t));
-    min(String(Math.floor(t / 60)));
-    sec(String(t % 60));
+  function customize() {
+    setSetup({ ...setup, difficulty: "Custom" });
+    if (setup.content === "Selected Keys")
+      setDrill({ ...drill, strategy: "custom" });
+    expand(true);
+    warn("");
   }
-  function editKeys(next: string) {
-    setKeys(next);
-    setStrategy("custom");
-  }
+  const title = advanced
+    ? "Custom rules"
+    : keys
+      ? "Select Keys"
+      : pangram
+        ? "Pangrams"
+        : panel;
   const sample = preview?.blocks[0] ?? "";
-  const end =
-    !rounds(c) && sample.length > 84 ? sample.lastIndexOf(" ", 84) : -1;
-  const options = (
-    <div
-      className="length-options"
-      onChangeCapture={() => markLengthEdited(true)}
-      onClickCapture={(e) => {
-        if ((e.target as HTMLElement).closest("button")) markLengthEdited(true);
-      }}
-    >
-      <div className="segments" role="group" aria-label="Practice length">
-        {([countKind, "Time", "Unlimited", "One round"] as Kind[]).map((m) => (
-          <button key={m} aria-pressed={kind === m} onClick={() => choose(m)}>
-            {m}
-          </button>
-        ))}
-      </div>
-      <p>
-        {kind === "Time"
-          ? "Practise until the timer runs out."
-          : kind === "Unlimited"
-            ? "Keep practising until you choose Finish."
-            : kind === "One round"
-              ? rounds(c)
-                ? "Complete one whole prompt."
-                : "Complete one exercise of ten " + unit(c) + "."
-              : "Finish after the selected number of " + unit(c) + "."}
-      </p>
-      {counted && (
-        <div className="chips">
-          {counts.map((n) => (
-            <button
-              key={n}
-              aria-label={n + " " + unit(c)}
-              aria-pressed={!customCount && +count === n}
-              onClick={() => {
-                chooseCount(String(n));
-                enterCount(false);
-              }}
-            >
-              {n}
-            </button>
-          ))}
-          <button
-            aria-pressed={customCount || !counts.includes(+count)}
-            onClick={() => enterCount(true)}
-          >
-            Custom
-          </button>
-          {(customCount || !counts.includes(+count)) && (
-            <label>
-              Number of {unit(c)}{" "}
-              <input
-                inputMode="numeric"
-                value={count}
-                onChange={(e) => chooseCount(e.target.value)}
-              />
-            </label>
-          )}
-        </div>
-      )}
-      {kind === "Time" && (
-        <>
-          <div className="chips">
-            {times.map((t) => (
-              <button
-                key={t}
-                aria-pressed={!custom && time === t}
-                onClick={() => pickTime(t)}
-              >
-                {t === 60 ? "60 sec" : duration(t)}
-              </button>
-            ))}
-            <button aria-pressed={custom} onClick={() => useCustom(true)}>
-              Custom
-            </button>
-          </div>
-          {custom && (
-            <div className="custom-time">
-              <label>
-                Minutes
-                <input
-                  inputMode="numeric"
-                  value={minutes}
-                  onChange={(e) => min(e.target.value)}
-                />
-              </label>
-              <label>
-                Seconds
-                <input
-                  inputMode="numeric"
-                  value={seconds}
-                  onChange={(e) => sec(e.target.value)}
-                />
-              </label>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
+  const end = sample.length > 110 ? sample.lastIndexOf(" ", 110) : -1;
   return (
-    <div className="setup" data-tab={tab}>
+    <div className="setup">
       <div className="setup-top">
-        <h2>
-          {tab === "Difficulty" && advanced
-            ? "Custom rules"
-            : tab === "Content" && editor
-              ? editor
-              : tab === "Duration"
-                ? "Practice length"
-                : tab}
-        </h2>
+        <h2>{title}</h2>
         <button
           autoFocus
           title="Close (Esc)"
@@ -403,255 +402,169 @@ export function PracticeOptions({
           <X />
         </button>
       </div>
-      <div className="setup-tabs">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            aria-pressed={t === tab}
-            onClick={() => {
-              show(t);
-              expand(false);
-              editSelection(null);
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <div className="setup-scroll" key={tab + advanced + editor}>
-        {tab === "Content" && (
-          <>
-            {editor ? (
-              <button onClick={() => editSelection(null)}>← All content</button>
-            ) : (
-              <div className="choice-grid">
-                {categories.map((name, i) => {
-                  const [Icon, help] = cards[i];
-                  return (
-                    <button
-                      key={name}
-                      aria-label={name}
-                      aria-pressed={c === name}
-                      onClick={() => chooseContent(name)}
-                    >
-                      <Icon />
-                      <span>
-                        {contentNames[name] ?? name}
-                        <small>{help}</small>
-                      </span>
-                      {c === name && <Check />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {editor === "Pangrams" && (
-              <>
-                <p>
-                  A pangram is a sentence containing all 26 letters of the
-                  English alphabet.
-                </p>
-                <label>
-                  Starting pangram{" "}
-                  <select
-                    value={selected}
-                    onChange={(e) =>
-                      change({ pangram: +e.target.value, sequence: true })
-                    }
-                  >
-                    <option value={-1}>Random pangram</option>
-                    {pangrams.map((p, i) => (
-                      <option key={p} value={i}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="chips">
-                  <button
-                    aria-pressed={s.sequence && kind !== "One round"}
-                    onClick={() => {
-                      change({ sequence: true });
-                      if (kind === "One round") choose("Unlimited");
-                    }}
-                  >
-                    Practise a sequence
-                  </button>
-                  <button
-                    disabled={!preview}
-                    aria-pressed={!s.sequence && s.pangram >= 0}
-                    onClick={() => {
-                      const n =
-                        selected >= 0
-                          ? selected
-                          : pangrams.indexOf(preview!.blocks[0]);
-                      change({ pangram: n, sequence: false });
-                      if (kind === "One round") choose("Unlimited");
-                    }}
-                  >
-                    Repeat this pangram
-                  </button>
-                </div>
-              </>
-            )}
-            {editor === "Selected Keys" && (
-              <div className="key-editor">
-                <div className="keys-heading">
-                  <h3>Selected Keys</h3>
-                  <span role="status">{keys.length} selected</span>
-                </div>
-                <p>
-                  {strategy === "spacing"
-                    ? "Practise spaces between short words. Edit a letter to switch to a custom selection."
-                    : "When there are too few words, we build groups from just your letters."}
-                </p>
-                <div className="chips presets">
-                  {Object.entries(presets).map(([name, value]) => (
-                    <button
-                      key={name}
-                      onClick={() =>
-                        editKeys(typeof value === "function" ? value() : value)
-                      }
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-                {rows.map((row) => (
-                  <div className="row" key={row}>
-                    {[...row].map((k) => (
-                      <button
-                        key={k}
-                        className={keys.includes(k) ? "on" : ""}
-                        aria-pressed={keys.includes(k)}
-                        onClick={() =>
-                          editKeys(
-                            keys.includes(k) ? keys.replace(k, "") : keys + k,
-                          )
-                        }
-                      >
-                        {k}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-                {options}
-              </div>
-            )}
-          </>
-        )}
-        {tab === "Difficulty" &&
-          (advanced ? (
-            <>
-              <button onClick={() => expand(false)}>← All levels</button>
-              {fixedText ? (
-                <p>
-                  Original wording, case and punctuation stay intact. Custom
-                  draws from all lengths. A pinned pangram takes priority.
-                </p>
-              ) : (
-                <RulesPanel
-                  content={c}
-                  rules={s.rules}
-                  change={(rules) => change({ rules, difficulty: "Custom" })}
-                />
-              )}
-            </>
+      <div className="setup-scroll" key={title}>
+        {advanced ? (
+          fixed(setup.content) ? (
+            <p>
+              Custom draws from all lengths. Original wording, case and
+              punctuation stay intact. A pinned pangram takes priority.
+            </p>
           ) : (
-            <>
-              <div className="choice-grid levels">
-                {levels.map((d, i) => (
-                  <button
-                    key={d}
-                    aria-label={d}
-                    aria-pressed={s.difficulty === d}
-                    onClick={() => {
-                      change({ difficulty: d });
-                      expand(d === "Custom");
-                    }}
-                  >
-                    <span>
-                      {d}
-                      <small>{descriptions[i]}</small>
-                    </span>
-                    {s.difficulty === d && <Check />}
-                  </button>
+            <RulesPanel
+              content={setup.content}
+              rules={setup.rules}
+              change={(rules) => setSetup({ ...setup, rules })}
+            />
+          )
+        ) : panel === "Difficulty" ? (
+          <div className="choice-grid levels">
+            {levels.map((d, i) => (
+              <button
+                key={d}
+                aria-label={d}
+                aria-pressed={setup.difficulty === d}
+                onClick={() =>
+                  d === "Custom"
+                    ? customize()
+                    : commit({ ...setup, difficulty: d }, length, {
+                        ...drill,
+                        strategy: "custom",
+                      })
+                }
+              >
+                <span>
+                  {d}
+                  <small>{descriptions[i]}</small>
+                </span>
+                {setup.difficulty === d && <Check />}
+              </button>
+            ))}
+          </div>
+        ) : panel === "Duration" ? (
+          <DurationMenu
+            session={session}
+            practice={practice}
+            choose={(limit) => commit(setup, limit)}
+          />
+        ) : keys ? (
+          <LetterPicker
+            keys={drill.keys}
+            edit={(keys) => setDrill({ keys, strategy: "custom" })}
+          />
+        ) : pangram ? (
+          <>
+            <label>
+              Starting pangram
+              <select
+                autoFocus
+                value={setup.pangram}
+                onChange={(e) =>
+                  setSetup({
+                    ...setup,
+                    pangram: +e.target.value,
+                    sequence: true,
+                  })
+                }
+              >
+                <option value={-1}>Random pangram</option>
+                {pangrams.map((p, i) => (
+                  <option key={p} value={i}>
+                    {p}
+                  </option>
                 ))}
-              </div>
-              {fixedText && (
-                <p>
-                  Levels select prompt lengths. Original text and pinned
-                  pangrams stay intact.
-                </p>
-              )}
-              {numeric(c) && <p>Levels change group length and formats.</p>}
-              {keysPanel && (
-                <p>
-                  Levels change group length and capitals. Custom enables
-                  numbers and marks.
-                </p>
-              )}
-            </>
-          ))}
-        {tab === "Duration" && options}
-        <label className="check-line">
-          <input
-            type="checkbox"
-            checked={s.strict}
-            onChange={(e) => change({ strict: e.target.checked })}
-          />{" "}
-          Require the correct character to advance
-        </label>
-      </div>
-      <div className="setup-bottom">
-        <div className="sample-head">
-          <span>
-            Live preview · {c} · {s.difficulty}
-          </span>
-          <button
-            aria-label="Refresh example"
-            title="Refresh example"
-            disabled={!!issue}
-            onClick={() => {
-              if (c === "Pangrams" && s.pangram >= 0) {
-                const n = (s.pangram + 1) % pangrams.length;
-                change({ pangram: n });
-              }
-              regenerate(preview);
-            }}
-          >
-            <RefreshCw />
-          </button>
-        </div>
-        {issue ? (
-          <p role="alert">{issue}</p>
+              </select>
+            </label>
+            <div className="chips">
+              <button
+                aria-pressed={setup.sequence}
+                onClick={() => setSetup({ ...setup, sequence: true })}
+              >
+                Practise a sequence
+              </button>
+              <button
+                aria-pressed={!setup.sequence}
+                onClick={() =>
+                  setSetup({
+                    ...setup,
+                    sequence: false,
+                    pangram:
+                      setup.pangram >= 0
+                        ? setup.pangram
+                        : Math.floor(Math.random() * pangrams.length),
+                  })
+                }
+              >
+                Repeat this pangram
+              </button>
+            </div>
+          </>
         ) : (
-          <div key={preview?.blocks[0]} className="sample" aria-live="polite">
-            {end > 0 ? sample.slice(0, end) + "…" : sample}
-            {preview?.source && <small> — {preview.source}</small>}
+          <div className="choice-grid">
+            {cards.map(([name, Icon, help]) => (
+              <button
+                key={name}
+                aria-label={name === "Famous Quotes" ? "Quotes" : name}
+                aria-pressed={session.setup.content === name}
+                onClick={() => chooseContent(name)}
+              >
+                <Icon />
+                <span>
+                  {name === "Famous Quotes" ? "Quotes" : name}
+                  <small>{help}</small>
+                </span>
+                {session.setup.content === name && <Check />}
+              </button>
+            ))}
           </div>
         )}
-        <div className="setup-end">
-          <small>
-            {kind === "Time"
-              ? length === undefined
-                ? "Custom time"
-                : duration(length)
-              : counted
-                ? count + " " + unit(c, +count)
-                : kind}
-          </small>
-          <button onClick={cancel}>Cancel</button>
-          <button
-            className="on"
-            aria-label="Apply and start practice"
-            disabled={!preview}
-            onClick={() => preview && apply(preview)}
-          >
-            Apply
-          </button>
-        </div>
+        {problem && (
+          <>
+            <p role="alert">{problem}</p>
+            <button onClick={customize}>Edit custom rules</button>
+          </>
+        )}
       </div>
+      {(advanced || keys || pangram) && (
+        <div className="setup-bottom">
+          {advanced && (
+            <>
+              <div className="sample-head">
+                Live preview · {setup.content}
+                <button
+                  title="Refresh example"
+                  aria-label="Refresh example"
+                  disabled={!preview}
+                  onClick={() => regenerate(preview)}
+                >
+                  <RefreshCw />
+                </button>
+              </div>
+              {preview && (
+                <div className="sample" aria-live="polite">
+                  {end > 0 ? sample.slice(0, end) + "…" : sample}
+                  {preview.source && <small> — {preview.source}</small>}
+                </div>
+              )}
+            </>
+          )}
+          {issue && <p role="alert">{issue}</p>}
+          <div className="setup-end">
+            {keys && (
+              <small role="status">
+                {drill.keys.length} of 26 letters selected
+              </small>
+            )}
+            <button onClick={cancel}>Cancel</button>
+            <button
+              className="on"
+              disabled={!!issue}
+              onClick={() => (preview ? apply(preview) : commit(setup))}
+            >
+              Apply
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

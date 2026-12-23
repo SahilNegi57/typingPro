@@ -17,8 +17,9 @@ export type Passage = {
   content: string;
   saved?: boolean;
 };
-export const readingDefaults = {
+const book = {
   font: "Serif",
+  responsive: false,
   size: 25,
   line: 1.85,
   width: "Comfortable",
@@ -26,7 +27,27 @@ export const readingDefaults = {
   word: 0,
   gap: 18,
   weight: 400,
+  focusWidth: "Comfortable",
+  spacesShown: "Off",
+  separators: false,
   highlight: true,
+};
+const typing = {
+  ...book,
+  responsive: true,
+  font: "Consolas",
+  size: 28,
+  letter: 1.5,
+  word: 6,
+  line: 1.9,
+  gap: 28,
+  width: "Wide",
+  spacesShown: "Current space only",
+};
+export const readingDefaults = {
+  ...typing,
+  preset: "Typing",
+  custom: undefined as typeof book | undefined,
   caret: "Bar",
   blink: true,
   opacity: 100,
@@ -50,12 +71,27 @@ export const readingDefaults = {
   lines: true,
   dashes: true,
   focusNav: true,
-  focusStats: true,
+  focusStats: false,
   focusBackdrop: true,
   focusKeyboard: true,
   focusControls: true,
 };
 export type Reading = typeof readingDefaults;
+export function selectPreset(r: Reading, preset: string): Reading {
+  const values =
+    preset === "Reading" ? book : preset === "Typing" ? typing : r.custom;
+  return { ...r, ...values, preset };
+}
+
+export function editReading(r: Reading, next: Reading): Reading {
+  const keys = Object.keys(book) as (keyof typeof book)[];
+  if (!keys.some((k) => r[k] !== next[k])) return next;
+  if (next.size !== r.size) next = { ...next, responsive: false };
+  const custom = Object.fromEntries(
+    keys.map((k) => [k, next[k]]),
+  ) as typeof book;
+  return { ...next, preset: "Custom", custom };
+}
 export const changesTarget = [
   "capitals",
   "punctuation",
@@ -68,7 +104,10 @@ export const changesTarget = [
   "dashes",
 ] as const;
 export function settings(value: unknown): Reading {
-  const out = { ...readingDefaults };
+  const legacy = value && typeof value === "object" && !("preset" in value);
+  const out = legacy
+    ? { ...readingDefaults, ...book, preset: "Custom" }
+    : { ...readingDefaults };
   if (value && typeof value === "object")
     for (const [k, v] of Object.entries(value)) {
       if (
@@ -78,6 +117,24 @@ export function settings(value: unknown): Reading {
       )
         Object.assign(out, { [k]: v });
     }
+  // Old profiles and bookmarks contain only individual fields.
+  const saved =
+    value && typeof value === "object" && "custom" in value
+      ? value.custom
+      : null;
+  const source = out.preset === "Custom" ? out : saved;
+  if (source && typeof source === "object") {
+    const custom = { ...book };
+    for (const k of Object.keys(book) as (keyof typeof book)[]) {
+      const v = (source as Record<string, unknown>)[k];
+      if (
+        typeof v === typeof book[k] &&
+        (typeof v !== "number" || Number.isFinite(v))
+      )
+        Object.assign(custom, { [k]: v });
+    }
+    out.custom = custom;
+  }
   return out;
 }
 export const words = (text: string) => text.match(/\S+/gu)?.length ?? 0;

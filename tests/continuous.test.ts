@@ -1,3 +1,4 @@
+import { standard } from "../src/training/model";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 let Session: typeof import("../src/session").Session;
@@ -93,6 +94,12 @@ it("avoids identical refreshes even with repeated random draws when alternatives
     for (const config of [
       { mode: "Words", count: 25 },
       { mode: "Keys", count: 10, drill },
+      {
+        mode: "Keys",
+        count: 10,
+        drill,
+        setup: { ...standard, content: "Selected Keys" },
+      },
       { mode: "Time", seconds: 60 },
     ] as const) {
       const first = new Session(config);

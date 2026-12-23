@@ -2,6 +2,7 @@ import { report, type Result, type Hit } from "../Report";
 import { speed, collectRhythm } from "../results/metrics";
 import {
   normalize,
+  settings,
   changesTarget,
   words,
   type Reading,
@@ -22,6 +23,7 @@ export class PageSession {
   marks: boolean[] = [];
   correct = 0;
   errors = 0;
+  rejected = false;
   previous: PageInfo[] = [];
   startAt = 0;
   paragraph = 0;
@@ -98,6 +100,7 @@ export class PageSession {
       if (!this.prefs.backspace || !this.marks.length) return;
       this.lastPractised = Date.now();
       this.last = this.elapsed(now);
+      this.rejected = false;
       if (this.marks.pop()) {
         this.correct--;
         this.deleted.push(this.last);
@@ -131,7 +134,8 @@ export class PageSession {
     this.last = ms;
     if (ok) this.correct++;
     else this.errors++;
-    if (ok || (!this.prefs.stop && this.expected !== "Enter")) {
+    this.rejected = !ok && (this.prefs.stop || this.expected === "Enter");
+    if (!this.rejected) {
       this.marks.push(ok);
       if (this.starts[this.paragraph + 1] === this.position) this.paragraph++;
     }
@@ -230,7 +234,7 @@ export class PageSession {
     };
   }
   static restore(p: Passage, s: Snapshot) {
-    const a = new PageSession(p, s.prefs, s.limit, s.startAt);
+    const a = new PageSession(p, settings(s.prefs), s.limit, s.startAt);
     if (
       !Array.isArray(s.deleted) ||
       !Array.isArray(s.previous) ||

@@ -8,7 +8,9 @@ import {
   Keyboard,
   RotateCcw,
   Flag,
-  Ellipsis,
+  Target,
+  Shuffle,
+  Pause,
   Mountain,
   Palette,
   CircleUserRound,
@@ -98,12 +100,20 @@ export function Controls({
   open,
   inert,
   restart,
+  refresh,
+  keyboard,
+  toggleKeyboard,
+  shortcut,
   finish,
   paused,
   resume,
 }: Omit<Common, "p"> & {
   session: Session;
   restart: () => void;
+  refresh: () => void;
+  keyboard: boolean;
+  toggleKeyboard: () => void;
+  shortcut: string;
   finish: () => void;
   paused: boolean;
   resume: () => void;
@@ -116,8 +126,11 @@ export function Controls({
       : config.seconds !== null && config.seconds <= 60
         ? config.seconds + "s"
         : duration(config.seconds);
+  const keys = config.mode === "Keys" ? config.drill.keys.length : 0;
+  const visibility = keyboard ? "Hide keyboard" : "Show keyboard";
   const labels: Record<string, string> = {
     "Common Words": "Words",
+    "Selected Keys": "Content",
     "Famous Quotes": "Quotes",
     "Mixed Practice": "Mixed",
   };
@@ -125,7 +138,7 @@ export function Controls({
     [Timer, "Duration", time],
     [AlignLeft, "Content", labels[setup.content] ?? setup.content],
     [ChartNoAxesColumn, "Difficulty", setup.difficulty],
-    [Keyboard, "Keys", "Keys"],
+    [Target, "Keys", keys === 1 ? "1 Key" : keys ? keys + " Keys" : "Keys"],
   ] as const;
   return (
     <footer
@@ -138,8 +151,15 @@ export function Controls({
           <button
             key={name}
             aria-label={name}
+            aria-description={value}
+            aria-haspopup="dialog"
+            aria-pressed={name === "Keys" ? !!keys : undefined}
             title={
-              name === "Keys" ? "Practise selected keys" : name + " · " + value
+              name === "Keys"
+                ? "Practise selected keys"
+                : name === "Content" && keys
+                  ? "Return to regular content"
+                  : name + " · " + value
             }
             onClick={() => open(name)}
           >
@@ -150,6 +170,23 @@ export function Controls({
       </div>
       <div className="practice-actions">
         <button
+          className="restart"
+          aria-label="Restart"
+          title="Restart this exercise"
+          onClick={restart}
+        >
+          <RotateCcw /> Restart {shortcut !== "Off" && <kbd>{shortcut}</kbd>}
+        </button>
+        <button
+          aria-label={visibility}
+          title={visibility}
+          aria-pressed={keyboard}
+          aria-keyshortcuts="Alt+K"
+          onClick={toggleKeyboard}
+        >
+          <Keyboard />
+        </button>
+        <button
           aria-label="Settings"
           title="Practice settings"
           onClick={() => open("Settings")}
@@ -157,33 +194,31 @@ export function Controls({
           <Settings2 />
         </button>
         <button
-          aria-label="Restart"
-          title="Restart this exercise"
-          onClick={restart}
+          aria-label="Generate new exercise"
+          title="Generate new exercise"
+          onClick={refresh}
         >
-          <RotateCcw />
+          <Shuffle />
         </button>
-        <button
-          aria-label="More actions"
-          title="New exercise, keyboard and pause"
-          onClick={() => open("More actions")}
-        >
-          <Ellipsis />
-        </button>
-        {paused && (
-          <button onClick={resume}>
-            <Play />
-            Resume
+        {!!session.events.length && (
+          <button
+            onClick={resume}
+            aria-label={paused ? "Resume" : "Pause"}
+            title={paused ? "Resume" : "Pause"}
+          >
+            {paused ? <Play /> : <Pause />}
+            <span>{paused ? "Resume" : "Pause"}</span>
           </button>
         )}
         {!!session.events.length && (
           <button
             className="finish"
+            aria-label="Finish"
             title="Finish and view results"
             onClick={finish}
           >
             <Flag />
-            Finish
+            <span>Finish</span>
           </button>
         )}
       </div>

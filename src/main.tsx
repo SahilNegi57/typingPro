@@ -54,11 +54,10 @@ function App() {
   const [panel, open] = state("");
   const [paused, setPaused] = state(false);
   const recorded = useRef<Session | null>(null);
-  const configuring = setupPanels.includes(panel) || panel === "Keys";
+  const configuring = setupPanels.includes(panel);
   function configure(name: string) {
-    if (name === "Content" || name === "Keys")
-      setDraft({ keys: activeKeys, strategy: "custom" });
-    if (setupPanels.includes(name) || name === "Keys") {
+    if (name === "Keys") setDraft({ keys: activeKeys, strategy: "custom" });
+    if (setupPanels.includes(name)) {
       const now = performance.now();
       if (!session.done && session.expired(now)) return finish(now);
       session.pause(now);
@@ -75,6 +74,51 @@ function App() {
     );
   }
   const { ref, trigger } = usePanel(panel);
+  useLayoutEffect(() => {
+    if (!configuring || pages || progress) return;
+    const anchor = document.querySelector<HTMLElement>(
+      '.primary-controls [aria-label="' + panel + '"]',
+    );
+    const popup = ref.current;
+    if (!anchor || !popup) return;
+    const position = () => {
+      const button = anchor.getBoundingClientRect();
+      const width = popup.offsetWidth;
+      const left = Math.max(
+        8,
+        Math.min(
+          innerWidth - width - 8,
+          button.left + button.width / 2 - width / 2,
+        ),
+      );
+      const bar = anchor.closest("footer")!.getBoundingClientRect();
+      const bottom = Math.max(
+        8,
+        Math.min(innerHeight - 160, innerHeight - bar.top + 10),
+      );
+      Object.assign(popup.style, {
+        position: "fixed",
+        left: left + "px",
+        bottom: bottom + "px",
+      });
+      popup.style.setProperty(
+        "--available",
+        Math.max(100, innerHeight - bottom - 12) + "px",
+      );
+    };
+    position();
+    if (trigger.current?.matches(".copy")) popup.focus({ preventScroll: true });
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(position);
+    observer?.observe(popup);
+    window.addEventListener("resize", position);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", position);
+    };
+  }, [panel, configuring, pages, progress]);
   const closePanel = () =>
     dismiss(ref.current, () => {
       if (configuring && !progress && !pages && !paused)
@@ -103,15 +147,17 @@ function App() {
     p.stats &&
     (!focus || p.focusStats) &&
     (p.timer || p.wpm || p.accuracy || p.errors);
+  function toggleKeyboard() {
+    set(
+      focus
+        ? { ...p, focusKeyboard: !p.focusKeyboard }
+        : { ...p, keyboard: !p.keyboard },
+    );
+  }
   const auto = useTypingFocus(
     practicing && !panel && !paused,
     !focus && p.automaticFocus,
-    () =>
-      set(
-        focus
-          ? { ...p, focusKeyboard: !p.focusKeyboard }
-          : { ...p, keyboard: !p.keyboard },
-      ),
+    toggleKeyboard,
   );
   const hidden = focus || auto.quiet;
   function pause() {
@@ -243,6 +289,10 @@ function App() {
     const now = performance.now();
     const ok = session.press(key, now);
     if (ok === undefined) return;
+    if (!session.done && document.activeElement === document.body)
+      document
+        .querySelector<HTMLElement>(".training .copy")
+        ?.focus({ preventScroll: true });
     void click(p.sound, key, p.volume);
     if (session.done) finish(now);
     else {
@@ -355,8 +405,13 @@ function App() {
               e.preventDefault();
           }}
           onClickCapture={(e) => {
-            if (!selected && e.detail && e.target instanceof Element)
+            if (!selected && e.detail && e.target instanceof Element) {
               e.target.closest("button")?.blur();
+              if (e.target.closest(".practice-bar, .board, .exit"))
+                e.currentTarget
+                  .querySelector<HTMLElement>(".copy")
+                  ?.focus({ preventScroll: true });
+            }
           }}
         >
           {selected ? (
@@ -472,7 +527,13 @@ function App() {
             ) : (
               <>
                 <div className="practice-stage">
-                  <Passage session={session} view={view} preferences={p} />
+                  <Passage
+                    session={session}
+                    view={view}
+                    preferences={p}
+                    restart={() => retry(true)}
+                    paused={paused}
+                  />
                   <div className="type-hint">
                     {paused
                       ? "Paused"
@@ -515,6 +576,10 @@ function App() {
               open={configure}
               inert={hidden || !!panel}
               restart={() => retry(true)}
+              refresh={() => retry(false)}
+              keyboard={showKeyboard}
+              toggleKeyboard={toggleKeyboard}
+              shortcut={p.restartKey}
               finish={() => finish(performance.now())}
               paused={paused}
               resume={pause}
@@ -536,6 +601,7 @@ function App() {
         <aside onClick={closePanel}>
           <article
             ref={ref}
+            tabIndex={-1}
             key={panel}
             role="dialog"
             aria-modal="true"
@@ -595,7 +661,7 @@ function App() {
                 }}
               />
             )}
-            {["Sound", "Theme", "Settings", "More actions"].includes(panel) &&
+            {["Sound", "Theme", "Settings"].includes(panel) &&
               (!practicing && panel === "Theme" ? (
                 <>
                   <h3>Appearance</h3>
@@ -615,10 +681,16 @@ function App() {
                   p={p}
                   set={set}
                   customize={() => configure("Custom rules")}
-                  refresh={() => retry(false)}
-                  pause={pause}
-                  paused={paused}
-                  started={!!hits}
+                  strict={session.setup.strict}
+                  setStrict={(strict) => {
+                    if (!approve()) return;
+                    const next = {
+                      ...config,
+                      setup: { ...session.setup, strict },
+                    };
+                    remember(next);
+                    replaceSession(new Session(next, session, true));
+                  }}
                 />
               ))}
             {panel === "Profiles" && (

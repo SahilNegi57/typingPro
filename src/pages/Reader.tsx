@@ -42,14 +42,16 @@ const Run = memo(function Run({
   session,
   cursor,
   offset,
+  all,
 }: {
+  all: boolean;
   chunk: ReturnType<typeof chunks>[number];
   session: PageSession;
   cursor: number;
   offset: number;
 }) {
   const { start, text, breakLine } = chunk;
-  if (cursor < 0 && !breakLine)
+  if (cursor < 0 && !breakLine && !all)
     return <span className="pg-next">{text.join("")}</span>;
   const parts = [];
   for (let i = 0; i < text.length;) {
@@ -64,10 +66,34 @@ const Run = memo(function Run({
             : "pg-right";
     const style = state(i);
     let j = i + 1;
-    while (j < text.length && text[j] !== "\n" && state(j) === style) j++;
+    const separate = all || style === "pg-wrong";
+    if (c !== "\n" && !(separate && c === " "))
+      while (
+        j < text.length &&
+        text[j] !== "\n" &&
+        !(separate && text[j] === " ") &&
+        state(j) === style
+      )
+        j++;
     parts.push(
-      <span key={i} className={style + (c === "\n" ? " pg-break" : "")}>
-        {c === "\n" ? "↵" : text.slice(i, j).join("")}
+      <span
+        key={i}
+        className={
+          style +
+          (c === "\n"
+            ? session.prefs.enter
+              ? " pg-break"
+              : " pg-break pg-space"
+            : c === " " && j === i + 1
+              ? " pg-space"
+              : "")
+        }
+      >
+        {c === "\n"
+          ? session.prefs.enter
+            ? "↵"
+            : " "
+          : text.slice(i, j).join("")}
       </span>,
     );
     i = j;
@@ -81,6 +107,7 @@ const Run = memo(function Run({
 });
 // Only the subtree containing the cursor needs reconciling on each press.
 type RangeProps = {
+  all: boolean;
   list: ReturnType<typeof chunks>;
   session: PageSession;
   from: number;
@@ -88,6 +115,7 @@ type RangeProps = {
   pos: number;
 };
 const Runs = memo(function Runs({
+  all,
   list,
   session,
   from,
@@ -98,6 +126,7 @@ const Runs = memo(function Runs({
     const chunk = list[from];
     return (
       <Run
+        all={all}
         chunk={chunk}
         session={session}
         cursor={Math.min(chunk.text.length, Math.max(-1, pos - chunk.start))}
@@ -111,6 +140,7 @@ const Runs = memo(function Runs({
   return (
     <>
       <Runs
+        all={all}
         list={list}
         session={session}
         from={from}
@@ -118,6 +148,7 @@ const Runs = memo(function Runs({
         pos={Math.min(pos, split)}
       />
       <Runs
+        all={all}
         list={list}
         session={session}
         from={mid}
@@ -128,14 +159,19 @@ const Runs = memo(function Runs({
   );
 });
 export const Reader = memo(function Reader({
+  focus,
+  rejected,
   session,
   pos,
   r,
 }: {
   session: PageSession;
   pos: number;
+  focus: boolean;
+  rejected: boolean;
   r: Reading;
 }) {
+  const all = r.spacesShown === "All spaces";
   const list = useMemo(() => chunks(session.chars), [session]);
   const viewport = useRef<HTMLDivElement>(null);
   const guide = useRef<HTMLSpanElement>(null);
@@ -165,7 +201,8 @@ export const Reader = memo(function Reader({
         return;
       }
       const prefs = session.prefs;
-      const line = prefs.line * prefs.size;
+      const line =
+        parseFloat(getComputedStyle(box).lineHeight) || prefs.line * prefs.size;
       const { offsetTop, offsetHeight, offsetWidth, offsetLeft } = caret;
       // Absolute positioning starts inside the reserved scrollbar gutter.
       const x = offsetLeft - box.clientLeft;
@@ -199,11 +236,12 @@ export const Reader = memo(function Reader({
       if (manual && !initial && (moved || !visible)) return;
       const bottom = Math.max(0, h * 0.93 - line);
       if (initial || resized || !moved) {
-        const anchor = initial
-          ? page
-            ? 0
-            : h * 0.4
-          : (moved ? y : previous) - from;
+        const anchor =
+          initial || (resized && !manual && !page && box.closest(".focused"))
+            ? page
+              ? 0
+              : h * 0.4
+            : (moved ? y : previous) - from;
         const offset = Math.max(0, Math.min(anchor, bottom));
         if (Math.abs(y - offset - from) >= 1) box.scrollTop = y - offset;
         return;
@@ -243,7 +281,7 @@ export const Reader = memo(function Reader({
   }, [session]);
   useLayoutEffect(() => {
     update.current();
-  }, [pos, r, session]);
+  }, [pos, r, session, focus]);
   return (
     <div
       ref={viewport}
@@ -256,14 +294,21 @@ export const Reader = memo(function Reader({
         r.errors ? "errors" : "",
         r.breaks ? "breaks" : "",
         r.caret,
+        all
+          ? "all-spaces"
+          : r.spacesShown === "Current space only"
+            ? "current-space"
+            : "",
+        rejected ? "rejected" : "",
+        r.separators ? "ruled" : "",
       ].join(" ")}
       style={
         {
           fontFamily: fonts[r.font],
-          fontSize: r.size,
+          fontSize: r.responsive ? `clamp(19px, 3.4vw, ${r.size}px)` : r.size,
           fontWeight: r.weight,
-          letterSpacing: r.letter,
-          wordSpacing: r.word,
+          letterSpacing: r.responsive ? r.letter / r.size + "em" : r.letter,
+          wordSpacing: r.responsive ? r.word / r.size + "em" : r.word,
           lineHeight: r.line,
           opacity: r.opacity / 100,
           "--spacing": r.gap + "px",
@@ -272,8 +317,9 @@ export const Reader = memo(function Reader({
         } as CSSProperties
       }
     >
-      <div style={{ width: `min(100%, ${widths[r.width]})` }}>
+      <div style={{ width: focus ? "100%" : `min(100%, ${widths[r.width]})` }}>
         <Runs
+          all={all}
           list={list}
           session={session}
           pos={pos}
