@@ -103,15 +103,18 @@ export const Passage = memo(function Passage({
   preferences: p,
   restart,
   paused,
+  showStartTip,
 }: {
   view: PassageView;
   session: Session;
   preferences: typeof defaults;
   restart: () => void;
   paused: boolean;
+  showStartTip: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
   const [columns, resize] = useState(60);
   useLayoutEffect(() => {
     function fit() {
@@ -139,6 +142,30 @@ export const Passage = memo(function Passage({
   const active = rows.filter((i) => i <= typed.length).length - 1;
   const scroll = Math.max(0, active - 1);
   const track = useRef<HTMLDivElement>(null);
+  // Keep the shared Start Typing! badge directly above the first character.
+  useLayoutEffect(() => {
+    if (!showStartTip) return;
+    const place = () => {
+      const first = box.current?.querySelector<HTMLElement>(
+        ".passage-line > span",
+      );
+      if (!first || !tip.current) return;
+      const rect = first.getBoundingClientRect();
+      tip.current.style.left = rect.left + "px";
+      tip.current.style.top = rect.top + "px";
+    };
+    place();
+    window.addEventListener("resize", place);
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    const stage = box.current?.parentElement ?? box.current;
+    if (stage) observer?.observe(stage);
+    if (box.current) observer?.observe(box.current);
+    return () => {
+      window.removeEventListener("resize", place);
+      observer?.disconnect();
+    };
+  }, [showStartTip, columns, p.font, p.size, p.responsiveSize, p.line]);
   // Translate only for actual line changes. Re-basing the DOM window and
   // reflowing after a resize must be instantaneous.
   useLayoutEffect(() => {
@@ -156,9 +183,10 @@ export const Passage = memo(function Passage({
   }, [session, offset, columns, p.line]);
 
   return (
+    <>
     <div
       tabIndex={0}
-      className="copy"
+      className={"copy" + (rounds(session.setup.content) ? " centered-lines" : "")}
       aria-label="Typing passage"
       aria-description="Press Escape to leave the typing area. Shift+Tab moves to the previous control."
       aria-keyshortcuts={
@@ -234,5 +262,15 @@ export const Passage = memo(function Passage({
         ))}
       </div>
     </div>
+    <span
+      ref={tip}
+      className={
+        "pg-start-tip practice-start-tip" + (showStartTip ? "" : " hide")
+      }
+      aria-hidden
+    >
+      Start Typing!
+    </span>
+    </>
   );
 });

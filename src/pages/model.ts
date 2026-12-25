@@ -37,8 +37,8 @@ const typing = {
   responsive: true,
   font: "Consolas",
   size: 28,
-  letter: 1.5,
-  word: 6,
+  letter: 0,
+  word: 4,
   line: 1.9,
   gap: 28,
   width: "Wide",
@@ -117,6 +117,12 @@ export function settings(value: unknown): Reading {
       )
         Object.assign(out, { [k]: v });
     }
+  // Old saved Typing profiles used wide letter spacing. Normalize them
+  // only when the values still match the old preset defaults.
+  if (out.preset === "Typing" && out.letter === 1.5 && out.word === 6) {
+    out.letter = 0;
+    out.word = 4;
+  }
   // Old profiles and bookmarks contain only individual fields.
   const saved =
     value && typeof value === "object" && "custom" in value

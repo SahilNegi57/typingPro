@@ -193,6 +193,7 @@ export const Reader = memo(function Reader({
   const viewport = useRef<HTMLDivElement>(null);
   const guide = useRef<HTMLSpanElement>(null);
   const pointer = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
   const update = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const box = viewport.current!;
@@ -265,6 +266,10 @@ export const Reader = memo(function Reader({
       cursor.style.transform = `translate(${x}px, ${offsetTop}px)`;
       cursor.style.width = offsetWidth + "px";
       cursor.style.height = offsetHeight + "px";
+      if (tip.current) {
+        tip.current.style.left = x + "px";
+        tip.current.style.top = offsetTop + "px";
+      }
       if (!resized && moved && previous === y) return;
       contentBottom = (text.lastElementChild as HTMLElement).offsetTop;
       fade();
@@ -323,6 +328,8 @@ export const Reader = memo(function Reader({
   useLayoutEffect(() => {
     update.current();
   }, [pos, r, session, focus]);
+  const fresh =
+    !session.end && !session.finished && pos === 0 && !session.events.length;
   return (
     <div
       ref={viewport}
@@ -381,6 +388,13 @@ export const Reader = memo(function Reader({
         hidden={session.end || r.caret === "Block"}
         aria-hidden
       />
+      <span
+        ref={tip}
+        className={"pg-start-tip" + (fresh ? "" : " hide")}
+        aria-hidden
+      >
+        Start Typing!
+      </span>
     </div>
   );
 });

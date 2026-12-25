@@ -19,11 +19,13 @@ import {
   Keyboard,
   Library as LibraryIcon,
   Timer,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { usePracticeKeys, VirtualKeyboard } from "../Keyboard";
-import { click } from "../practice";
+import { click, dropLetter, errorSound, shake } from "../practice";
 import { TrainingHeader, LiveMetrics, FinishButton } from "../training/Shared";
-import { duration } from "../session";
+import { clock, duration } from "../session";
 import { Report, type Result } from "../Report";
 import type { defaults } from "../usePreferences";
 import type { usePracticeHistory } from "../usePracticeHistory";
@@ -110,6 +112,18 @@ export function PagesMode({
     [editing, edit] = useState<Passage>();
   const [focus, immerse] = useState(false);
   const [focusBoard, overrideBoard] = useState<boolean>();
+  const [peek, setPeek] = useState(false);
+  const [autoPaused, setAutoPaused] = useState(false);
+  const inactivityTimer = useRef<number | undefined>(undefined);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const typingNow = !!s.events.length && !s.paused && !s.end && !result;
+  useEffect(() => {
+    if (typingNow) return;
+    setPeek(false);
+    window.clearTimeout(peekTimer.current);
+  }, [typingNow]);
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
+  useEffect(() => () => window.clearTimeout(inactivityTimer.current), []);
   function toggleFocus(value: boolean) {
     overrideBoard(undefined);
     immerse(value);
@@ -154,6 +168,8 @@ export function PagesMode({
     saveLibrary();
   }
   function install(next: PageSession) {
+    window.clearTimeout(inactivityTimer.current);
+    setAutoPaused(false);
     replace(next);
     show(undefined);
     dialog("");
@@ -162,6 +178,8 @@ export function PagesMode({
     persist(next);
   }
   function pause() {
+    window.clearTimeout(inactivityTimer.current);
+    setAutoPaused(false);
     if (!s.finished && s.elapsed(now()) >= s.maximum) {
       finish();
       return;
@@ -258,6 +276,8 @@ export function PagesMode({
     };
   }, [ready, active, s]);
   function finish() {
+    window.clearTimeout(inactivityTimer.current);
+    setAutoPaused(false);
     const report = s.complete(now());
     if (!report) return;
     archive.add(report, s.id);
@@ -268,9 +288,33 @@ export function PagesMode({
   }
   function press(key: string) {
     if (locked || result) return;
+    if (autoPaused) {
+      s.resume(now());
+      setAutoPaused(false);
+      window.clearTimeout(inactivityTimer.current);
+    }
     const ok = s.press(key, now());
+    window.clearTimeout(inactivityTimer.current);
+    if (!s.end && !s.paused && !result) {
+      inactivityTimer.current = window.setTimeout(() => {
+        if (s.paused || s.end || result) return;
+        s.pause(now());
+        setAutoPaused(true);
+        dirty.current = true;
+        persist(s);
+        refresh();
+      }, 9000);
+    }
     if (ok === undefined) return;
-    void click(p.sound, key, p.volume);
+    if (ok === false) {
+      errorSound(p.sound, p.volume);
+      shake(document.querySelector(".pg-reader"));
+      dropLetter(
+        document.querySelector(".pg-reader .pg-caret") ??
+          document.querySelector(".pg-reader .pg-pointer:not([hidden])"),
+        key,
+      );
+    } else void click(p.sound, key, p.volume);
     dirty.current = true;
     if (s.end && s.limit !== "Unlimited") finish();
     else if (s.end) pause();
@@ -283,14 +327,17 @@ export function PagesMode({
   const { pressed, clear } = usePracticeKeys({
     pages: true,
     allowTab: s.expected === "\t",
-    blocked: locked || s.paused || s.end || !!result,
+    blocked: locked || (s.paused && !autoPaused) || s.end || !!result,
     done: false,
     reactive: board && p.feedback !== "Learning",
     press,
     escape: () => {
       if (locked || result) return;
+      window.clearTimeout(inactivityTimer.current);
+      setAutoPaused(false);
       if (focus) toggleFocus(false);
       else if (!s.paused && s.events.length) pause();
+      setPeek(false);
     },
     again: () => {},
   });
@@ -414,9 +461,60 @@ export function PagesMode({
     }
   }
   const reading = () => dialog("Reading settings");
+  function applyLimit(l: Limit) {
+    if (l === s.limit) {
+      dialog("");
+      return;
+    }
+    if (
+      s.events.length &&
+      !confirm("Change duration and restart this session?")
+    )
+      return;
+    install(new PageSession(s.passage, r, l, s.startAt));
+    document
+      .querySelector<HTMLElement>(".pg-reader")
+      ?.focus({ preventScroll: true });
+  }
+  function resume() {
+    if (!s.paused || s.finished) return;
+    s.resume(now());
+    setAutoPaused(false);
+    window.clearTimeout(inactivityTimer.current);
+    if (!s.end && !result) {
+      inactivityTimer.current = window.setTimeout(() => {
+        if (s.paused || s.end || result) return;
+        s.pause(now());
+        setAutoPaused(true);
+        dirty.current = true;
+        persist(s);
+        refresh();
+      }, 9000);
+    }
+    refresh();
+    document
+      .querySelector<HTMLElement>(".pg-reader")
+      ?.focus({ preventScroll: true });
+  }
+  const timerValues = [60, 180, 300];
+  if (typeof s.limit === "number" && !timerValues.includes(s.limit))
+    timerValues.push(s.limit);
+  timerValues.sort((a, b) => a - b);
   const hidden = focus && r.focusControls;
   const hideStats = !r.stats || (focus && r.focusStats);
   const started = !!s.events.length;
+  const muted = p.sound === "Silent" || !p.volume;
+  function toggleSound() {
+    set(
+      muted
+        ? {
+            ...p,
+            sound: p.sound === "Silent" ? "Mechanical" : p.sound,
+            volume: p.volume || 70,
+          }
+        : { ...p, sound: "Silent" },
+    );
+  }
   const compact = hidden && !s.paused && !s.end;
   return (
     <main
@@ -426,14 +524,21 @@ export function PagesMode({
         p.theme.split(" ")[0] +
         (focus ? " focused" : "") +
         (focus && r.focusBackdrop ? " quiet" : "") +
+        (started && !result ? " typing" : "") +
         (result ? " results-page" : board ? " with-keys" : "") +
         (panel === "Reading settings" ? " adjusting" : "")
       }
       style={{ backgroundColor: "rgba(0,10,23," + p.dim / 100 + ")" }}
+      onPointerMove={() => {
+        if (!typingNow) return;
+        setPeek(true);
+        window.clearTimeout(peekTimer.current);
+        peekTimer.current = window.setTimeout(() => setPeek(false), 2000);
+      }}
       onMouseDownCapture={(e) => {
         if (
           e.target instanceof Element &&
-          e.target.closest(".pg-glass button, .pg-nav button")
+          e.target.closest(".pg-glass button, .pg-strip button, .pg-nav button")
         ) {
           e.preventDefault();
           e.currentTarget
@@ -442,7 +547,7 @@ export function PagesMode({
         }
       }}
     >
-      <Fold name="pg-nav" hidden={focus && r.focusNav}>
+      <Fold name="pg-nav" hidden={!result || (focus && r.focusNav)}>
         <TrainingHeader
           p={p}
           current="Pages"
@@ -481,6 +586,124 @@ export function PagesMode({
           }
         />
       ) : (
+        <>
+        {autoPaused && !result && (
+          <div className="pg-toast" role="status" aria-live="polite">
+            Timer paused — resume typing to continue.
+          </div>
+        )}
+        <header className="pg-top" inert={blocked || !!panel}>
+          <button
+            className="pg-back"
+            title="Back to home"
+            aria-label="Back to home"
+            onClick={practice}
+          >
+            ← Home
+          </button>
+          <div className="pg-top-title" title={s.passage.title}>
+            {s.passage.title}
+          </div>
+          <div className="pg-top-tools">
+            {started && !s.paused && !s.end && typeof s.limit === "number" && (
+              <span className="pg-remaining" aria-label="Time remaining">
+                {clock(
+                  Math.max(
+                    0,
+                    Math.ceil((s.limit * 1000 - stats.elapsed) / 1000),
+                  ),
+                )}
+              </span>
+            )}
+            <button
+              title="Restart passage"
+              aria-label="Restart"
+              onClick={() => start(s.passage, false)}
+            >
+              <RotateCcw />
+            </button>
+            <button
+              title={muted ? "Turn sound on" : "Turn sound off"}
+              aria-label="Sounds"
+              aria-pressed={muted}
+              onClick={toggleSound}
+            >
+              {muted ? <VolumeX /> : <Volume2 />}
+            </button>
+            <button
+              title="Reading settings"
+              aria-label="Open reading settings"
+              onClick={reading}
+            >
+              <Settings2 />
+            </button>
+          </div>
+        </header>
+        <div
+          className={"pg-strip" + (typingNow && !peek ? " off" : "")}
+          inert={typingNow && !peek}
+          aria-hidden={typingNow && !peek}
+        >
+          <div>
+            <label className="pg-timer" title="Practice duration">
+              <Timer aria-hidden="true" />
+              <select
+                aria-label="Timer"
+                value={String(s.limit)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "custom") {
+                    dialog("Duration");
+                    return;
+                  }
+                  applyLimit(
+                    v === "Unlimited" || v === "Complete passage"
+                      ? v
+                      : Number(v),
+                  );
+                }}
+              >
+                {timerValues.map((n) => (
+                  <option key={n} value={String(n)}>
+                    {duration(n)}
+                  </option>
+                ))}
+                <option value="Unlimited">No limit</option>
+                <option value="Complete passage">Complete passage</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </label>
+            <button
+              title="Passage library"
+              aria-label="Passage library"
+              onClick={() => dialog("Passage library")}
+            >
+              <LibraryIcon aria-hidden="true" />
+              Library
+            </button>
+            <button title="New passage" onClick={another}>
+              <Shuffle aria-hidden="true" />
+              New passage
+            </button>
+            <button
+              title="+ Paste text"
+              aria-label="+ Paste text"
+              onClick={() => editText()}
+            >
+              + Paste text
+            </button>
+            {started && s.paused && !s.end && (
+              <button
+                className="pg-resume"
+                title="Resume typing (Esc)"
+                onClick={resume}
+              >
+                <Play aria-hidden="true" />
+                Resume
+              </button>
+            )}
+          </div>
+        </div>
         <div
           className="pg-glass"
           data-width={r.focusWidth}
@@ -531,6 +754,9 @@ export function PagesMode({
                 seconds={typeof s.limit === "number" ? s.limit : null}
               />
             </Fold>
+          </div>
+          <div className="pg-bar" aria-hidden="true">
+            <span style={{ width: s.percent + "%" }} />
           </div>
           <Fold name="pg-progress-slot" hidden={false}>
             <div className="pg-progress">
@@ -613,6 +839,8 @@ export function PagesMode({
                 <button
                   className="pg-pause"
                   onClick={() => {
+                    window.clearTimeout(inactivityTimer.current);
+                    setAutoPaused(false);
                     if (s.paused) {
                       s.resume(now());
                       refresh();
@@ -630,6 +858,7 @@ export function PagesMode({
             </footer>
           </Fold>
         </div>
+        </>
       )}
       {!result && (
         <Fold name="pg-hint-slot" hidden={hidden}>
@@ -677,21 +906,7 @@ export function PagesMode({
             <Editor r={r} original={editing} start={saveText} />
           )}
           {panel === "Duration" && (
-            <Limits
-              value={s.limit}
-              apply={(l) => {
-                if (l === s.limit) {
-                  dialog("");
-                  return;
-                }
-                if (
-                  s.events.length &&
-                  !confirm("Change duration and restart this session?")
-                )
-                  return;
-                install(new PageSession(s.passage, r, l, s.startAt));
-              }}
-            />
+            <Limits value={s.limit} apply={applyLimit} />
           )}
         </Dialog>
       )}

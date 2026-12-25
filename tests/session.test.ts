@@ -1551,11 +1551,13 @@ const advance = (ms: number) =>
 
 it("fades on accepted input and restores controls on mouse movement, Tab and idle without pausing", () => {
   const stage = document.querySelector(".copy");
-  expect(document.querySelector(".type-hint")?.textContent).toBe(
-    "Start typing to begin.",
-  );
+  const tip = document.querySelector(".practice-start-tip");
+  expect(document.querySelector(".type-hint")?.textContent).toBe("");
+  expect(tip?.textContent).toBe("Start Typing!");
+  expect(tip?.classList.contains("hide")).toBe(false);
   expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
   type(["t"]);
+  expect(tip?.classList.contains("hide")).toBe(true);
   expect(document.querySelector(".type-hint")?.textContent).toBe("");
   expect(active().matches(".quiet")).toBe(true);
   expect(document.querySelector(".practice-bar[inert]")).toBeTruthy();

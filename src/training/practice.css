@@ -155,6 +155,14 @@ main.training {
   opacity: 0;
   pointer-events: none;
 }
+.training.quiet .metrics,
+.training.immersed .metrics,
+.training.quiet .type-hint,
+.training.immersed .type-hint {
+  opacity: 0.15;
+  pointer-events: none;
+  transition: opacity 250ms ease;
+}
 .training .exit {
   z-index: 1;
 }
@@ -227,6 +235,15 @@ main.training section {
   grid-template-columns: minmax(0, 1fr);
   padding-block: var(--hint);
   --hint: clamp(36px, 6dvh, 64px);
+  position: relative;
+}
+.training .practice-stage::before {
+  content: "";
+  position: absolute;
+  inset: -12% -8%;
+  z-index: -1;
+  pointer-events: none;
+  background: none;
 }
 .training .copy {
   width: 100%;
@@ -251,6 +268,17 @@ main.training section {
 }
 .training .passage-line {
   position: relative;
+}
+/* Quotes, pangrams, sentences and tongue twisters are short standalone
+   prompts. Center each line so the text sits in the middle of the screen. */
+.training .copy.centered-lines .passage-line {
+  width: fit-content;
+  margin-inline: auto;
+}
+/* Reuse the Pages Start Typing! badge above the first Practice character. */
+.training .practice-start-tip {
+  position: fixed;
+  z-index: 7;
 }
 .training .upcoming {
   opacity: 0.79;
@@ -1102,6 +1130,24 @@ article.preferences-panel {
 }
 .practice-commands {
   display: contents;
+}
+.practice-toast {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 6;
+  max-width: 320px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border-left: 3px solid var(--mint);
+  background: #081728cc;
+  backdrop-filter: blur(14px);
+  color: #edf8ff;
+  font:
+    600 13px/1.4 "Segoe UI",
+    Arial,
+    sans-serif;
+  box-shadow: 0 12px 32px #00102066;
 }
 .training .practice-bar[data-minimal="true"] {
   background: transparent;

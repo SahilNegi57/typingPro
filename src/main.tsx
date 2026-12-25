@@ -22,7 +22,14 @@ import {
   punctuation,
 } from "./training/model";
 import { practiceInfo, special } from "./training/analytics";
-import { click, validKeys, type KeyDrill } from "./practice";
+import {
+  click,
+  dropLetter,
+  errorSound,
+  shake,
+  validKeys,
+  type KeyDrill,
+} from "./practice";
 import { PracticeOptions, setupPanels } from "./PracticeOptions";
 import { usePracticeKeys, VirtualKeyboard } from "./Keyboard";
 import { Passage } from "./Passage";
@@ -54,6 +61,9 @@ function App() {
   const { keys: activeKeys, focus } = practice;
   const [panel, open] = state("");
   const [paused, setPaused] = state(false);
+  const [autoPaused, setAutoPaused] = state(false);
+  const inactivityTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(inactivityTimer.current), []);
   const recorded = useRef<Session | null>(null);
   const configuring = setupPanels.includes(panel);
   function configure(name: string) {
@@ -161,10 +171,20 @@ function App() {
     toggleKeyboard,
   );
   const hidden = focus || auto.quiet;
+  const showStartTip =
+    !paused &&
+    !session.done &&
+    !session.betweenRounds &&
+    !session.source &&
+    !hits &&
+    p.instructions &&
+    !focus;
   const finishOnly =
     !!hits &&
     (focus || (auto.quiet && "seconds" in config && config.seconds === null));
   function pause() {
+    window.clearTimeout(inactivityTimer.current);
+    setAutoPaused(false);
     const now = performance.now();
     if (session.expired(now)) return finish(now);
     if (paused) session.resume(now);
@@ -177,6 +197,8 @@ function App() {
   }
 
   function reset(next: Exercise = config, restart = false) {
+    window.clearTimeout(inactivityTimer.current);
+    setAutoPaused(false);
     if (next.mode === "Keys" && !validKeys(next.drill.keys)) return;
     if (next !== config) remember(next);
     showPages(false);
@@ -185,6 +207,8 @@ function App() {
   }
 
   function replaceSession(fresh: Session) {
+    window.clearTimeout(inactivityTimer.current);
+    setAutoPaused(false);
     recorded.current = null;
     auto.restore();
     setPaused(false);
@@ -198,7 +222,11 @@ function App() {
   }
 
   function showProgress(show: boolean) {
-    if (show) session.pause(performance.now());
+    if (show) {
+      window.clearTimeout(inactivityTimer.current);
+      setAutoPaused(false);
+      session.pause(performance.now());
+    }
     else if (!pages && !paused) session.resume(performance.now());
     navigate(show);
     window.scrollTo(0, 0);
@@ -236,6 +264,15 @@ function App() {
     } else reset({ mode: "Keys", count: 25, drill });
   }
 
+  function autoPause() {
+    if (paused || selected || !session.events.length || session.done) return;
+    const now = performance.now();
+    if (session.expired(now)) return finish(now);
+    session.pause(now);
+    setPaused(true);
+    setAutoPaused(true);
+    open("");
+  }
   function finish(now: number) {
     if (
       recorded.current === session ||
@@ -289,20 +326,39 @@ function App() {
   }, [running, session, configuring]);
 
   function press(key: string) {
-    if (panel || selected || paused) return;
+    if (panel || selected || (paused && !autoPaused)) return;
     const now = performance.now();
+    const wasAutoPaused = autoPaused;
+    if (autoPaused) {
+      session.resume(now);
+      setPaused(false);
+      setAutoPaused(false);
+      window.clearTimeout(inactivityTimer.current);
+    }
     const ok = session.press(key, now);
     if (ok === undefined) return;
     if (!session.done && document.activeElement === document.body)
       document
         .querySelector<HTMLElement>(".training .copy")
         ?.focus({ preventScroll: true });
-    void click(p.sound, key, p.volume);
+    if (ok === false) {
+      errorSound(p.sound, p.volume);
+      shake(document.querySelector(".training .copy"));
+      dropLetter(
+        document.querySelector(".training .copy .caret") ??
+          document.querySelector(".training .copy .typing-pointer"),
+        key,
+      );
+    } else void click(p.sound, key, p.volume);
     if (session.done) finish(now);
     else {
       if (session.events.length) auto.typed();
       setView(session.view());
       setStats(session.stats(now));
+    }
+    window.clearTimeout(inactivityTimer.current);
+    if (!session.done && (!paused || wasAutoPaused) && session.events.length) {
+      inactivityTimer.current = window.setTimeout(autoPause, 9000);
     }
     return ok;
   }
@@ -313,7 +369,7 @@ function App() {
   });
   const [virtualPress] = state(() => (key: string) => input.current(key));
   const { pressed, clear, modifiers } = usePracticeKeys({
-    blocked: !!panel || progress || pages || paused,
+    blocked: !!panel || progress || pages || (paused && !autoPaused),
     done: !!selected,
     reactive: showKeyboard && p.feedback !== "Learning",
     press,
@@ -420,6 +476,11 @@ function App() {
             }
           }}
         >
+          {autoPaused && !selected && (
+            <div className="practice-toast" role="status" aria-live="polite">
+              Timer paused — resume typing to continue.
+            </div>
+          )}
           {selected ? (
             <header className="result-nav" inert={!!panel}>
               <button
@@ -521,16 +582,14 @@ function App() {
                     preferences={p}
                     restart={() => retry(true)}
                     paused={paused}
+                    showStartTip={showStartTip}
                   />
                   <div className="type-hint">
                     {paused
                       ? "Paused"
                       : session.betweenRounds && p.instructions
                         ? "Press Space for the next round."
-                        : (session.source ??
-                          (!hits && p.instructions && !focus
-                            ? "Start typing to begin."
-                            : ""))}
+                        : (session.source ?? "")}
                   </div>
                 </div>
                 <div
