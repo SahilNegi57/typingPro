@@ -1,0 +1,287 @@
+import { useEffect, useEffectEvent, useState, memo } from "react";
+import { rows } from "./practice";
+
+export const feedbackModes = ["Reactive", "Learning", "Both"] as const;
+export type Feedback = (typeof feedbackModes)[number];
+type Pressed = ReadonlyMap<string, boolean>;
+const empty: Pressed = new Map();
+
+function physicalKey(event: KeyboardEvent) {
+  if (/^Key[A-Z]$/.test(event.code)) return event.code.slice(3).toLowerCase();
+  if (event.key === "Enter") return "Enter";
+  if (event.code.startsWith("Digit")) return event.code.slice(5);
+  const punctuation: Record<string, string> = {
+    Backquote: "\u0060",
+    Backslash: "\\",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Semicolon: ";",
+    Quote: "'",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+  };
+  if (punctuation[event.code]) return punctuation[event.code];
+  if (event.code === "Space") return " ";
+  return event.key.toLowerCase() === "backspace"
+    ? "Backspace"
+    : event.key.toLowerCase();
+}
+
+export function usePracticeKeys({
+  pages = false,
+  allowTab = false,
+  blocked,
+  done,
+  reactive,
+  press,
+  escape,
+  again,
+}: {
+  pages?: boolean;
+  allowTab?: boolean;
+  blocked: boolean;
+  done: boolean;
+  reactive: boolean;
+  press: (key: string) => boolean | undefined;
+  escape: () => void;
+  again: () => void;
+}) {
+  const [pressed, setPressed] = useState<Pressed>(empty);
+  const [modifiers, setModifiers] = useState({ shift: false, caps: false });
+  function modifiersFor(e: KeyboardEvent) {
+    const shift = e.shiftKey || (e.key === "Shift" && e.type === "keydown");
+    const caps = e.getModifierState("CapsLock");
+    setModifiers((old) =>
+      old.shift === shift && old.caps === caps ? old : { shift, caps },
+    );
+  }
+  const clear = () => setPressed(empty);
+  useEffect(() => {
+    if (blocked || done || !reactive) clear();
+  }, [blocked, done, reactive]);
+
+  const keydown = useEffectEvent((event: KeyboardEvent) => {
+    const { key, target } = event;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    )
+      return;
+    if (key === "Escape") {
+      escape();
+      return;
+    }
+    if (
+      blocked ||
+      (target instanceof Element &&
+        target.closest("input, textarea, select, [contenteditable]"))
+    )
+      return;
+    modifiersFor(event);
+    if (done) {
+      if (
+        key === "Enter" &&
+        !event.repeat &&
+        !(target instanceof HTMLButtonElement)
+      )
+        again();
+      return;
+    }
+    if (
+      key === " " &&
+      target instanceof HTMLButtonElement &&
+      target.matches(":focus-visible")
+    )
+      return;
+    if (pages && key === "Enter" && target instanceof HTMLButtonElement) return;
+    if (
+      Array.from(key).length !== 1 &&
+      key !== "Backspace" &&
+      !(
+        pages &&
+        (key === "Enter" || (key === "Tab" && allowTab && !event.shiftKey))
+      )
+    )
+      return;
+    event.preventDefault();
+    // Holding Space must not consume the next letter. A new press still scores.
+    if (pages && key === " " && event.repeat) return;
+    // Once typing resumes, the next space belongs to the passage.
+    if (target instanceof HTMLButtonElement) target.blur();
+    const ok = press(key);
+    if (reactive && ok !== undefined) {
+      const id = physicalKey(event);
+      setPressed((held) => new Map(held).set(id, ok));
+    }
+  });
+
+  useEffect(() => {
+    function keyup(event: KeyboardEvent) {
+      modifiersFor(event);
+      const id = physicalKey(event);
+      setPressed((held) => {
+        if (!held.has(id)) return held;
+        const remaining = new Map(held);
+        remaining.delete(id);
+        return remaining;
+      });
+    }
+    function blur() {
+      clear();
+      setModifiers({ shift: false, caps: false });
+    }
+    window.addEventListener("keydown", keydown);
+    window.addEventListener("keyup", keyup);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", keydown);
+      window.removeEventListener("keyup", keyup);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
+  return { pressed, clear, modifiers };
+}
+
+const fingers = [
+  ["Left little finger", "`1qaz"],
+  ["Left ring finger", "2wsx"],
+  ["Left middle finger", "3edc"],
+  ["Left index finger", "45rtfgvb"],
+  ["Right index finger", "67yuhjnm"],
+  ["Right middle finger", "8ik,"],
+  ["Right ring finger", "9ol."],
+  ["Right little finger", "0-=p[]\\;'/"],
+  ["Either thumb", " "],
+];
+const zone = (key: string) =>
+  fingers.findIndex(([, keys]) => keys.includes(key));
+
+export const VirtualKeyboard = memo(function VirtualKeyboard({
+  pressed,
+  extended = false,
+  guidance = false,
+  hints = true,
+  modifiers,
+  expected,
+  press,
+}: {
+  pressed: Pressed;
+  extended?: boolean;
+  guidance?: boolean;
+  hints?: boolean;
+  modifiers?: { shift: boolean; caps: boolean };
+  expected?: string;
+  press: (key: string) => void;
+}) {
+  const [virtualShift, setShift] = useState(false);
+  const [virtualCaps, setCaps] = useState(false);
+  const shift = virtualShift || !!modifiers?.shift;
+  const caps = virtualCaps || !!modifiers?.caps;
+  const plain = "\u00601234567890-=[]\\;',./",
+    upper = '~!@#$%^&*()_+{}|:"<>?';
+  const expectedKey =
+    expected && upper.includes(expected)
+      ? plain[upper.indexOf(expected)]
+      : expected === "Backspace" || expected === "Enter"
+        ? expected
+        : expected?.toLowerCase();
+  const needsShift =
+    !!expected &&
+    (/^[a-z]$/i.test(expected)
+      ? caps !== /[A-Z]/.test(expected)
+      : upper.includes(expected));
+  function keycap(key: string) {
+    const symbol =
+      (/[a-z]/.test(key) ? shift !== caps : shift) &&
+      key.length === 1 &&
+      key !== " "
+        ? plain.includes(key)
+          ? upper[plain.indexOf(key)]
+          : key.toUpperCase()
+        : key;
+    const held = pressed.has(key);
+    const state = held
+      ? pressed.get(key)
+        ? "pressed correct"
+        : "pressed incorrect"
+      : "";
+    return (
+      <button
+        key={key}
+        aria-label={key === " " ? "Space" : key}
+        title={key === "Backspace" ? key : undefined}
+        data-symbol={symbol}
+        data-zone={guidance ? zone(key) : undefined}
+        className={[hints && key === expectedKey ? "expected" : "", state]
+          .join(" ")
+          .trim()}
+        onClick={() => {
+          press(symbol);
+          setShift(false);
+        }}
+      >
+        {key === " " ? "space" : key === "Backspace" ? "⌫" : symbol}
+      </button>
+    );
+  }
+
+  return (
+    <div className="board" role="group" aria-label="Virtual keyboard">
+      {guidance && (
+        <div className="finger-guide">
+          {expectedKey ? (
+            <>
+              {fingers[zone(expectedKey)]?.[0]} · {needsShift && "Shift + "}
+              {expected === " " ? "Space" : expected}
+            </>
+          ) : (
+            "\u00a0"
+          )}
+        </div>
+      )}
+      {(extended
+        ? [
+            "\u00601234567890-=",
+            rows[0] + "[]\\",
+            rows[1] + ";'",
+            rows[2] + ",./",
+          ]
+        : rows
+      ).map((row) => (
+        <div className="row" key={row}>
+          {[...row].map(keycap)}
+        </div>
+      ))}
+      <div className="row">
+        {(extended || modifiers) && (
+          <button
+            aria-pressed={shift}
+            className={hints && needsShift ? "expected" : ""}
+            onClick={() => setShift(!virtualShift)}
+          >
+            Shift
+          </button>
+        )}
+        {modifiers && (
+          <button
+            title="Caps Lock"
+            aria-label="Caps Lock"
+            aria-pressed={caps}
+            onClick={() => setCaps(!virtualCaps)}
+          >
+            Caps
+          </button>
+        )}
+        {keycap(" ")}
+        {keycap("Backspace")}
+        {extended && !modifiers && keycap("Enter")}
+      </div>
+    </div>
+  );
+});
