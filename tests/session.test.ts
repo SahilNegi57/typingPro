@@ -64,12 +64,21 @@ function preference(title: string) {
   )!;
   return label.querySelector("input")!;
 }
+function focusMode() {
+  click("Settings");
+  click("Appearance");
+  click("Enter Focus mode");
+}
+function pageFocus(value = true) {
+  click("Reading settings");
+  click(value ? "Enter focus mode" : "Exit focus mode");
+}
 function textOnly() {
   click("Settings");
   const checkbox = preference("Show metrics in Focus Mode");
   if (checkbox.checked) act(() => checkbox.click());
   click("Close");
-  click("Focus");
+  focusMode();
 }
 function openKeys() {
   click("Keys");
@@ -666,6 +675,8 @@ it("loads existing settings and older profiles without losing progress or histor
   ).toBeTruthy();
   expect(JSON.parse(localStorage.getItem("tp:settings")!)).toMatchObject({
     ...old,
+    sound: "Mechanical",
+    muted: true,
     keyboard: true,
     feedback: "Reactive",
   });
@@ -779,7 +790,7 @@ it("validates stored settings field by field without writing defaults during hyd
   expect(localStorage.getItem("tp:settings")).toBe(saved);
   expect(button("Duration").textContent).toContain("25 groups");
   expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
-  expect(button("Sound").title).toContain("Silent");
+  expect(button("Unmute typing sounds").title).toContain("Muted");
   expect(button("Theme").title).toContain("Alpine Glass");
 });
 
@@ -1278,7 +1289,7 @@ it("keeps one-round pangrams, verifies coverage and stores capital accuracy", as
   expect(document.querySelector(".coverage")).toBeNull();
   toggleKeyboard();
   toggleKeyboard();
-  click("Focus");
+  focusMode();
   type(["h", "Escape"]);
   expect(cursor()).toBe(2);
   type([...text().slice(2)]);
@@ -1396,7 +1407,7 @@ it("pauses both practice screens independently, persists reading changes and rec
   const stats = document.querySelector(".pg-stats")!;
   click("Toggle keyboard");
   expect(keyboard.closest("[inert]")).toBeNull();
-  click("Focus");
+  pageFocus();
   expect(stats.closest('[inert][aria-hidden="true"]')).toBeNull();
   expect(keyboard.closest('[inert][aria-hidden="true"]')).toBeTruthy();
   type(["Escape"]);
@@ -1587,7 +1598,7 @@ it("keeps manual focus independent of auto focus and restores the normal keyboar
   toggleKeyboard();
   type(["t"]);
   pointer();
-  click("Focus");
+  focusMode();
   expect(active().matches(".immersed")).toBe(true);
   expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
   expect(document.querySelector(".stat-slot[inert]")).toBeNull();
@@ -1629,7 +1640,8 @@ it("loads legacy Text Only read-only, retaining keyboard and fixed size preferen
 
 it("persists auto focus opt-out, keyboard guidance, metrics and appearance", async () => {
   click("Settings");
-  act(() => preference("Fade controls").click());
+  click("Appearance");
+  act(() => preference("Automatic Focus").click());
   click("Keyboard");
   click("Show keyboard");
   act(() => preference("Finger colours").click());
@@ -1672,7 +1684,7 @@ it("opens the original dashboard once on counted completion even in a batch of k
 
   click("10 words");
 
-  click("Focus");
+  focusMode();
   const words = text();
   expect(words.split(" ")).toHaveLength(10);
   type([words[0]]);
@@ -1929,7 +1941,7 @@ it("preserves the target, progress and scoring across preset changes, indicators
   click("Resume");
   expect(reader.textContent).toBe(original);
   click("Toggle keyboard");
-  click("Focus");
+  pageFocus();
   expect(document.activeElement).toBe(reader);
   expect(
     document.querySelector(".pg.focused .pg-keyboard[inert]"),
@@ -2009,7 +2021,7 @@ it("keeps the active Pages clock and position when a saved profile hides Focus m
   expect(reader.style.wordSpacing).toBe("4px");
   type(["T", "x", "Backspace", "h"]);
   vi.mocked(performance.now).mockReturnValue(3000);
-  click("Focus");
+  pageFocus();
   expect(document.querySelector(".pg-stat-slot[inert]")).toBeTruthy();
   expect(document.querySelector(".pg-progress-slot[inert]")).toBeNull();
   type(["e", " "]);
@@ -2027,16 +2039,19 @@ it("shares navigation, theme, sound and volume across sections and reloads witho
     const nav = document.querySelector(".top-nav")!;
     expect(nav.querySelector("strong")?.textContent).toBe("TypingPRo");
     expect(
-      [...nav.querySelectorAll("button")].map(
-        (b) => b.getAttribute("aria-label") ?? b.textContent,
-      ),
+      [...nav.querySelectorAll("button")].map((b) => {
+        const name = b.getAttribute("aria-label") ?? b.textContent;
+        return /^(Mute|Unmute) typing sounds$/.test(name ?? "")
+          ? "Sound toggle"
+          : name;
+      }),
     ).toEqual([
       "Practice",
       "Pages",
       "Progress",
       "Theme",
-      "Sound",
-      "Focus",
+      "Sound toggle",
+      "Sound settings",
       "Profiles",
     ]);
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(
@@ -2060,8 +2075,11 @@ it("shares navigation, theme, sound and volume across sections and reloads witho
     "Start typing to begin.",
   );
   expect(document.querySelector(".finish")).toBeNull();
-  click("Sound");
-  click("Silent");
+  click("Sound settings");
+  expect(
+    document.querySelector("article.sound-popover")?.textContent,
+  ).toContain("Keyboard sound");
+  click("Mute typing sounds");
   const slider = preference("Volume");
   act(() => {
     Object.getOwnPropertyDescriptor(
@@ -2070,7 +2088,7 @@ it("shares navigation, theme, sound and volume across sections and reloads witho
     )!.set!.call(slider, "27");
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  click("Close");
+  click("Close sound settings");
   type(["T"]);
   expect(document.querySelector(".pg-hint")?.textContent).toBe("");
   click("Theme");
@@ -2082,7 +2100,9 @@ it("shares navigation, theme, sound and volume across sections and reloads witho
   expect(cursor()).toBe(1);
   const checkPrefs = () => {
     expect(button("Theme").title).toContain("Midnight");
-    expect(button("Sound").title).toContain("Silent · 27%");
+    expect(button("Unmute typing sounds").title).toContain(
+      "Muted · Mechanical · 27%",
+    );
   };
   checkPrefs();
   await reload();
@@ -2145,7 +2165,7 @@ it.each(["Time", "10 words", "10 groups"])(
     pointer();
     vi.mocked(performance.now).mockReturnValue(3500);
     click("Pause");
-    click("Focus");
+    focusMode();
     expect(button("Resume").closest("[inert]")).toBeNull();
     vi.mocked(performance.now).mockReturnValue(9000);
     click("Resume");
@@ -2167,11 +2187,11 @@ it.each(["Time", "10 words", "10 groups"])(
 );
 
 it("lets Escape leave manual focus and Finish end the same short attempt from focus", () => {
-  click("Focus");
+  focusMode();
   type(["t", "Escape"]);
   expect(cursor()).toBe(1);
   expect(archivedReports()).toHaveLength(0);
-  click("Focus");
+  focusMode();
   const copy = document.querySelector<HTMLElement>(".copy")!;
   copy.focus();
   expect(dispatch(copy, "Tab", { shiftKey: true })).toBe(true);
@@ -2224,12 +2244,12 @@ it.each([true, false])(
       type(["Enter"]);
     }
     expect(document.querySelector(".pg-caret")?.textContent).toBe("B");
-    click("Focus");
+    pageFocus();
     expect(button("Finish").closest("[inert]")).toBeNull();
     type(["Escape"]);
     expect(archivedReports()).toHaveLength(0);
     vi.mocked(performance.now).mockReturnValue(3500);
-    if (enter) click("Focus");
+    if (enter) pageFocus();
     else click("Pause");
     vi.mocked(performance.now).mockReturnValue(6000);
     finishTwice();

@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import {
   Mountain,
   Palette,
+  Volume1,
   Volume2,
   VolumeX,
+  ChevronDown,
   CircleUserRound,
-  Maximize,
-  Minimize,
   Flag,
 } from "lucide-react";
 import { clock } from "../session";
@@ -22,8 +22,8 @@ export function TrainingHeader({
   practice,
   pages,
   progress,
-  focus,
-  focused = false,
+  toggleSound,
+  soundOpen = false,
 }: {
   p: Preferences;
   current: "Practice" | "Pages";
@@ -32,9 +32,10 @@ export function TrainingHeader({
   practice: () => void;
   pages: () => void;
   progress: () => void;
-  focus?: () => void;
-  focused?: boolean;
+  toggleSound: () => void;
+  soundOpen?: boolean;
 }) {
+  const Icon = p.muted ? VolumeX : p.volume < 45 ? Volume1 : Volume2;
   return (
     <header className="top-nav" inert={inert}>
       <strong>
@@ -64,26 +65,34 @@ export function TrainingHeader({
         >
           <Palette />
         </button>
-        <button
-          aria-label="Sound"
-          title={"Sound · " + p.sound + " · " + p.volume + "%"}
-          onClick={() => open("Sound")}
-        >
-          {p.sound === "Silent" || !p.volume ? <VolumeX /> : <Volume2 />}
-        </button>
-        {focus && (
+        <div className="sound-control" data-on={soundOpen || undefined}>
           <button
-            className="focus-button"
-            title={
-              focused ? "Exit focus mode (Esc)" : "Focus mode (Esc to exit)"
+            className="sound-toggle"
+            aria-label={
+              p.muted ? "Unmute typing sounds" : "Mute typing sounds"
             }
-            aria-label={focused ? "Exit focus mode" : "Focus"}
-            onClick={focus}
+            aria-pressed={p.muted}
+            title={
+              p.muted
+                ? "Muted · " + p.sound + " · " + p.volume + "%"
+                : "Sound · " + p.sound + " · " + p.volume + "%"
+            }
+            onClick={toggleSound}
           >
-            {focused ? <Minimize /> : <Maximize />}
-            <span>{focused ? "Exit focus" : "Focus"}</span>
+            <Icon />
           </button>
-        )}
+          <button
+            className="sound-more"
+            data-sound-settings
+            aria-label="Sound settings"
+            aria-haspopup="dialog"
+            aria-expanded={soundOpen}
+            title="Sound settings"
+            onClick={() => open("Sound")}
+          >
+            <ChevronDown />
+          </button>
+        </div>
         <button
           aria-label="Profiles"
           title="Appearance profiles"

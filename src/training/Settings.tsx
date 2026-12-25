@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Keyboard } from "lucide-react";
+import { Keyboard, Maximize, Play } from "lucide-react";
 import { defaults } from "../usePreferences";
 import { feedbackModes } from "../Keyboard";
 import { click } from "../practice";
+import { soundProfiles } from "./sounds";
 
 type Preferences = typeof defaults;
 type KeysOf<T> = {
@@ -15,6 +16,7 @@ export function PracticeSettings({
   p,
   set,
   customize,
+  focusMode,
   strict,
   setStrict,
 }: {
@@ -23,6 +25,7 @@ export function PracticeSettings({
   p: Preferences;
   set: (next: Preferences) => void;
   customize: () => void;
+  focusMode: () => void;
   strict: boolean;
   setStrict: (strict: boolean) => void;
 }) {
@@ -126,7 +129,6 @@ export function PracticeSettings({
             Quick restart works only in the typing area. Press Esc or Shift+Tab
             to leave it.
           </p>
-          {check("automaticFocus", "Fade controls while typing")}
           {check("instructions", "Show typing instructions")}
           {check(
             "confirmRestart",
@@ -163,6 +165,19 @@ export function PracticeSettings({
       )}
       {section === "Appearance" && (
         <>
+          <h3>Focus mode</h3>
+          {check(
+            "automaticFocus",
+            "Automatic Focus (fade controls while typing)",
+          )}
+          <p>
+            Navigation and secondary controls fade when you type. They return
+            when you pause or move the pointer. Enter Focus mode to hide them
+            until you press Esc.
+          </p>
+          <button onClick={focusMode}>
+            <Maximize /> Enter Focus mode
+          </button>
           {menu("font", "Font family", [
             "Consolas",
             "Courier New",
@@ -228,24 +243,34 @@ export function PracticeSettings({
       {section === "Sound" && (
         <>
           <p>
-            Mechanical uses the original Holy Panda recordings. Choose a sound
-            to preview it or Silent to mute.
+            Mechanical uses the original Holy Panda recordings. Preview any
+            sound; mute is a separate setting.
           </p>
+          {check("muted", "Mute typing sounds")}
           {range("volume", "Volume", 0, 100)}
-          {["Mechanical", "Silent", "Creamy", "Thock", "Clicky"].map(
-            (sound) => (
+          {soundProfiles.map((profile) => (
+            <div className="sound-option" key={profile.name}>
               <button
-                key={sound}
-                aria-pressed={p.sound === sound}
+                className="sound-pick"
+                aria-pressed={p.sound === profile.name}
                 onClick={() => {
-                  update({ sound });
-                  void click(sound, "a", p.volume);
+                  update({ sound: profile.name });
+                  void click(profile.name, "a", p.volume || 60);
                 }}
               >
-                {sound}
+                <span>{profile.name}</span>
+                <small>{profile.about}</small>
               </button>
-            ),
-          )}
+              <button
+                className="sound-play"
+                aria-label={"Preview " + profile.name}
+                title={"Preview " + profile.name}
+                onClick={() => void click(profile.name, "a", p.volume || 60)}
+              >
+                <Play />
+              </button>
+            </div>
+          ))}
         </>
       )}
       {section === "Statistics" && (

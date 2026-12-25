@@ -26,24 +26,27 @@ export function usePanel(panel: string) {
       trigger.current = null;
       return;
     }
-    const el = ref.current!;
-    function trap(e: KeyboardEvent) {
+    // Sound uses a compact popover instead of the shared panel article.
+    const popup =
+      ref.current ?? document.querySelector<HTMLElement>("[data-panel]");
+    if (!popup) return;
+    const trap = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || document.querySelector("dialog[open]")) return;
       const items = [
-        ...el.querySelectorAll<HTMLElement>(
+        ...popup.querySelectorAll<HTMLElement>(
           "button:enabled,input:enabled,select:enabled,[tabindex='0']",
         ),
       ].filter((x) => !x.hidden);
       const first = items[0],
         last = items.at(-1);
       if (
-        !el.contains(document.activeElement) ||
+        !popup.contains(document.activeElement) ||
         document.activeElement === (e.shiftKey ? first : last)
       ) {
         e.preventDefault();
         (e.shiftKey ? last : first)?.focus();
       }
-    }
+    };
     document.addEventListener("keydown", trap);
     return () => document.removeEventListener("keydown", trap);
   }, [panel]);

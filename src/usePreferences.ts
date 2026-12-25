@@ -5,11 +5,13 @@ import { feedbackModes, type Feedback } from "./Keyboard";
 import type { Exercise } from "./session";
 import { list, read, record, save } from "./storage";
 import { loadSetup, standard } from "./training/model";
+import { soundNames } from "./training/sounds";
 
 export const defaults = {
   reading: readingDefaults,
   theme: "Alpine Glass",
   sound: "Mechanical",
+  muted: false,
   volume: 70,
   keyboard: false,
   lettersOnly: false,
@@ -55,6 +57,8 @@ function settings(value: unknown) {
   }
   const color = (x: unknown, fallback: string) =>
     typeof x === "string" && /^#[\da-f]{6}$/i.test(x) ? x : fallback;
+  // Old builds used a Silent profile. Keep the other stored values intact.
+  const legacySilent = v.sound === "Silent";
   return {
     automaticFocus: v.automaticFocus !== false,
     instructions: v.instructions !== false,
@@ -96,11 +100,10 @@ function settings(value: unknown) {
       ["Alpine Glass", "Midnight", "Dusk"],
       defaults.theme,
     ),
-    sound: choice(
-      v.sound,
-      ["Mechanical", "Creamy", "Silent", "Thock", "Clicky"],
-      defaults.sound,
-    ),
+    sound: legacySilent
+      ? defaults.sound
+      : choice(v.sound, soundNames, defaults.sound),
+    muted: typeof v.muted === "boolean" ? v.muted : legacySilent,
     feedback: choice(v.feedback, feedbackModes, defaults.feedback),
     volume: number(v.volume, 0, 100, 70),
     size: number(v.size, 22, 52, defaults.size),

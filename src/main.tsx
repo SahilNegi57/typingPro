@@ -13,6 +13,8 @@ import { useTypingFocus } from "./training/useTypingFocus";
 import { PracticeSettings } from "./training/Settings";
 import { Controls } from "./training/Controls";
 import { TrainingHeader, LiveMetrics } from "./training/Shared";
+import { SoundPopover } from "./training/Sound";
+import { audible } from "./training/sounds";
 import {
   rounds,
   unit,
@@ -171,6 +173,16 @@ function App() {
     toggleKeyboard,
   );
   const hidden = focus || auto.quiet;
+  // Entering Focus mode keeps the typing area ready without extra clicks.
+  useLayoutEffect(() => {
+    if (!focus || selected) return;
+    document
+      .querySelector<HTMLElement>(".training .copy")
+      ?.focus({ preventScroll: true });
+  }, [focus, selected]);
+  function toggleSound() {
+    set({ ...p, muted: !p.muted });
+  }
   const showStartTip =
     !paused &&
     !session.done &&
@@ -342,14 +354,14 @@ function App() {
         .querySelector<HTMLElement>(".training .copy")
         ?.focus({ preventScroll: true });
     if (ok === false) {
-      errorSound(p.sound, p.volume);
+      errorSound(audible(p), p.volume);
       shake(document.querySelector(".training .copy"));
       dropLetter(
         document.querySelector(".training .copy .caret") ??
           document.querySelector(".training .copy .typing-pointer"),
         key,
       );
-    } else void click(p.sound, key, p.volume);
+    } else void click(audible(p), key, p.volume);
     if (session.done) finish(now);
     else {
       if (session.events.length) auto.typed();
@@ -411,6 +423,7 @@ function App() {
           }}
           progress={() => showProgress(true)}
           open={open}
+          soundOpen={panel === "Sound"}
           train={(keys) => trainWeak(keys)}
         />
       )}
@@ -512,9 +525,10 @@ function App() {
                   ?.focus({ preventScroll: true })
               }
               p={p}
-              inert={hidden || !!panel}
+              inert={hidden || (!!panel && panel !== "Sound")}
               open={open}
-              focus={() => setFocus(true)}
+              toggleSound={toggleSound}
+              soundOpen={panel === "Sound"}
               pages={() => {
                 session.pause(performance.now());
                 visit(true);
@@ -646,7 +660,13 @@ function App() {
         </main>
       )}
       {panel && (
-        <aside onClick={closePanel}>
+        <aside
+          className={panel === "Sound" ? "sound-aside" : undefined}
+          onClick={closePanel}
+        >
+          {panel === "Sound" ? (
+            <SoundPopover p={p} set={set} close={closePanel} />
+          ) : (
           <article
             ref={ref}
             tabIndex={-1}
@@ -709,7 +729,7 @@ function App() {
                 }}
               />
             )}
-            {["Sound", "Theme", "Settings"].includes(panel) &&
+            {["Theme", "Settings"].includes(panel) &&
               (!practicing && !pages && panel === "Theme" ? (
                 <>
                   <h3>Appearance</h3>
@@ -730,6 +750,10 @@ function App() {
                   p={p}
                   set={set}
                   customize={() => configure("Custom rules")}
+                  focusMode={() => {
+                    setFocus(true);
+                    closePanel();
+                  }}
                   strict={session.setup.strict}
                   setStrict={(strict) => {
                     if (!approve()) return;
@@ -776,6 +800,7 @@ function App() {
               </>
             )}
           </article>
+          )}
         </aside>
       )}
     </div>

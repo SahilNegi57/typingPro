@@ -25,6 +25,7 @@ import {
 import { usePracticeKeys, VirtualKeyboard } from "../Keyboard";
 import { click, dropLetter, errorSound, shake } from "../practice";
 import { TrainingHeader, LiveMetrics, FinishButton } from "../training/Shared";
+import { audible } from "../training/sounds";
 import { clock, duration } from "../session";
 import { Report, type Result } from "../Report";
 import type { defaults } from "../usePreferences";
@@ -58,6 +59,7 @@ type Props = {
   practice: () => void;
   progress: () => void;
   open: (panel: string) => void;
+  soundOpen?: boolean;
   train: (keys: string[]) => void;
 };
 const now = () => performance.now();
@@ -99,6 +101,7 @@ export function PagesMode({
   practice,
   progress,
   open,
+  soundOpen,
   train,
 }: Props) {
   const shelf = useRef(empty());
@@ -134,6 +137,13 @@ export function PagesMode({
   const [, refresh] = useReducer((n) => n + 1, 0);
   const r = s.prefs;
   const locked = blocked || !!panel || !active || !ready;
+  // Focus mode is entered from Reading settings, so return focus to the text.
+  useLayoutEffect(() => {
+    if (!focus || locked || result) return;
+    document
+      .querySelector<HTMLElement>(".pg-reader")
+      ?.focus({ preventScroll: true });
+  }, [focus, locked, result]);
   useLayoutEffect(() => {
     if (!locked && !result && document.activeElement === document.body)
       document
@@ -307,14 +317,14 @@ export function PagesMode({
     }
     if (ok === undefined) return;
     if (ok === false) {
-      errorSound(p.sound, p.volume);
+      errorSound(audible(p), p.volume);
       shake(document.querySelector(".pg-reader"));
       dropLetter(
         document.querySelector(".pg-reader .pg-caret") ??
           document.querySelector(".pg-reader .pg-pointer:not([hidden])"),
         key,
       );
-    } else void click(p.sound, key, p.volume);
+    } else void click(audible(p), key, p.volume);
     dirty.current = true;
     if (s.end && s.limit !== "Unlimited") finish();
     else if (s.end) pause();
@@ -503,17 +513,9 @@ export function PagesMode({
   const hidden = focus && r.focusControls;
   const hideStats = !r.stats || (focus && r.focusStats);
   const started = !!s.events.length;
-  const muted = p.sound === "Silent" || !p.volume;
+  const muted = p.muted;
   function toggleSound() {
-    set(
-      muted
-        ? {
-            ...p,
-            sound: p.sound === "Silent" ? "Mechanical" : p.sound,
-            volume: p.volume || 70,
-          }
-        : { ...p, sound: "Silent" },
-    );
+    set({ ...p, muted: !p.muted });
   }
   const compact = hidden && !s.paused && !s.end;
   return (
@@ -562,8 +564,8 @@ export function PagesMode({
                   ?.focus({ preventScroll: true })
           }
           progress={progress}
-          focused={focus}
-          focus={result ? undefined : () => toggleFocus(!focus)}
+          toggleSound={toggleSound}
+          soundOpen={soundOpen}
         />
       </Fold>
       {(problem || archive.warning) && (
@@ -879,7 +881,20 @@ export function PagesMode({
           open={panel === "Reading settings"}
           close={() => dialog("")}
         >
-          <ReadingSettings r={r} change={updateReading} />
+          <ReadingSettings
+            r={r}
+            change={updateReading}
+            focus={focus}
+            setFocus={(value) => {
+              dialog("");
+              if (value) {
+                s.resume(now());
+                setAutoPaused(false);
+                refresh();
+              }
+              toggleFocus(value);
+            }}
+          />
         </Dialog>
       )}
       {panel && panel !== "Reading settings" && (

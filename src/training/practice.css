@@ -122,9 +122,31 @@ main.training {
 :is(.training, .pg) .top-nav .tools button {
   padding: 10px;
 }
-:is(.training, .pg) .top-nav .tools .focus-button {
+/* Split sound control: the icon mutes, the chevron opens sound settings. */
+:is(.training, .pg) .top-nav .tools .sound-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 40px;
+}
+:is(.training, .pg) .top-nav .tools .sound-control[data-on] {
   border-color: var(--edge);
-  padding-inline: 14px;
+  background: #b7f5ff12;
+}
+:is(.training, .pg) .top-nav .tools .sound-control button {
+  padding: 10px 7px;
+  border: 0;
+  border-radius: 40px;
+  background: none;
+}
+:is(.training, .pg) .top-nav .tools .sound-control .sound-more {
+  padding: 10px 6px 10px 2px;
+  border-left: 1px solid #c7f4ff2e;
+  border-radius: 0 40px 40px 0;
+}
+.top-nav .tools .sound-control .sound-more svg {
+  width: 14px;
+  height: 14px;
 }
 .top-nav nav button {
   position: relative;
@@ -155,13 +177,33 @@ main.training {
   opacity: 0;
   pointer-events: none;
 }
+/* Live metrics stay readable while typing. Contrast leans lighter themes. */
+main.training {
+  --stat-fade: 0.72;
+}
+.training.Midnight {
+  --stat-fade: 0.8;
+}
+.training.Dusk {
+  --stat-fade: 0.78;
+}
 .training.quiet .metrics,
 .training.immersed .metrics,
 .training.quiet .type-hint,
 .training.immersed .type-hint {
-  opacity: 0.15;
+  opacity: var(--stat-fade);
   pointer-events: none;
-  transition: opacity 250ms ease;
+}
+.training.quiet .type-hint,
+.training.immersed .type-hint {
+  opacity: 0.15;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.training, .pg) .top-nav,
+  .training .metrics,
+  .training .type-hint {
+    transition: opacity 240ms ease;
+  }
 }
 .training .exit {
   z-index: 1;
@@ -1210,5 +1252,190 @@ article.preferences-panel {
   }
   .training .restart kbd {
     padding-inline: 3px;
+  }
+}
+
+/* Compact sound popover, anchored to the split control. */
+aside.sound-aside {
+  background: transparent;
+}
+article.sound-popover {
+  position: fixed;
+  z-index: 1;
+  width: min(340px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--edge, #c7f4ff3d);
+  background: var(--navy, linear-gradient(125deg, #0b2e43f7, #07192dfa));
+  box-shadow: 0 18px 50px #00131f8c, inset 0 1px #ffffff0d;
+  backdrop-filter: blur(18px);
+  color: #eaf6ff;
+  font:
+    14px/1.4 "Segoe UI",
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.Dusk + aside article.sound-popover {
+  background: linear-gradient(130deg, #38274bfa, #171831fa);
+}
+.Midnight + aside article.sound-popover {
+  background: linear-gradient(120deg, #10243bea, #06101aeb);
+}
+article.sound-popover:focus-visible {
+  outline: 2px solid var(--mint, #7af6d2);
+  outline-offset: 2px;
+}
+.sound-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.sound-head h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.2px;
+}
+.sound-head .sound-close {
+  display: inline-flex;
+  padding: 7px;
+  border: 1px solid transparent;
+  background: none;
+  border-radius: 10px;
+  color: inherit;
+}
+.sound-close:hover {
+  background: #ffffff14;
+  color: var(--mint, #7af6d2);
+}
+.sound-close svg {
+  width: 16px;
+  height: 16px;
+}
+.sound-volume {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 10px;
+  color: var(--sub, #bdd4e1);
+  font-size: 13px;
+}
+.sound-volume input {
+  width: 100%;
+  min-height: 26px;
+  accent-color: var(--mint, #7af6d2);
+}
+.sound-volume output {
+  text-align: right;
+  color: #eaf6ff;
+  font-weight: 600;
+}
+.sound-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sound-option {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  border: 1px solid #c7f4ff1f;
+  border-radius: 12px;
+  background: #ffffff08;
+}
+.sound-option.selected {
+  border-color: #7af6d27a;
+  background: #6decca14;
+}
+.sound-pick {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+.sound-pick:hover {
+  background: #ffffff0f;
+}
+.sound-pick .sound-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sound-name svg {
+  width: 14px;
+  height: 14px;
+  color: var(--mint, #7af6d2);
+}
+.sound-pick small {
+  color: var(--sub, #bdd4e1);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.sound-play {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 38px;
+  margin-right: 5px;
+  padding: 0;
+  border: 1px solid #c7f4ff24;
+  border-radius: 9px;
+  background: #ffffff0d;
+  color: inherit;
+}
+.sound-play:hover {
+  background: #6decca1f;
+  border-color: #69f4cf88;
+  color: var(--mint, #7af6d2);
+}
+.sound-play svg {
+  width: 15px;
+  height: 15px;
+}
+.sound-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 11px 0 0;
+  font-size: 12px;
+  color: var(--sub, #bdd4e1);
+}
+.sound-note svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.practice-settings .sound-option {
+  margin: 6px 0;
+}
+@media (max-width: 520px) {
+  article.sound-popover {
+    left: 8px !important;
+    width: calc(100vw - 16px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  article.sound-popover {
+    animation: reveal-ui 160ms ease-out;
   }
 }
