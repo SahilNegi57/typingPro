@@ -1,2 +1,6 @@
 import { viteSingleFile } from "vite-plugin-singlefile";
-export default { plugins: [viteSingleFile()] };
+
+export default {
+    plugins: [viteSingleFile()],
+    base: '/typingPro/',
+};
