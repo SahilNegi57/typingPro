@@ -12,7 +12,13 @@ import {
   type Rules,
   type Setup,
 } from "./model";
-import { passage, type KeyDrill } from "../practice";
+import {
+  bank,
+  letterGroups,
+  passage,
+  validKeys,
+  type KeyDrill,
+} from "../practice";
 
 export const quoteSource = new Map(quotes.map((q) => [q.text, q.source]));
 const library = {
@@ -44,6 +50,34 @@ export function wordPool(r: Rules) {
     },
   );
 }
+const keyVocabulary = [
+  ...new Set([
+    ...more,
+    ...bank,
+    ..."dash flash flag glass half hall shall shake shade salad glad flask sad dad lad fad alas ask".split(
+      " ",
+    ),
+  ]),
+];
+
+function matches(setup: Setup, keys: string) {
+  const custom = setup.difficulty === "Custom";
+  const pool = custom ? wordPool(setup.rules) : keyVocabulary;
+  return pool.filter(
+    (w) =>
+      [...w].every((letter) => keys.includes(letter)) &&
+      (custom || setup.difficulty !== "Beginner" || w.length <= 5),
+  );
+}
+
+export function keyError(setup: Setup, drill: KeyDrill) {
+  if (setup.content !== "Selected Keys") return "";
+  if (!validKeys(drill.keys)) return "Choose at least one letter.";
+  if (drill.strategy === "words" && matches(setup, drill.keys).length < 3)
+    return "Fewer than three words match these letters and rules. Add letters or choose Key Drills.";
+  return "";
+}
+
 function numberValue(f: Format, level: number, random: () => number) {
   const int = (n: number) => Math.floor(random() * n);
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -108,7 +142,7 @@ export function generator(
       return (last = rest.pop()!);
     };
   }
-  const wordList = custom
+  let wordList = custom
     ? wordPool(r)
     : level === 0
       ? simple
@@ -117,7 +151,34 @@ export function generator(
         : level === 2
           ? vocabulary
           : more.filter((w) => w.length >= 6);
+  if (c === "Selected Keys") {
+    if (!drill) throw Error("Choose some letters.");
+    const issue = keyError(setup, drill);
+    if (issue) throw Error(issue);
+    if (drill.strategy === "words") {
+      const allowed = matches(setup, drill.keys);
+      const longer = allowed.filter((w) => w.length >= level + 3);
+      wordList = !custom && level && longer.length >= 3 ? longer : allowed;
+    }
+  }
   const nextWord = bag(wordList);
+  const compound = bag([
+    "don't",
+    "we'll",
+    "today's",
+    "well-known",
+    "self-care",
+  ]);
+  const token = bag([
+    "C++",
+    "user_id",
+    "UTF-8",
+    "index.html",
+    "x86_64",
+    "input/output",
+    "#include",
+  ]);
+
   const word = () => (custom && r.repeat ? pick(wordList) : nextWord());
   const number = () =>
     numberValue(
@@ -202,70 +263,43 @@ export function generator(
         (chance(r.markRate) ? pick([...r.marks]) : "")
       );
     }
-    if (c === "Selected Keys")
-      return level && chance(level * 12) ? first(base) : base;
-    // Standalone vocabulary, including real compound words and technical
-    // tokens. Sentence punctuation belongs to prompts or explicit custom rules.
+    // Keep punctuation attached to whole words.
     if (level < 2) return base;
-    if (level === 2 && i % 8 === 3)
-      return pick(["don't", "we'll", "today's", "well-known", "self-care"]);
+    if (level === 2 && i % 8 === 3) return compound();
     if (level >= 3 && i % 6 === 2)
       return numberValue(
-        pick(["Dates", "Times", "Percentages"]),
+        (["Dates", "Times", "Percentages"] as const)[Math.floor(i / 6) % 3],
         level,
         random,
       );
-    if (level === 4 && i % 6 === 4)
-      return pick([
-        "C++",
-        "user_id",
-        "UTF-8",
-        "index.html",
-        "x86_64",
-        "input/output",
-        "#include",
-      ]);
-    return i % 6 === 1 ? first(base) : base;
+    if (level === 4 && i % 6 === 4) return token();
+    if (level >= 3 && i % 6 === 3) return base + (i % 12 === 3 ? "," : ";");
+    return i === 0 ? first(base) : base;
   }
   let last = previous;
   return (count: number) => {
     if (rounds(c)) return phrase();
-    if (c === "Selected Keys" && !drill) throw Error("Choose some letters.");
     const make = () => {
-      let keys: string[] = [];
       if (c === "Selected Keys" && drill) {
-        if (drill.strategy !== "custom" || level === 0)
+        if (drill.strategy === "spacing" || drill.strategy === "weak")
           return passage("Keys", count, drill.keys, drill.strategy);
-        const allowed = wordList.filter((w) =>
-          [...w].every((l) => drill.keys.includes(l)),
-        );
-        const draw = bag(allowed);
-        if (custom) {
-          const size = r.length === "Long" ? 8 : r.length === "Medium" ? 6 : 4;
-          keys = Array.from({ length: count }, (_, i) =>
-            allowed.length && (i < allowed.length || r.repeat)
-              ? r.repeat
-                ? pick(allowed)
-                : draw()
-              : Array.from({ length: size }, () => pick([...drill.keys])).join(
-                  "",
-                ),
-          );
-        } else {
-          // Keep a complete cycle of the chosen alphabet before offering
-          // longer words. Do not add random suffixes to dictionary entries.
-          const size = 4 + level;
-          const cycle = [...drill.keys];
-          keys = Array.from({ length: count }, (_, i) =>
-            i * size >= cycle.length &&
-            i < Math.ceil(cycle.length / size) + allowed.length
-              ? draw()
-              : Array.from(
-                  { length: size },
-                  (_, n) => cycle[i * size + n] ?? pick(cycle),
-                ).join(""),
-          );
-        }
+        const width = custom
+          ? r.length === "Long"
+            ? 8
+            : r.length === "Medium"
+              ? 6
+              : 4
+          : 4 + level;
+        const groups =
+          drill.strategy === "words"
+            ? undefined
+            : letterGroups([...drill.keys], count, new Set(), width);
+        return Array.from({ length: count }, (_, i) => {
+          const base = groups?.[i] ?? word();
+          if (custom)
+            return chance(r.capsRate) ? caseWord(base, r, random) : base;
+          return level >= 2 && i === 0 ? first(base) : base;
+        }).join(" ");
       }
       if (c === "Mixed Practice" && !custom) {
         const groups: string[] = [];
@@ -291,14 +325,19 @@ export function generator(
           ? number()
           : c === "Symbols"
             ? symbolGroup()
-            : group(keys[i] ?? word(), i),
+            : group(word(), i),
       ).join(" ");
     };
     let next = make();
     for (let i = 0; i < 3 && next === last; i++) next = make();
     // A small alphabet can produce the same draw repeatedly. Reorder
     // complete groups without changing coverage or custom frequency slots.
-    if (next === last && c === "Selected Keys" && !custom) {
+    if (
+      next === last &&
+      c === "Selected Keys" &&
+      !custom &&
+      drill?.strategy !== "words"
+    ) {
       const groups = next.split(" ");
       const index = groups.findIndex((g) => g !== groups[0]);
       if (index > 0) {

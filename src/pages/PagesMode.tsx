@@ -257,7 +257,7 @@ export function PagesMode({
     }
   }, [active, blocked, panel, p.reading, ready, s]);
   useEffect(() => {
-    if (!ready || !active || s.finished) return;
+    if (!ready || !active || result || s.finished) return;
     const hidden = () => {
       if (document.hidden && s.events.length) pause();
     };
@@ -283,7 +283,7 @@ export function PagesMode({
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [ready, active, s]);
+  }, [ready, active, s, result]);
   function finish() {
     window.clearTimeout(inactivityTimer.current);
     setAutoPaused(false);
@@ -303,6 +303,7 @@ export function PagesMode({
       window.clearTimeout(inactivityTimer.current);
     }
     const ok = s.press(key, now());
+    if (ok === undefined) return;
     window.clearTimeout(inactivityTimer.current);
     if (!s.end && !s.paused && !result) {
       inactivityTimer.current = window.setTimeout(() => {
@@ -314,7 +315,6 @@ export function PagesMode({
         refresh();
       }, 9000);
     }
-    if (ok === undefined) return;
     if (ok === false) {
       errorSound(audible(p), p.volume);
       shake(document.querySelector(".pg-reader"));
@@ -340,6 +340,7 @@ export function PagesMode({
   const virtualPress = useHandler(press);
   const updateReading = useHandler(change);
   const { pressed, clear } = usePracticeKeys({
+    active: active && !blocked && !result,
     pages: true,
     allowTab: s.expected === "\t",
     blocked: locked || (s.paused && !autoPaused) || s.end || !!result,

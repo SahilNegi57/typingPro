@@ -124,19 +124,25 @@ export class Session {
   }
 
   private generate(previous?: string) {
-    if (!this.config.setup) return generate(this.config, previous);
-    if (
-      !previous &&
-      this.config.mode === "Time" &&
-      this.setup.content === "Common Words" &&
-      this.setup.difficulty === "Beginner"
-    )
-      return timeBlock();
+    if (!this.config.setup && this.config.mode !== "Keys")
+      return generate(this.config, previous);
     const count = this.config.one
       ? 10
       : "count" in this.config
         ? this.config.count
         : 50;
+    if (
+      !previous &&
+      this.config.mode === "Time" &&
+      this.setup.content === "Common Words" &&
+      this.setup.difficulty === "Beginner"
+    ) {
+      // Keep the familiar opening, then draw unique short words.
+      const words = this.stream(count)
+        .split(" ")
+        .filter((w) => w !== "the" && w !== "lake");
+      return ["the", "lake", ...words].slice(0, count).join(" ");
+    }
     return this.stream(count);
   }
   private extend() {

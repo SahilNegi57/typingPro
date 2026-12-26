@@ -194,9 +194,7 @@ it("restricts selected keys, word size and optional features", () => {
     seeded(),
   );
   const words = draw(40).split(" ");
-  words.forEach((w, i) =>
-    expect(w).toMatch(i % 4 === 1 ? /^\d+$/ : /^[asdf]{8}\?$/),
-  );
+  words.forEach((w) => expect(w).toMatch(/^[asdf]{8}$/));
   expect(
     loadSetup({
       content: "Numbers",
@@ -302,7 +300,11 @@ it("keeps common vocabulary separate from sentences and uses real technical toke
     const draw = generator({ ...standard, difficulty }, undefined, seeded());
     const groups = draw(250).split(" ");
     expect(groups).toHaveLength(250);
-    expect(groups.every((w) => !/[.,?!;:]$/.test(w))).toBe(true);
+    if (difficulty === "Advanced" || difficulty === "Expert") {
+      expect(groups.join(" ")).toMatch(
+        /\d{4}-\d\d-\d\d .*?, .*?\d\d:\d\d .*?;/,
+      );
+    } else expect(groups.every((w) => !/[.,?!;:]$/.test(w))).toBe(true);
     if (difficulty === "Easy" || difficulty === "Beginner")
       expect(groups.join(" ")).toMatch(/^[a-z ]+$/);
     if (difficulty === "Expert")
@@ -320,4 +322,32 @@ it("keeps common vocabulary separate from sentences and uses real technical toke
         ),
       ).toBe(true);
   }
+});
+
+it("cycles through dictionary matches without filler and balances letter drills", () => {
+  const setup = { ...standard, content: "Selected Keys" as const };
+  const real = { strategy: "words" as const, keys: "asdf" };
+  expect(() => generator(setup, { ...real, keys: "qx" })).toThrow(/Key Drills/);
+  const restricted = generator(setup, real, seeded())(60).split(" ");
+  expect(new Set(restricted.slice(0, 3)).size).toBe(3);
+  for (const word of restricted)
+    expect(["a", "as", "add", "sad", "dad", "fad"]).toContain(word);
+  const all = generator(setup, { ...real, keys: alphabet }, seeded())(100);
+  expect(all).toMatch(/^[a-z]{1,5}( [a-z]{1,5})+$/);
+  expect(all).not.toMatch(/qwerty|uiopas|dfghjk/);
+  const drills = generator(setup, { strategy: "custom", keys: "qzx" })(31);
+  const counts = [..."qzx"].map((c) => drills.split(c).length - 1);
+  expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+});
+
+it("preserves random pangrams and saved sentence selections", () => {
+  expect(loadSetup({}).pangram).toBe(0);
+  for (const pangram of [-1, 0, 8])
+    expect(loadSetup({ pangram }).pangram).toBe(pangram);
+  const random = generator(
+    { ...standard, content: "Pangrams", pangram: -1 },
+    undefined,
+    seeded(),
+  );
+  expect(random(1)).not.toBe(random(1));
 });

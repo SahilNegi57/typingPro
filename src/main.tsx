@@ -65,12 +65,14 @@ function App() {
   const [panel, open] = state("");
   const [paused, setPaused] = state(false);
   const [autoPaused, setAutoPaused] = state(false);
-  const inactivityTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(inactivityTimer.current), []);
   const recorded = useRef<Session | null>(null);
   const configuring = setupPanels.includes(panel);
   function configure(name: string) {
-    if (name === "Keys") setDraft({ keys: activeKeys, strategy: "custom" });
+    if (name === "Keys")
+      setDraft({
+        keys: activeKeys,
+        strategy: practice.strategy === "words" ? "words" : "custom",
+      });
     if (setupPanels.includes(name)) {
       const now = performance.now();
       if (!session.done && session.expired(now)) return finish(now);
@@ -196,7 +198,6 @@ function App() {
     !!hits &&
     (focus || (auto.quiet && "seconds" in config && config.seconds === null));
   function pause() {
-    window.clearTimeout(inactivityTimer.current);
     setAutoPaused(false);
     const now = performance.now();
     if (session.expired(now)) return finish(now);
@@ -210,7 +211,6 @@ function App() {
   }
 
   function reset(next: Exercise = config, restart = false) {
-    window.clearTimeout(inactivityTimer.current);
     setAutoPaused(false);
     if (next.mode === "Keys" && !validKeys(next.drill.keys)) return;
     if (next !== config) remember(next);
@@ -220,7 +220,6 @@ function App() {
   }
 
   function replaceSession(fresh: Session) {
-    window.clearTimeout(inactivityTimer.current);
     setAutoPaused(false);
     recorded.current = null;
     auto.restore();
@@ -236,7 +235,6 @@ function App() {
 
   function showProgress(show: boolean) {
     if (show) {
-      window.clearTimeout(inactivityTimer.current);
       setAutoPaused(false);
       session.pause(performance.now());
     }
@@ -277,15 +275,21 @@ function App() {
     } else reset({ mode: "Keys", count: 25, drill });
   }
 
-  function autoPause() {
+  const autoPause = useEffectEvent(() => {
     if (paused || selected || !session.events.length || session.done) return;
     const now = performance.now();
     if (session.expired(now)) return finish(now);
     session.pause(now);
     setPaused(true);
     setAutoPaused(true);
-    open("");
-  }
+  });
+  // A fresh view marks accepted input, including backspace. Leaving the
+  // exercise or opening a panel cancels its pending idle deadline.
+  useEffect(() => {
+    if (!running || panel) return;
+    const timer = window.setTimeout(autoPause, 9000);
+    return () => window.clearTimeout(timer);
+  }, [running, panel, view]);
   function finish(now: number) {
     if (
       recorded.current === session ||
@@ -341,12 +345,10 @@ function App() {
   function press(key: string) {
     if (panel || selected || (paused && !autoPaused)) return;
     const now = performance.now();
-    const wasAutoPaused = autoPaused;
     if (autoPaused) {
       session.resume(now);
       setPaused(false);
       setAutoPaused(false);
-      window.clearTimeout(inactivityTimer.current);
     }
     const ok = session.press(key, now);
     if (ok === undefined) return;
@@ -369,10 +371,6 @@ function App() {
       setView(session.view());
       setStats(session.stats(now));
     }
-    window.clearTimeout(inactivityTimer.current);
-    if (!session.done && (!paused || wasAutoPaused) && session.events.length) {
-      inactivityTimer.current = window.setTimeout(autoPause, 9000);
-    }
     return ok;
   }
 
@@ -382,6 +380,7 @@ function App() {
   });
   const [virtualPress] = state(() => (key: string) => input.current(key));
   const { pressed, clear, modifiers } = usePracticeKeys({
+    active: !pages || progress || !!panel,
     blocked: !!panel || progress || pages || (paused && !autoPaused),
     done: !!selected,
     reactive: showKeyboard && p.feedback !== "Learning",
@@ -523,6 +522,7 @@ function App() {
           ) : (
             <TrainingHeader
               current="Practice"
+              focusMode={() => setFocus(true)}
               practice={() =>
                 document
                   .querySelector<HTMLElement>(".training .copy")
@@ -754,10 +754,6 @@ function App() {
                   p={p}
                   set={set}
                   customize={() => configure("Custom rules")}
-                  focusMode={() => {
-                    setFocus(true);
-                    closePanel();
-                  }}
                   strict={session.setup.strict}
                   setStrict={(strict) => {
                     if (!approve()) return;

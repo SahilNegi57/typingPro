@@ -31,6 +31,7 @@ function physicalKey(event: KeyboardEvent) {
 }
 
 export function usePracticeKeys({
+  active,
   pages = false,
   allowTab = false,
   blocked,
@@ -40,6 +41,7 @@ export function usePracticeKeys({
   escape,
   again,
 }: {
+  active: boolean;
   pages?: boolean;
   allowTab?: boolean;
   blocked: boolean;
@@ -122,6 +124,10 @@ export function usePracticeKeys({
   });
 
   useEffect(() => {
+    if (!active) {
+      setModifiers({ shift: false, caps: false });
+      return;
+    }
     function keyup(event: KeyboardEvent) {
       modifiersFor(event);
       const id = physicalKey(event);
@@ -144,7 +150,7 @@ export function usePracticeKeys({
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);
     };
-  }, []);
+  }, [active]);
   return { pressed, clear, modifiers };
 }
 

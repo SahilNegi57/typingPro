@@ -2,7 +2,7 @@ import {
   AlignLeft,
   ChartNoAxesColumn,
   Timer,
-  Settings2,
+  Settings,
   Keyboard,
   RotateCcw,
   Target,
@@ -51,17 +51,15 @@ export function Controls({
         : duration(config.seconds);
   const keys = config.mode === "Keys" ? config.drill.keys.length : 0;
   const visibility = keyboard ? "Hide keyboard" : "Show keyboard";
-  const labels: Record<string, string> = {
-    "Common Words": "Words",
-    "Selected Keys": "Content",
-    "Famous Quotes": "Quotes",
-    "Mixed Practice": "Mixed",
-  };
   const primary = [
     [Timer, "Duration", time],
-    [AlignLeft, "Content", labels[setup.content] ?? setup.content],
+    [AlignLeft, "Content", setup.content],
     [ChartNoAxesColumn, "Difficulty", setup.difficulty],
-    [Target, "Keys", keys === 1 ? "1 Key" : keys ? keys + " Keys" : "Keys"],
+    [
+      Target,
+      "Keys",
+      !keys || keys === 26 ? "All Keys" : keys === 1 ? "1 Key" : keys + " Keys",
+    ],
   ] as const;
   return (
     <footer
@@ -104,32 +102,22 @@ export function Controls({
           </button>
           <button
             aria-label={visibility}
-            title={visibility}
             aria-pressed={keyboard}
             aria-keyshortcuts="Alt+K"
             onClick={toggleKeyboard}
           >
             <Keyboard />
           </button>
-          <button
-            aria-label="Settings"
-            title="Practice settings"
-            onClick={() => open("Settings")}
-          >
-            <Settings2 />
+          <button aria-label="Settings" onClick={() => open("Settings")}>
+            <Settings />
           </button>
-          <button
-            aria-label="Generate new exercise"
-            title="Generate new exercise"
-            onClick={refresh}
-          >
+          <button aria-label="Generate new exercise" onClick={refresh}>
             <Shuffle />
           </button>
         </div>
         {!!session.events.length && (
           <button
             className="pause-control"
-            inert={minimal && !paused}
             onClick={resume}
             aria-label={paused ? "Resume" : "Pause"}
             title={paused ? "Resume" : "Pause"}
