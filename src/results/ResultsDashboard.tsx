@@ -28,8 +28,9 @@ import {
   rawWpm,
   rhythmStats,
 } from "./metrics";
-import { Details, explanations, type Detail } from "./Details";
+import { Details, type Detail } from "./Details";
 import { PerformanceTimeline } from "./PerformanceTimeline";
+import { ResultHint } from "./ResultHint";
 import "./results.css";
 import { alphabet } from "../training/content";
 import { breakdown, special, practiceLabel } from "../training/analytics";
@@ -65,54 +66,72 @@ function CustomRules({ setup }: { setup: Setup }) {
   return <p>Custom rules · {description}</p>;
 }
 
+const hints = {
+  wpm: "Every five correct characters you keep, including spaces, count as one word.",
+  accuracy: "The percentage of your character attempts that were correct.",
+  errors:
+    "Every wrong character counts, even if you correct it with Backspace.",
+  raw: "Your speed including mistakes. Every five character attempts count as one word.",
+  burst: "Your fastest correct typing speed during a single full second.",
+  consistency:
+    "How steady your correct typing speed was from second to second, including pauses.",
+  best: "The most characters you typed correctly in a row during this test.",
+  daily: "Consecutive days you completed a test, ending today or yesterday.",
+};
+
 function SecondaryMetrics({ r, daily }: { r: Result; daily: number }) {
   const { peak, consistency } = rhythmStats(r.rhythm, r.duration);
   const data = [
-    [
-      CircleX,
-      "Errors",
-      r.errors,
-      "/ " + r.hits + " attempts",
-      explanations.errors,
-    ],
-    [Gauge, "Raw WPM", rawWpm(r.hits, r.duration), "", explanations.raw],
-    [Zap, "Peak burst", peak, "WPM", explanations.burst],
+    [CircleX, "Errors", r.errors, "/ " + r.hits + " attempts", hints.errors],
+    [Gauge, "Raw WPM", rawWpm(r.hits, r.duration), "", hints.raw],
+    [Zap, "Peak burst", peak, "WPM", hints.burst],
     [
       Activity,
       "Consistency",
       consistency === null ? null : consistency + "%",
       "",
-      explanations.consistency,
+      hints.consistency,
     ],
-    [Target, "Best correct streak", r.best, "correct", explanations.best],
+    [Target, "Best correct streak", r.best, "correct", hints.best],
     [
       Flame,
       "Daily practice streak",
       daily,
       daily === 1 ? "day" : "days",
-      explanations.daily,
+      hints.daily,
     ],
   ] as const;
   return (
     <div className="summary">
       {data.map(([Icon, label, value, unit, tip]) => (
-        <div key={label} title={tip} aria-description={tip} tabIndex={0}>
-          <div className="result-label">
-            <Icon />
-            {label}
+        <ResultHint key={label} text={tip}>
+          <div
+            className="result-metric"
+            role="group"
+            aria-label={
+              label +
+              " " +
+              (value === null ? "unavailable" : value + " " + unit)
+            }
+            tabIndex={0}
+          >
+            <div className="result-label">
+              <Icon />
+              {label}
+            </div>
+            <div className="result-number">
+              <span className={label === "Errors" && r.errors ? "coral" : ""}>
+                {value ?? "—"}
+              </span>
+              {value !== null && unit && (
+                <>
+                  {" "}
+                  <small>{unit}</small>
+                </>
+              )}
+            </div>
           </div>
-          <div className="result-number">
-            <span className={label === "Errors" && r.errors ? "coral" : ""}>
-              {value ?? "—"}
-            </span>
-            {value !== null && unit && (
-              <>
-                {" "}
-                <small>{unit}</small>
-              </>
-            )}
-          </div>
-        </div>
+        </ResultHint>
       ))}
     </div>
   );
@@ -225,12 +244,26 @@ export function ResultsDashboard({
       ))}
       <div className="performance">
         <div className="primary-metrics">
-          <div title={explanations.wpm}>
-            Words per minute<div className="result-wpm">{r.wpm}</div>
-          </div>
-          <div title={explanations.accuracy}>
-            Accuracy<div className="result-accuracy">{r.accuracy}%</div>
-          </div>
+          <ResultHint text={hints.wpm}>
+            <div
+              className="result-metric"
+              role="group"
+              aria-label={r.wpm + " words per minute"}
+              tabIndex={0}
+            >
+              Words per minute<div className="result-wpm">{r.wpm}</div>
+            </div>
+          </ResultHint>
+          <ResultHint text={hints.accuracy}>
+            <div
+              className="result-metric"
+              role="group"
+              aria-label={r.accuracy + "% accuracy"}
+              tabIndex={0}
+            >
+              Accuracy<div className="result-accuracy">{r.accuracy}%</div>
+            </div>
+          </ResultHint>
           {compare && Indicator && (
             <div className={"result-comparison " + compare.kind}>
               <Indicator aria-hidden />
@@ -249,14 +282,14 @@ export function ResultsDashboard({
               {missed.slice(0, expanded ? undefined : 6).map(({ key, bad }) => {
                 const label = keyLabel(key) + " missed " + countLabel(bad);
                 return (
-                  <button
-                    key={key}
-                    title={label}
-                    aria-label={label}
-                    onClick={(e) => open(e, { kind: "keys", key })}
-                  >
-                    {keyLabel(key)}
-                  </button>
+                  <ResultHint key={key} text={label}>
+                    <button
+                      aria-label={label}
+                      onClick={(e) => open(e, { kind: "keys", key })}
+                    >
+                      {keyLabel(key)}
+                    </button>
+                  </ResultHint>
                 );
               })}
               {missed.length > 6 && (
@@ -330,29 +363,33 @@ export function ResultsDashboard({
             Continue passage <ArrowRight />
           </button>
         )}
-        <button
-          className={resume ? undefined : "new-test"}
-          title={
+        <ResultHint
+          text={
             r.pages && restart
               ? "Choose another passage"
               : "New exercise with the same settings (Enter)"
           }
-          onClick={again}
         >
-          {r.pages && restart ? "New passage" : "New Test"}
-          {!resume && <ArrowRight />}
-        </button>
-        {restart && (
-          <button title="Repeat this exact exercise" onClick={restart}>
-            <RotateCcw />
-            {r.pages ? "Restart passage" : "Restart"}
+          <button className={resume ? undefined : "new-test"} onClick={again}>
+            {r.pages && restart ? "New passage" : "New Test"}
+            {!resume && <ArrowRight />}
           </button>
+        </ResultHint>
+        {restart && (
+          <ResultHint text="Repeat this exact exercise">
+            <button onClick={restart}>
+              <RotateCcw />
+              {r.pages ? "Restart passage" : "Restart"}
+            </button>
+          </ResultHint>
         )}
         {eligible && (
-          <button title="Practise the keys missed in this test" onClick={train}>
-            <Crosshair />
-            Practise Missed Keys
-          </button>
+          <ResultHint text="Practise the keys missed in this test">
+            <button onClick={train}>
+              <Crosshair />
+              Practise Missed Keys
+            </button>
+          </ResultHint>
         )}
         {r.practice && !!signs.length && (
           <button onClick={() => targeted(signs.map((r) => r.key))}>
@@ -360,13 +397,12 @@ export function ResultsDashboard({
           </button>
         )}
         {difficulty && <button onClick={difficulty}>Change difficulty</button>}
-        <button
-          title="Learn how each result is calculated"
-          onClick={(e) => open(e, { kind: "scores" })}
-        >
-          <Info />
-          How Scores Work
-        </button>
+        <ResultHint text="Learn how each result is calculated">
+          <button onClick={(e) => open(e, { kind: "scores" })}>
+            <Info />
+            How Scores Work
+          </button>
+        </ResultHint>
       </footer>
       {detail && (
         <Details

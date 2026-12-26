@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   type PointerEvent,
 } from "react";
+import { ResultHint } from "./ResultHint";
 import { X } from "lucide-react";
 import type { Result } from "../Report";
 import { keyLabel, sample } from "./metrics";
@@ -244,26 +245,29 @@ export function PerformanceTimeline({ r }: { r: Result }) {
                     (shown, j) => j !== i && shown && (j !== 2 || r.errors > 0),
                   );
                 return (
-                  <button
+                  <ResultHint
                     key={label}
-                    aria-pressed={visible[i]}
-                    aria-disabled={locked}
-                    title={
+                    text={
                       locked
                         ? "Keep at least one series visible"
                         : "Toggle " + label
                     }
-                    onClick={() => {
-                      if (!locked) {
-                        toggle(visible.map((v, j) => (i === j ? !v : v)));
-                        select(null);
-                        setGroup(null);
-                      }
-                    }}
                   >
-                    {i === 2 && <X aria-hidden />}
-                    {label}
-                  </button>
+                    <button
+                      aria-pressed={visible[i]}
+                      aria-disabled={locked}
+                      onClick={() => {
+                        if (!locked) {
+                          toggle(visible.map((v, j) => (i === j ? !v : v)));
+                          select(null);
+                          setGroup(null);
+                        }
+                      }}
+                    >
+                      {i === 2 && <X aria-hidden />}
+                      {label}
+                    </button>
+                  </ResultHint>
                 );
               })
             ) : (

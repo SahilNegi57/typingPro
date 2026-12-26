@@ -1,5 +1,20 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
+export function useKeyboardShortcut(available: boolean, toggle: () => void) {
+  const shortcut = useEffectEvent(toggle);
+  useLayoutEffect(() => {
+    if (!available) return;
+    function keydown(e: KeyboardEvent) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyK" && !e.repeat) {
+        e.preventDefault();
+        shortcut();
+      }
+    }
+    window.addEventListener("keydown", keydown, true);
+    return () => window.removeEventListener("keydown", keydown, true);
+  }, [available]);
+}
+
 // Visual state only. Neither timeout owns the practice clock.
 export function useTypingFocus(
   available: boolean,
@@ -29,7 +44,10 @@ export function useTypingFocus(
     idle.current = window.setTimeout(restore, 1800);
   }
 
-  const shortcut = useEffectEvent(toggleKeyboard);
+  useKeyboardShortcut(available, () => {
+    restore();
+    toggleKeyboard();
+  });
   useLayoutEffect(() => {
     restore();
     if (!available) return;
@@ -38,17 +56,6 @@ export function useTypingFocus(
     }
     function keydown(e: KeyboardEvent) {
       if (e.key === "Tab" || e.key === "Escape") reveal();
-      if (
-        e.altKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        e.code === "KeyK" &&
-        !e.repeat
-      ) {
-        e.preventDefault();
-        reveal();
-        shortcut();
-      }
     }
     window.addEventListener("keydown", keydown, true);
     window.addEventListener("pointermove", reveal);

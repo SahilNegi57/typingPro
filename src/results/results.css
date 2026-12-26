@@ -1,5 +1,7 @@
 /* Individual test results. The historical dashboard retains its own layout. */
 main.results-page {
+  /* Let expanded details, wrapped actions and large text grow the page. */
+  min-height: 100dvh;
   padding: clamp(10px, 1.6dvh, 20px) 3vw clamp(10px, 1.8dvh, 22px);
   gap: clamp(9px, 1.6dvh, 20px);
   justify-content: center;
@@ -36,6 +38,7 @@ main.results-page.Dusk {
 .result-nav {
   width: min(100%, 1140px);
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 15px;
 }
 .result-nav button {
@@ -65,7 +68,7 @@ article.report {
   max-height: none;
   overflow: visible;
   border-radius: 26px;
-  padding: clamp(16px, 3dvh, 32px) clamp(20px, 3vw, 38px);
+  padding: clamp(14px, 5dvh - 16px, 32px) clamp(20px, 3vw, 38px);
   background:
     linear-gradient(114deg, #0c3246e8, #091c2fef 54%, #091727f5), #031629a6;
   border: 1px solid #a5d5ec49;
@@ -130,9 +133,46 @@ article.review-panel {
 .report button:focus-visible,
 .result-dialog :focus-visible,
 .rhythm-plot:focus-visible,
-.summary > div:focus-visible {
+.result-metric:focus-visible {
   outline: 2px solid var(--mint);
   outline-offset: 4px;
+}
+.result-metric {
+  cursor: help;
+  min-width: 0;
+}
+.result-hint {
+  position: fixed;
+  z-index: 10;
+  width: max-content;
+  max-width: min(290px, 100% - 16px);
+  padding: 9px 12px;
+  border: 1px solid #a5cfe657;
+  border-radius: 10px;
+  background: #0b293dfc;
+  box-shadow: 0 5px 20px #0005;
+  font: 400 0.875rem/1.45 "Segoe UI", system-ui, sans-serif;
+  color: #edf8ff;
+  overflow-wrap: anywhere;
+}
+body:has(.results-page.Midnight) .result-hint {
+  background: #101f32fc;
+}
+body:has(.results-page.Dusk) .result-hint {
+  background: #2b2344fc;
+  border-color: #d8bcff57;
+}
+/* Bridge the gap so a pointer can move onto the explanation. */
+.result-hint::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 10px;
+  top: 100%;
+}
+.result-hint[data-side="below"]::after {
+  top: auto;
+  bottom: 100%;
 }
 .result-heading,
 .result-heading h2,
@@ -175,15 +215,15 @@ article.review-panel {
 }
 .performance {
   display: grid;
-  grid-template-columns: 19% minmax(0, 1fr);
+  grid-template-columns: clamp(150px, 19%, 200px) minmax(0, 1fr);
   gap: clamp(22px, 2vw, 30px);
-  margin: clamp(12px, 2.2dvh, 26px) 0 clamp(10px, 1.8dvh, 18px);
+  margin: clamp(8px, 4dvh - 16px, 24px) 0 clamp(8px, 3dvh - 10px, 18px);
 }
 .primary-metrics {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(14px, 3.3vh, 28px);
+  gap: clamp(10px, 1.8dvh, 20px);
   border-right: 1px solid var(--rule);
   font-size: 15px;
   color: var(--muted);
@@ -194,16 +234,17 @@ article.review-panel {
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.055em;
-  margin-top: 6px;
+  margin-top: 3px;
 }
 .result-wpm {
-  font-size: clamp(55px, min(9.9vh, 6vw), 84px);
+  font-size: clamp(3.5rem, min(9.5dvh, 6vw), 5.25rem);
   color: var(--mint);
   overflow-wrap: anywhere;
 }
 .result-accuracy {
-  font-size: clamp(38px, min(6.6vh, 4.4vw), 56px);
+  font-size: clamp(2.25rem, min(6dvh, 4vw), 3.5rem);
   color: white;
+  overflow-wrap: anywhere;
 }
 .result-comparison {
   font-size: 12px;
@@ -244,8 +285,9 @@ article.review-panel {
   color: var(--coral);
 }
 .rhythm-plot {
-  height: clamp(150px, calc(34dvh - 110px), 240px);
-  margin: clamp(16px, 2.4dvh, 24px) 18px clamp(54px, 5.4dvh, 60px) 40px;
+  /* The plot excludes the legend, error lane, time labels and help text. */
+  height: clamp(160px, 40dvh - 92px, 320px);
+  margin: clamp(14px, 2dvh, 22px) 20px 50px 40px;
   position: relative;
   color: var(--muted);
   font-size: 12px;
@@ -285,7 +327,7 @@ article.review-panel {
   transform: translate(-50%, -50%);
 }
 .rhythm-time {
-  top: calc(100% + 35px);
+  top: calc(100% + 34px);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -361,12 +403,15 @@ article.review-panel {
 }
 .report .summary {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  padding: clamp(11px, 1.8dvh, 17px) 0;
+  grid-template-columns: 1.1fr 0.9fr 0.95fr 1fr 1.15fr 1.1fr;
+  padding: clamp(9px, 3dvh - 9px, 18px) 0;
   border-block: 1px solid var(--rule);
 }
 .summary > div {
-  padding-inline: clamp(8px, 1.28vw, 19px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-inline: clamp(8px, 1.1vw, 19px);
   min-width: 0;
 }
 .summary > div:first-child {
@@ -392,7 +437,7 @@ article.review-panel {
   font-size: 24px;
   font-weight: 700;
   line-height: 1.25;
-  margin-top: 8px;
+  margin-top: clamp(4px, 1dvh - 2px, 9px);
   overflow-wrap: anywhere;
 }
 .result-number small {
@@ -404,8 +449,8 @@ article.review-panel {
   color: var(--coral);
 }
 .missed-line {
-  margin: clamp(10px, 1.8dvh, 20px) 0;
-  gap: 16px;
+  margin: clamp(7px, 1.4dvh, 15px) 0;
+  gap: 8px 14px;
   flex-wrap: wrap;
 }
 .missed-line > span {
@@ -422,9 +467,9 @@ article.review-panel {
   max-width: 100%;
 }
 .missed-caps button {
-  padding: 6px 9px;
-  min-width: 34px;
-  min-height: 35px;
+  padding: 4px 8px;
+  min-width: 32px;
+  min-height: 32px;
   border-radius: 8px;
   background: #caeeff0c;
   box-shadow:
@@ -438,7 +483,7 @@ article.review-panel {
 }
 .report .breakdown-link {
   margin-left: auto;
-  padding: 7px 0;
+  padding: 5px 0;
   border-color: transparent;
   color: var(--mint);
   background: transparent;
@@ -446,9 +491,19 @@ article.review-panel {
 .report .breakdown-link:hover {
   color: #adffe7;
 }
+.report .training-details {
+  margin: 0 0 clamp(8px, 1.6dvh, 18px);
+  overflow-wrap: anywhere;
+}
 .result-actions {
   justify-content: flex-start;
-  gap: 10px;
+  gap: clamp(7px, 0.75vw, 12px);
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.result-actions button {
+  min-height: 42px;
+  padding: clamp(9px, 1.2dvh, 13px) clamp(10px, 1.1vw, 17px);
 }
 .report .new-test {
   background: var(--mint);
@@ -558,86 +613,14 @@ body:has(.result-dialog[open]) {
 .score-definitions p {
   margin: 0 0 10px;
 }
-/* Fit the collapsed dashboard inside the viewport on laptop and desktop screens.
-   The page owns the viewport height and the chart row takes the leftover space. */
-@media (min-width: 801px) and (min-height: 680px) {
-  main.results-page {
-    height: 100dvh;
-    min-height: 100dvh;
-    justify-content: flex-start;
-  }
-  main.results-page > section {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-  }
-  main.results-page > section > article.report {
-    height: auto;
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-  main.results-page > section > article.report > * {
-    flex: 0 0 auto;
-  }
-  main.results-page > section > article.report > .performance {
-    flex: 1 1 auto;
-    /* Grow with the chart instead of letting it overlap the metrics row. */
-    min-height: auto;
-    align-items: stretch;
-  }
-  main.results-page > section .primary-metrics {
-    min-height: 0;
-  }
-  main.results-page > section .rhythm {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    align-self: stretch;
-  }
-  main.results-page > section .rhythm > .rhythm-head,
-  main.results-page > section .rhythm > .rhythm-help {
-    flex: none;
-  }
-  main.results-page > section .rhythm > .rhythm-plot {
-    flex: 1 1 auto;
-    height: auto;
-    /* Keep the plot readable. Short screens scroll instead of shrinking it. */
-    min-height: clamp(140px, 16dvh, 160px);
-    max-height: clamp(240px, 40dvh, 480px);
-    margin-top: clamp(12px, 1.8dvh, 24px);
-  }
-}
-/* Open practice details make the page scroll, so the card can grow with its content. */
-main.results-page:has(.training-details[open]) {
-  height: auto;
-  min-height: 100dvh;
-}
-main.results-page:has(.training-details[open]) > section > article.report {
-  min-height: 0;
-}
-/* Wider cards on large desktops; the chart gets a bigger share of the width. */
+/* Wider cards on large desktops */
 @media (min-width: 1500px) {
   article.report,
   .result-nav {
     width: min(100%, 1320px);
   }
-  .report .performance {
-    grid-template-columns: 16% minmax(0, 1fr);
-  }
 }
 @media (min-width: 801px) and (max-height: 860px) {
-  .result-wpm {
-    font-size: clamp(44px, 8dvh, 68px);
-  }
-  .result-accuracy {
-    font-size: clamp(30px, 5.4dvh, 46px);
-  }
-  .primary-metrics {
-    gap: clamp(10px, 2.2dvh, 20px);
-  }
   .report h2 {
     font-size: 21px;
   }
@@ -647,11 +630,50 @@ main.results-page:has(.training-details[open]) > section > article.report {
   .result-number small {
     font-size: 13px;
   }
-  .result-actions button {
-    padding-block: 10px;
-  }
   .rhythm-tooltip {
     font-size: 12px;
+  }
+}
+/* Short desktop windows need room for the chart labels and the whole footer.
+   Keep the card wide enough for six scores, even when height is limited. */
+@media (min-width: 981px) and (max-height: 700px) {
+  main.results-page {
+    --result-gap: clamp(5px, 3dvh - 11px, 10px);
+    padding-block: clamp(6px, 3dvh - 10px, 11px);
+    gap: var(--result-gap);
+  }
+  .results-page :is(.result-nav, article.report) {
+    max-width: clamp(1050px, 180dvh + 60px, 1320px);
+  }
+  .results-page article.report {
+    padding: clamp(10px, 6dvh - 23px, 19px) clamp(24px, 8dvh - 20px, 36px);
+  }
+  .results-page .performance,
+  .results-page .missed-line {
+    margin-block: var(--result-gap);
+  }
+  .results-page .primary-metrics {
+    gap: clamp(8px, 1.6dvh, 12px);
+    font-size: clamp(14px, 2.4dvh, 15px);
+  }
+  .results-page .rhythm-plot {
+    height: clamp(128px, 40dvh - 86px, 188px);
+    margin-block: 12px 46px;
+  }
+  .results-page .summary {
+    padding-block: clamp(6px, 4dvh - 16px, 12px);
+  }
+  .results-page .result-number {
+    font-size: clamp(19px, 3.5dvh, 21px);
+  }
+  .results-page .training-details {
+    margin-bottom: var(--result-gap);
+    font-size: clamp(13px, 2.2dvh, 14px);
+  }
+  .results-page .result-actions button {
+    min-height: clamp(38px, 6.5dvh, 42px);
+    padding-block: clamp(7px, 3dvh - 10px, 9px);
+    font-size: clamp(13px, 2.25dvh, 14px);
   }
 }
 @media (max-width: 1100px) {
@@ -672,6 +694,10 @@ main.results-page:has(.training-details[open]) > section > article.report {
   }
 }
 @media (max-width: 980px) {
+  /* Leave room for two rows of scores and wrapped actions on tablets. */
+  .rhythm-plot {
+    height: clamp(160px, 24dvh, 220px);
+  }
   .report .summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: 17px;
@@ -692,8 +718,29 @@ main.results-page:has(.training-details[open]) > section > article.report {
   }
 }
 @media (max-width: 800px) {
+  .result-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+  .result-heading h2 {
+    font-size: 21px;
+  }
+  .result-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+  .result-actions button:last-child {
+    margin-left: 0;
+  }
+  .result-actions button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 720px) {
   .performance {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
   .primary-metrics {
     border: 0;
@@ -707,29 +754,11 @@ main.results-page:has(.training-details[open]) > section > article.report {
     border-left: 1px solid var(--rule);
     padding-left: 24px;
   }
-  .result-wpm,
   .result-accuracy {
-    font-size: 48px;
+    font-size: 2.75rem;
   }
   .result-comparison {
     justify-content: center;
-  }
-  .result-heading {
-    align-items: start;
-    flex-direction: column;
-  }
-  .result-heading h2 {
-    font-size: 21px;
-  }
-  .result-actions {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .result-actions button:last-child {
-    margin-left: 0;
-  }
-  .missed-line > span:not(.perfect) {
-    display: none;
   }
 }
 @media (max-width: 640px) {
@@ -764,9 +793,11 @@ main.results-page:has(.training-details[open]) > section > article.report {
     font-size: 13px;
     gap: 18px;
   }
-  .result-wpm,
+  .result-wpm {
+    font-size: 2.875rem;
+  }
   .result-accuracy {
-    font-size: 39px;
+    font-size: 2.25rem;
   }
   .primary-metrics > div:nth-child(2) {
     padding-left: 18px;
@@ -781,7 +812,7 @@ main.results-page:has(.training-details[open]) > section > article.report {
   }
   .rhythm-plot {
     margin-left: 34px;
-    height: 182px;
+    height: clamp(160px, 22dvh, 210px);
     font-size: 11px;
   }
   .rhythm-grid span {
@@ -808,14 +839,15 @@ main.results-page:has(.training-details[open]) > section > article.report {
     min-height: 44px;
   }
   .missed-line {
-    margin: 18px 0 12px;
+    margin: 12px 0;
+    gap: 8px 12px;
   }
   .missed-caps button {
-    min-height: 40px;
-    min-width: 38px;
+    min-height: 36px;
+    min-width: 36px;
   }
   .report .breakdown-link {
-    margin: 0;
+    margin-left: 0;
     min-height: 42px;
   }
   .detail-content {
@@ -851,9 +883,6 @@ main.results-page:has(.training-details[open]) > section > article.report {
   .result-nav {
     gap: 7px;
   }
-  .result-actions {
-    grid-template-columns: 1fr;
-  }
   .primary-metrics {
     gap: 12px;
   }
@@ -884,6 +913,7 @@ main.results-page:has(.training-details[open]) > section > article.report {
     animation: rhythm-in 400ms ease-out;
     transform-origin: bottom;
   }
+  .result-hint,
   .rhythm-tooltip {
     animation: result-fade 120ms ease-out;
   }
@@ -938,9 +968,6 @@ main.results-page:has(.training-details[open]) > section > article.report {
   padding-inline: 3px;
   border-radius: 6px;
   font-weight: 700;
-}
-.rhythm-time {
-  top: calc(100% + 37px);
 }
 
 .rhythm-tooltip > div[data-error="true"] span:last-child {

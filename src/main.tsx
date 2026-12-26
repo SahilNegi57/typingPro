@@ -39,6 +39,7 @@ import { limitLabel, Session, type Exercise } from "./session";
 import "./style.css";
 import "./training/practice.css";
 import { Report, report, type Result } from "./Report";
+import { ResultHint } from "./results/ResultHint";
 import { drillSignature } from "./results/metrics";
 
 import { defaults, exercise, usePreferences, initial } from "./usePreferences";
@@ -496,25 +497,28 @@ function App() {
           )}
           {selected ? (
             <header className="result-nav" inert={!!panel}>
-              <button
-                className="result-brand"
-                aria-label="Practice"
-                onClick={() => reset()}
-                title="Return to practice"
-              >
-                <Mountain />
-                <span>
-                  Typing<span>PRo</span>
-                </span>
-              </button>
+              <ResultHint text="Return to practice">
+                <button
+                  className="result-brand"
+                  aria-label="Practice"
+                  onClick={() => reset()}
+                >
+                  <Mountain />
+                  <span>
+                    Typing<span>PRo</span>
+                  </span>
+                </button>
+              </ResultHint>
               <button onClick={() => showProgress(true)}>
                 <ChartNoAxesColumn />
                 Progress
               </button>
-              <button onClick={() => open("Theme")} title="Change theme">
-                <Mountain />
-                {p.theme}
-              </button>
+              <ResultHint text="Change theme">
+                <button onClick={() => open("Theme")}>
+                  <Mountain />
+                  {p.theme}
+                </button>
+              </ResultHint>
             </header>
           ) : (
             <TrainingHeader

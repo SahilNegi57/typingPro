@@ -1036,6 +1036,79 @@ it("shows real missed keys, sorts and filters key details, and restores focus af
   click("Close details");
 });
 
+it("describes all eight scores without native titles and dismisses help without restarting", () => {
+  finishTimed(["t", "!", "e"]);
+  const metrics = document.querySelectorAll<HTMLElement>(
+    ".report .result-metric",
+  );
+  expect(metrics).toHaveLength(8);
+  expect(document.querySelector(".results-page [title]")).toBeNull();
+  expect(
+    document.querySelector<HTMLDetailsElement>(".training-details")?.open,
+  ).toBe(false);
+  for (const metric of metrics) {
+    const tip = document.getElementById(
+      metric.getAttribute("aria-describedby")!,
+    )!;
+    expect(tip.getAttribute("role")).toBe("tooltip");
+    expect(tip.hidden).toBe(true);
+    act(() => metric.focus());
+    expect(tip.hidden).toBe(false);
+    if (metric.textContent?.includes("Peak burst"))
+      expect(tip.textContent).toContain("single full second");
+    act(() => {
+      metric.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(tip.hidden).toBe(true);
+    expect(document.activeElement).toBe(metric);
+  }
+  expect(document.querySelector(".new-test")).toBeTruthy();
+});
+
+it("shows only one score hint when switching from keyboard to mouse", () => {
+  finishTimed(["t", "!"]);
+  const [first, second] = document.querySelectorAll<HTMLElement>(
+    ".summary .result-metric",
+  );
+  const visible = () => document.querySelectorAll(".result-hint:not([hidden])");
+  act(() => first.focus());
+  expect(visible()).toHaveLength(1);
+  act(() => {
+    second.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+  });
+  expect(visible()).toHaveLength(1);
+  expect(visible()[0].id).toBe(second.getAttribute("aria-describedby"));
+  act(() => {
+    second.dispatchEvent(new MouseEvent("pointerout", { bubbles: true }));
+  });
+  expect(visible()).toHaveLength(0);
+});
+
+it("keeps tapped score help open until a second tap or outside press", () => {
+  finishTimed(["t", "h"]);
+  const metric = document.querySelector<HTMLElement>(
+    ".summary .result-metric",
+  )!;
+  const tip = document.getElementById(
+    metric.getAttribute("aria-describedby")!,
+  )!;
+  const tap = (target: Element) =>
+    act(() => {
+      const event = new Event("pointerdown", { bubbles: true });
+      Object.defineProperty(event, "pointerType", { value: "touch" });
+      target.dispatchEvent(event);
+    });
+  tap(metric);
+  expect(tip.hidden).toBe(false);
+  tap(metric);
+  expect(tip.hidden).toBe(true);
+  tap(metric);
+  tap(document.body);
+  expect(tip.hidden).toBe(true);
+});
+
 it("shows the correct interval and cumulative errors during keyboard inspection", () => {
   type(["!", "!"]);
   vi.mocked(performance.now).mockReturnValue(2400);
@@ -1398,6 +1471,116 @@ it("recovers the tab checkpoint if the last Pages write was interrupted", async 
   expect(button("Resume")).toBeTruthy();
   expect(sessionStorage.getItem("tp:pages-pending")).toBeNull();
 });
+it("keeps a single Pages timer and Finish available through pause and resume", async () => {
+  await openPages();
+  type(["T", "h"]);
+  vi.mocked(performance.now).mockReturnValue(4000);
+  click("Pause");
+  const strip = document.querySelector(".pg-strip")!;
+  expect(strip.querySelectorAll(".pg-stats")).toHaveLength(1);
+  expect(strip.querySelector(".time b")?.textContent).toBe("00:57");
+  expect(strip.contains(button("Resume"))).toBe(true);
+  expect(strip.contains(button("Finish"))).toBe(true);
+  vi.mocked(performance.now).mockReturnValue(9000);
+  click("Resume");
+  type(["e", " "]);
+  expect(strip.contains(button("Pause"))).toBe(true);
+  click("Finish");
+  expect(document.querySelector(".report .rhythm-plot")).toBeTruthy();
+  expect(reports()[0]).toMatchObject({ duration: 3000, hits: 4, errors: 0 });
+});
+
+it("returns Space to the passage after dismissing a pointer-opened picker", async () => {
+  await openPages();
+  type(["T", "h", "e"]);
+  const reader = document.querySelector<HTMLElement>(".pg-reader")!;
+  const trigger = document.querySelector<HTMLButtonElement>(".pg-top-title")!;
+  act(() => {
+    reader.focus();
+    trigger.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    trigger.focus();
+    trigger.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  });
+  dispatch(document.activeElement!, "Escape");
+  expect(document.activeElement).toBe(reader);
+  dispatch(reader, " ", { code: "Space" });
+  expect(reader.querySelector(".pg-caret")?.textContent).toBe("l");
+  expect(document.querySelector(".pg-stats .bad")).toBeNull();
+});
+
+it("switches from the Pages title and resumes a recent passage at its bookmark", async () => {
+  await openPages();
+  const trigger = document.querySelector<HTMLButtonElement>(".pg-top-title")!;
+  const first = trigger.textContent;
+  type(["T", "h"]);
+  act(() => trigger.click());
+  const current = document.querySelector<HTMLElement>(".pg-quick [aria-current]")!;
+  expect(document.activeElement).toBe(current);
+  dispatch(current, "ArrowDown");
+  expect(document.activeElement).not.toBe(current);
+  dispatch(document.activeElement!, "Escape");
+  expect(document.activeElement).toBe(trigger);
+  expect(document.querySelector(".pg-quick")).toBeNull();
+  type(["e", "Backspace"]);
+  act(() => trigger.click());
+  const next = document.querySelector<HTMLButtonElement>(
+    '.pg-quick [aria-label="Same category"] button',
+  )!;
+  act(() => next.click());
+  expect(trigger.textContent).not.toBe(first);
+  act(() => trigger.click());
+  const recent = document.querySelectorAll<HTMLButtonElement>(
+    '.pg-quick [aria-label="Recent"] button',
+  );
+  act(() => [...recent].find((item) => item.textContent === first)!.click());
+  expect(document.querySelector(".pg-caret")?.textContent).toBe("e");
+  expect(button("Resume")).toBeTruthy();
+});
+
+it("keeps the Pages keyboard in the top toolbar and preserves input and elapsed time", async () => {
+  await openPages();
+  const toggle = button("Toggle keyboard");
+  const reader = document.querySelector(".pg-reader");
+  expect(toggle.closest(".pg-top-tools")).toBeTruthy();
+  expect(toggle.previousElementSibling?.getAttribute("aria-label")).toBe("Restart");
+  expect(toggle.nextElementSibling?.getAttribute("aria-label")).toBe("Sounds");
+  expect(toggle.title).toBe("Show keyboard");
+  expect(document.querySelector(".pg-keyboard[inert]")).toBeTruthy();
+  type(["T"]);
+  vi.mocked(performance.now).mockReturnValue(4000);
+  toggleKeyboard();
+  expect(toggle.title).toBe("Hide keyboard");
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector(".pg-keyboard[inert]")).toBeNull();
+  type(["h"]);
+  click("Toggle keyboard");
+  expect(document.activeElement).toBe(reader);
+  type(["e"]);
+  expect(reader?.querySelector(".pg-caret")?.textContent).toBe(" ");
+  expect(JSON.parse(localStorage.getItem("tp:settings")!).reading.keyboard).toBe(false);
+  toggleKeyboard();
+  vi.mocked(performance.now).mockReturnValue(61000);
+  act(() => { vi.advanceTimersByTime(200); });
+  expect(reports()[0]).toMatchObject({ hits: 3, errors: 0, duration: 60000 });
+  click("Continue passage");
+  expect(document.querySelector(".pg-caret")?.textContent).toBe(" ");
+  expect(button("Toggle keyboard").title).toBe("Hide keyboard");
+});
+
+it("persists Pages keyboard visibility independently across passages and reloads", async () => {
+  await openPages();
+  click("Toggle keyboard");
+  click("New passage");
+  expect(button("Toggle keyboard").title).toBe("Hide keyboard");
+  await reload();
+  await openPages();
+  expect(button("Toggle keyboard").title).toBe("Hide keyboard");
+  toggleKeyboard();
+  await reload();
+  await openPages();
+  expect(button("Toggle keyboard").title).toBe("Show keyboard");
+});
+
 it("pauses both practice screens independently, persists reading changes and recovers Pages after reload", async () => {
   type(["t"]);
   await openPages();
@@ -2022,7 +2205,7 @@ it("keeps the active Pages clock and position when a saved profile hides Focus m
   type(["T", "x", "Backspace", "h"]);
   vi.mocked(performance.now).mockReturnValue(3000);
   pageFocus();
-  expect(document.querySelector(".pg-stat-slot[inert]")).toBeTruthy();
+  expect(document.querySelector('.pg-live[data-timer-only="true"] .time')).toBeTruthy();
   expect(document.querySelector(".pg-progress-slot[inert]")).toBeNull();
   type(["e", " "]);
   vi.mocked(performance.now).mockReturnValue(6000);
