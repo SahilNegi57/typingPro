@@ -1,6 +1,6 @@
 import { readingDefaults, settings as readingSettings } from "./pages/model";
 import { useState } from "react";
-import { defaultKeys, validKeys, type KeyDrill } from "./practice";
+import { alphabet, validKeys, type KeyDrill } from "./practice";
 import { feedbackModes, type Feedback } from "./Keyboard";
 import type { Exercise } from "./session";
 import { list, read, record, save } from "./storage";
@@ -119,13 +119,13 @@ export const initial = {
   setup: standard,
   one: false,
   mode: "Time" as Exercise["mode"],
-  keys: defaultKeys,
-  strategy: "custom" as KeyDrill["strategy"],
+  keys: alphabet,
+  strategy: "words" as KeyDrill["strategy"],
   groups: 25,
   words: 25,
-  seconds: 60 as number | null,
-  keySeconds: 60 as number | null,
-  lastKeyTime: 60,
+  seconds: 30 as number | null,
+  keySeconds: 30 as number | null,
+  lastKeyTime: 30,
   timedKeys: false,
   focus: false,
 };
@@ -137,17 +137,23 @@ export function loadPractice(v: unknown = read("practice")): Practice {
     s === null ||
     (typeof s === "number" && Number.isInteger(s) && s > 0 && s <= 3600)
       ? s
-      : 60;
+      : 30;
   return {
     setup: loadSetup(v.setup, v.mode === "Keys"),
     one: v.one === true,
     mode: v.mode === "Keys" || v.mode === "Words" ? v.mode : "Time",
     strategy:
-      v.strategy === "weak" || v.strategy === "spacing" ? v.strategy : "custom",
+      v.strategy === "weak" ||
+      v.strategy === "spacing" ||
+      v.strategy === "custom"
+        ? v.strategy
+        : v.mode === "Keys" && v.strategy !== "words"
+          ? "custom"
+          : "words",
     keys:
       typeof v.keys === "string" && validKeys(v.keys)
         ? [...new Set(v.keys)].join("")
-        : defaultKeys,
+        : alphabet,
     groups:
       typeof v.groups === "number" &&
       Number.isInteger(v.groups) &&
@@ -164,7 +170,7 @@ export function loadPractice(v: unknown = read("practice")): Practice {
         : 25,
     seconds: seconds(v.seconds),
     keySeconds: seconds(v.keySeconds),
-    lastKeyTime: seconds(v.keySeconds) ?? seconds(v.lastKeyTime) ?? 60,
+    lastKeyTime: seconds(v.keySeconds) ?? seconds(v.lastKeyTime) ?? 30,
     timedKeys: v.timedKeys === true,
     focus: v.focus === true || v.textOnly === true,
   };

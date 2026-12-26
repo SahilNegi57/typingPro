@@ -922,21 +922,8 @@ article.preferences-panel {
   font-size: 14px;
   margin: 8px 0;
 }
-.practice-settings select,
 .practice-settings input {
   max-width: 42%;
-}
-.practice-settings select {
-  background: #0b2336;
-  padding: 6px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-}
-.practice-settings input[type="checkbox"],
-.setup input[type="checkbox"] {
-  width: 17px;
-  height: 17px;
-  flex: none;
 }
 
 .setup {
@@ -1012,8 +999,7 @@ article.preferences-panel {
   font-size: 16px;
   margin: 10px 0 6px;
 }
-.setup input:not([type="checkbox"], [type="range"]),
-.setup select {
+.setup input:not([type="checkbox"], [type="range"]) {
   background: #0b2336;
   border: 1px solid #a5eaff66;
   padding: 7px;
@@ -1035,7 +1021,6 @@ article.preferences-panel {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.rule-grid select,
 .rule-grid input[type="range"] {
   display: block;
   width: 100%;
@@ -1270,7 +1255,9 @@ article.sound-popover {
   border-radius: 18px;
   border: 1px solid var(--edge, #c7f4ff3d);
   background: var(--navy, linear-gradient(125deg, #0b2e43f7, #07192dfa));
-  box-shadow: 0 18px 50px #00131f8c, inset 0 1px #ffffff0d;
+  box-shadow:
+    0 18px 50px #00131f8c,
+    inset 0 1px #ffffff0d;
   backdrop-filter: blur(18px);
   color: #eaf6ff;
   font:
@@ -1437,5 +1424,178 @@ article.sound-popover:focus-visible {
 @media (prefers-reduced-motion: no-preference) {
   article.sound-popover {
     animation: reveal-ui 160ms ease-out;
+  }
+}
+
+.preferences-panel[aria-label="Settings"] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 1fr auto;
+  align-items: center;
+}
+.preferences-panel[aria-label="Settings"] > button {
+  grid-area: 1 / 2;
+}
+.preferences-panel[aria-label="Settings"] h2 {
+  margin: 0;
+}
+.preferences-panel[aria-label="Settings"] .practice-settings {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(94dvh - 90px);
+}
+.practice-settings nav {
+  margin-block: 10px 6px;
+}
+.settings-body,
+.practice-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #76bfd76b transparent;
+}
+.settings-body {
+  padding: 3px 9px 5px 3px;
+}
+:is(.practice-settings, .setup) input[role="switch"] {
+  appearance: none;
+  cursor: pointer;
+  width: 36px;
+  height: 21px;
+  padding: 2px;
+  background: #ffffff20;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  vertical-align: middle;
+}
+input[role="switch"]::before {
+  content: "";
+  display: block;
+  background: var(--sub);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+:is(.practice-settings, .setup) input[role="switch"]:checked {
+  background: var(--mint);
+}
+input[role="switch"]:checked::before {
+  background: #092c39;
+  transform: translateX(15px);
+}
+.practice-choice {
+  font-size: 14px;
+  margin-block: 6px;
+}
+.practice-choice button,
+.practice-list [role="option"],
+.settings-body .practice-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+}
+.practice-choice button {
+  margin: 5px 0;
+  width: 100%;
+  border: 1px solid var(--edge);
+  background: var(--glass);
+}
+.settings-body .practice-choice button {
+  width: auto;
+}
+.practice-list {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  padding: 5px;
+  background: var(--navy);
+  backdrop-filter: blur(22px);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  color: inherit;
+  box-shadow: 0 10px 32px #00122366;
+}
+.practice-list [role="option"] {
+  padding: 10px;
+  cursor: pointer;
+  border-radius: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.practice-choice svg {
+  width: 17px;
+  flex: none;
+}
+.practice-list [aria-selected="true"] {
+  color: var(--mint);
+  background: #51eeba1e;
+}
+.practice-list [role="option"]:is(:hover, [data-active="true"]) {
+  background: #b7f5ff24;
+}
+.training
+  :is(.tools, .practice-commands)
+  button:not(.restart):has(> svg:only-child) {
+  position: relative;
+}
+.training
+  :is(.tools, .practice-commands)
+  button:not(.restart):has(> svg:only-child):is(
+    :hover,
+    :focus-visible
+  )::before {
+  content: attr(aria-label);
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+  background: var(--navy);
+  font-size: 13px;
+  color: var(--sub);
+  pointer-events: none;
+  z-index: 4;
+}
+.training
+  .practice-commands
+  button:not(.restart):has(> svg:only-child):is(
+    :hover,
+    :focus-visible
+  )::before {
+  top: auto;
+  bottom: calc(100% + 7px);
+}
+.training .tools button[data-tip]:has(> svg:only-child):is(:hover, :focus-visible)::before {
+  content: attr(data-tip);
+}
+@media (prefers-reduced-motion: no-preference) {
+  input[role="switch"]::before {
+    transition: transform 160ms;
+  }
+  .practice-list [role="option"] {
+    transition: background 160ms;
+  }
+  .practice-list {
+    opacity: 0;
+    transform: translateY(5px);
+    transition:
+      opacity 170ms,
+      transform 170ms,
+      display 170ms allow-discrete,
+      overlay 170ms allow-discrete;
+  }
+  .practice-list:popover-open {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .practice-list:popover-open {
+      opacity: 0;
+      transform: translateY(5px);
+    }
   }
 }

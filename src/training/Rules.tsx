@@ -1,3 +1,4 @@
+import { Choice } from "./Choice";
 import {
   defaultRules,
   formats,
@@ -23,6 +24,8 @@ export function RulesPanel({
   rules: Rules;
   change: (next: Rules) => void;
 }) {
+  const lengths = ["Any", "Short", "Medium", "Long"];
+  const selected = content === "Selected Keys";
   const text = !numeric(content),
     sentence = content === "Sentences";
   function set(p: Partial<Rules>) {
@@ -31,13 +34,15 @@ export function RulesPanel({
   return (
     <div className="rules-body">
       <p>
-        {sentence
-          ? "Practise natural label and sign descriptions. Frequencies apply to each sentence. Case affects the opening word. Word choices apply to printed words."
-          : text
-            ? "Each set of four groups has a number slot in position two and a symbol slot in position four. Unused slots are words. Case and punctuation apply to each word."
-            : content === "Numbers"
-              ? "Every group uses one of your selected formats."
-              : "Every group uses only your selected marks and symbols."}
+        {selected
+          ? "Only selected letters are used. Number, punctuation and symbol rules are saved for other content."
+          : sentence
+            ? "Practise natural label and sign descriptions. Frequencies apply to each sentence. Case affects the opening word. Word choices apply to printed words."
+            : text
+              ? "Each set of four groups has a number slot in position two and a symbol slot in position four. Unused slots are words. Case and punctuation apply to each word."
+              : content === "Numbers"
+                ? "Every group uses one of your selected formats."
+                : "Every group uses only your selected marks and symbols."}
       </p>
       {text && (
         <>
@@ -54,35 +59,27 @@ export function RulesPanel({
               <label key={k}>
                 <input
                   type="checkbox"
+                  role="switch"
                   checked={r[k]}
                   onChange={(e) => set({ [k]: e.target.checked })}
                 />
                 {label}
               </label>
             ))}
-            <label>
-              Word length
-              <select
-                value={r.length}
-                onChange={(e) => set({ length: e.target.value })}
-              >
-                {["Any", "Short", "Medium", "Long"].map((n, i) => (
-                  <option value={n} key={n}>
-                    {[n, "Short (2–4)", "Medium (5–7)", "Long (8+)"][i]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Vocabulary
-              <select
-                value={r.vocabulary}
-                onChange={(e) => set({ vocabulary: e.target.value })}
-              >
-                <option>Everyday</option>
-                <option>Challenging</option>
-              </select>
-            </label>
+            <Choice
+              label="Word length"
+              options={["Any", "Short (2–4)", "Medium (5–7)", "Long (8+)"]}
+              index={lengths.indexOf(r.length)}
+              change={(i) => set({ length: lengths[i] })}
+            />
+            <Choice
+              label="Vocabulary"
+              options={["Everyday", "Challenging"]}
+              index={r.vocabulary === "Everyday" ? 0 : 1}
+              change={(i) =>
+                set({ vocabulary: i ? "Challenging" : "Everyday" })
+              }
+            />
           </div>
           <h3>Frequency</h3>
           <p>
@@ -90,23 +87,25 @@ export function RulesPanel({
             Short previews can vary.
           </p>
           <div className="rule-grid">
-            {(Object.keys(rates) as (keyof typeof rates)[]).map((k) => (
-              <label key={k}>
-                {rates[k]} · {r[k]}%
-                <input
-                  aria-label={rates[k] + " frequency"}
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={r[k]}
-                  onChange={(e) => set({ [k]: +e.target.value })}
-                />
-              </label>
-            ))}
+            {(Object.keys(rates) as (keyof typeof rates)[])
+              .filter((k) => !selected || k === "capsRate")
+              .map((k) => (
+                <label key={k}>
+                  {rates[k]} · {r[k]}%
+                  <input
+                    aria-label={rates[k] + " frequency"}
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={r[k]}
+                    onChange={(e) => set({ [k]: +e.target.value })}
+                  />
+                </label>
+              ))}
           </div>
         </>
       )}
-      {content !== "Symbols" && (
+      {!selected && content !== "Symbols" && (
         <>
           <h3>Number formats</h3>
           <p>
@@ -132,7 +131,8 @@ export function RulesPanel({
           </div>
         </>
       )}
-      {content !== "Numbers" &&
+      {!selected &&
+        content !== "Numbers" &&
         (["marks", "symbols"] as const).map((k) => (
           <div key={k}>
             <h3>{k === "marks" ? "Punctuation" : "Symbols"}</h3>

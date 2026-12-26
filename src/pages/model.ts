@@ -38,7 +38,7 @@ const typing = {
   font: "Consolas",
   size: 28,
   letter: 0,
-  word: 4,
+  word: 5,
   line: 1.9,
   gap: 28,
   width: "Wide",
@@ -121,8 +121,9 @@ export function settings(value: unknown): Reading {
   // only when the values still match the old preset defaults.
   if (out.preset === "Typing" && out.letter === 1.5 && out.word === 6) {
     out.letter = 0;
-    out.word = 4;
+    out.word = typing.word;
   }
+  if (out.preset === "Typing" && out.word === 4) out.word = typing.word;
   // Old profiles and bookmarks contain only individual fields.
   const saved =
     value && typeof value === "object" && "custom" in value

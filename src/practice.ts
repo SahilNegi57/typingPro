@@ -7,13 +7,13 @@ const lines = [
   "follow the river past the old stone bridge and into the summer breeze",
   "we watch the last stars fade while birds sing in the tall trees",
 ];
-const bank = (
+export const bank = (
   lines.join(" ") +
   " sad ask dad lad fall salad flask add all fad lads alas falls pass lass dusk sun rain red reed tree run cat dog pot top stop nest ten net tin sit sat set rat art car fast star far farm calm warm soft key type word jump quick fox brown lazy zebra zip zoom quiz jazz box ice nice day play moon night snow blue green rock sand sea air wind road cloud book hand smile time train east west up down in out on off go no so do it at an as is"
 ).split(" ");
 export type KeyDrill = {
   keys: string;
-  strategy: "custom" | "weak" | "spacing";
+  strategy: "words" | "custom" | "weak" | "spacing";
 };
 
 export function validKeys(keys: string) {
@@ -47,12 +47,17 @@ export function timeBlock(previous?: string) {
 
 // Allocate whole rounds before shuffling so frequency differs by at most one.
 // In a mixed drill, give uncovered letters the first slots of the first round.
-function letterGroups(keys: string[], count: number, missing: Set<string>) {
+export function letterGroups(
+  keys: string[],
+  count: number,
+  missing: Set<string>,
+  size = 4,
+) {
   const letters = [
     ...shuffle([...missing]),
     ...shuffle(keys.filter((key) => !missing.has(key))),
   ];
-  const width = Math.max(4, Math.ceil(missing.size / count));
+  const width = Math.max(size, Math.ceil(missing.size / count));
   const bag = shuffle(
     Array.from(
       { length: count * width },

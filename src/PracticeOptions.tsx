@@ -17,7 +17,6 @@ import {
   defaultKeys,
   randomKeys,
   rows,
-  validKeys,
   type KeyDrill,
 } from "./practice";
 import { duration, Session, type Exercise } from "./session";
@@ -32,6 +31,8 @@ import {
   type Setup,
 } from "./training/model";
 import { pangrams } from "./training/content";
+import { keyError } from "./training/generate";
+import { Choice } from "./training/Choice";
 import { RulesPanel } from "./training/Rules";
 
 const times = [30, 60, 180, 300];
@@ -61,7 +62,7 @@ export const setupPanels = [
 const cards = [
   ["Common Words", WholeWord, "Build speed with familiar vocabulary."],
   ["Sentences", BookOpen, "Practise everyday writing."],
-  ["Pangrams", MessageCircle, "Use all 26 letters in one sentence."],
+  ["Pangrams", MessageCircle, "Practise all 26 letters in a sentence."],
   ["Famous Quotes", Quote, "Type original lines from Shakespeare."],
   ["Tongue Twisters", Speech, "Practise tricky letter combinations."],
   ["Numbers", Hash, "Build numerical accuracy."],
@@ -264,7 +265,7 @@ function LetterPicker({
 }) {
   return (
     <div className="key-editor">
-      <p>Choose the letters you want to practise.</p>
+      <p>Select All chooses all 26 letters. Reset restores A S D F J K L.</p>
       <div className="chips presets">
         {Object.entries(presets).map(([name, value]) => (
           <button
@@ -313,10 +314,13 @@ export function PracticeOptions({
         : session.setup,
   );
   const [drill, setDrill] = useState<KeyDrill>(() => {
-    if (targeted || config.mode !== "Keys") return initial;
-    return panel === "Custom rules"
-      ? { ...config.drill, strategy: "custom" }
-      : config.drill;
+    if (
+      targeted ||
+      config.mode !== "Keys" ||
+      (panel === "Keys" && config.drill.strategy === "spacing")
+    )
+      return initial;
+    return config.drill;
   });
   const [advanced, expand] = useState(panel === "Custom rules");
   const [pangram, editPangram] = useState(false);
@@ -327,12 +331,7 @@ export function PracticeOptions({
     () => (targeted ? { count: 25 } : lengthOf(config)),
     [config, targeted],
   );
-  const issue =
-    keys && !validKeys(drill.keys)
-      ? "Choose at least one letter."
-      : keys && setupError(setup)
-        ? "Your custom rules need a change for letter practice. Choose a difficulty preset first."
-        : setupError(setup);
+  const issue = keyError(setup, drill) || setupError(setup);
   const preview = useMemo(
     () =>
       advanced && !issue
@@ -341,7 +340,7 @@ export function PracticeOptions({
     [advanced, issue, setup, length, drill, alternative, session],
   );
   function commit(next: Setup, limit = length, selection = drill) {
-    const error = setupError(next);
+    const error = keyError(next, selection) || setupError(next);
     if (error) {
       setSetup(next);
       warn(error);
@@ -375,8 +374,6 @@ export function PracticeOptions({
   }
   function customize() {
     setSetup({ ...setup, difficulty: "Custom" });
-    if (setup.content === "Selected Keys")
-      setDrill({ ...drill, strategy: "custom" });
     expand(true);
     warn("");
   }
@@ -426,10 +423,7 @@ export function PracticeOptions({
                 onClick={() =>
                   d === "Custom"
                     ? customize()
-                    : commit({ ...setup, difficulty: d }, length, {
-                        ...drill,
-                        strategy: "custom",
-                      })
+                    : commit({ ...setup, difficulty: d })
                 }
               >
                 <span>
@@ -447,39 +441,52 @@ export function PracticeOptions({
             choose={(limit) => commit(setup, limit)}
           />
         ) : keys ? (
-          <LetterPicker
-            keys={drill.keys}
-            edit={(keys) => setDrill({ keys, strategy: "custom" })}
-          />
+          <>
+            <div className="chips">
+              <button
+                aria-pressed={drill.strategy === "words"}
+                onClick={() => setDrill({ ...drill, strategy: "words" })}
+              >
+                Real Words
+              </button>
+              <button
+                aria-pressed={drill.strategy !== "words"}
+                onClick={() => setDrill({ ...drill, strategy: "custom" })}
+              >
+                Key Drills
+              </button>
+            </div>
+            <LetterPicker
+              keys={drill.keys}
+              edit={(keys) =>
+                setDrill({
+                  keys,
+                  strategy: drill.strategy === "words" ? "words" : "custom",
+                })
+              }
+            />
+          </>
         ) : pangram ? (
           <>
-            <label>
-              Starting pangram
-              <select
-                autoFocus
-                value={setup.pangram}
-                onChange={(e) =>
-                  setSetup({
-                    ...setup,
-                    pangram: +e.target.value,
-                    sequence: true,
-                  })
-                }
-              >
-                <option value={-1}>Random pangram</option>
-                {pangrams.map((p, i) => (
-                  <option key={p} value={i}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <p>Practise all 26 letters in a sentence.</p>
+            <Choice
+              label="Choose a sentence"
+              options={["Random sentence", ...pangrams]}
+              index={setup.pangram + 1}
+              change={(i) =>
+                setSetup({
+                  ...setup,
+                  pangram: i - 1,
+                  sequence: i === 0 || setup.sequence,
+                })
+              }
+            />
             <div className="chips">
               <button
                 aria-pressed={setup.sequence}
                 onClick={() => setSetup({ ...setup, sequence: true })}
               >
-                Practise a sequence
+                Different sentences
               </button>
               <button
                 aria-pressed={!setup.sequence}
@@ -494,7 +501,7 @@ export function PracticeOptions({
                   })
                 }
               >
-                Repeat this pangram
+                Repeat sentence
               </button>
             </div>
           </>
@@ -520,7 +527,17 @@ export function PracticeOptions({
         {problem && (
           <>
             <p role="alert">{problem}</p>
-            <button onClick={customize}>Edit custom rules</button>
+            {keyError(setup, drill) ? (
+              <button
+                onClick={() =>
+                  commit(setup, length, { ...drill, strategy: "custom" })
+                }
+              >
+                Use Key Drills
+              </button>
+            ) : (
+              <button onClick={customize}>Edit custom rules</button>
+            )}
           </>
         )}
       </div>
@@ -547,7 +564,18 @@ export function PracticeOptions({
               )}
             </>
           )}
-          {issue && <p role="alert">{issue}</p>}
+          {issue && (
+            <p role="alert">
+              {issue}{" "}
+              {advanced && keyError(setup, drill) && (
+                <button
+                  onClick={() => setDrill({ ...drill, strategy: "custom" })}
+                >
+                  Use Key Drills
+                </button>
+              )}
+            </p>
+          )}
           <div className="setup-end">
             {keys && (
               <small role="status">

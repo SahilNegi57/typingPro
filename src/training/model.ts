@@ -62,7 +62,7 @@ export const standard: Setup = {
   content: "Common Words",
   difficulty: "Beginner",
   rules: defaultRules,
-  pangram: -1,
+  pangram: 0,
   sequence: true,
   coverage: false,
   pangramCoverage: true,
@@ -95,6 +95,7 @@ export function setupError(s: Setup) {
       : "Choose at least one punctuation mark or symbol.";
   if (r.capsRate && !r.capital && !r.upper && !r.mixed)
     return "Choose a case style or set capitalization to 0%.";
+  if (c === "Selected Keys") return "";
   if (r.numberRate && !r.formats.length)
     return "Choose a number format or set numbers to 0%.";
   if (r.markRate && !r.marks)
@@ -148,7 +149,9 @@ export function loadSetup(data: unknown, keys = false): Setup {
       Number.isInteger(v.pangram) &&
       pangrams[v.pangram]
         ? v.pangram
-        : -1,
+        : v.pangram === -1
+          ? -1
+          : standard.pangram,
     sequence: v.sequence !== false,
     coverage: v.coverage === true,
     pangramCoverage: v.pangramCoverage !== false,

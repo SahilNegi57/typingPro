@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Maximize,
   Mountain,
   Palette,
   Volume1,
@@ -23,6 +24,7 @@ export function TrainingHeader({
   pages,
   progress,
   toggleSound,
+  focusMode,
   soundOpen = false,
 }: {
   p: Preferences;
@@ -33,8 +35,11 @@ export function TrainingHeader({
   pages: () => void;
   progress: () => void;
   toggleSound: () => void;
+  focusMode?: () => void;
   soundOpen?: boolean;
 }) {
+  const hint = (text: string) =>
+    current === "Practice" ? { "data-tip": text } : { title: text };
   const Icon = p.muted ? VolumeX : p.volume < 45 ? Volume1 : Volume2;
   return (
     <header className="top-nav" inert={inert}>
@@ -58,9 +63,14 @@ export function TrainingHeader({
         <button onClick={progress}>Progress</button>
       </nav>
       <div className="tools">
+        {focusMode && (
+          <button aria-label="Enter Focus mode" onClick={focusMode}>
+            <Maximize />
+          </button>
+        )}
         <button
           aria-label="Theme"
-          title={"Theme · " + p.theme}
+          {...hint("Theme · " + p.theme)}
           onClick={() => open("Theme")}
         >
           <Palette />
@@ -68,15 +78,13 @@ export function TrainingHeader({
         <div className="sound-control" data-on={soundOpen || undefined}>
           <button
             className="sound-toggle"
-            aria-label={
-              p.muted ? "Unmute typing sounds" : "Mute typing sounds"
-            }
+            aria-label={p.muted ? "Unmute typing sounds" : "Mute typing sounds"}
             aria-pressed={p.muted}
-            title={
+            {...hint(
               p.muted
                 ? "Muted · " + p.sound + " · " + p.volume + "%"
-                : "Sound · " + p.sound + " · " + p.volume + "%"
-            }
+                : "Sound · " + p.sound + " · " + p.volume + "%",
+            )}
             onClick={toggleSound}
           >
             <Icon />
@@ -87,7 +95,7 @@ export function TrainingHeader({
             aria-label="Sound settings"
             aria-haspopup="dialog"
             aria-expanded={soundOpen}
-            title="Sound settings"
+            {...hint("Sound settings")}
             onClick={() => open("Sound")}
           >
             <ChevronDown />
@@ -95,7 +103,7 @@ export function TrainingHeader({
         </div>
         <button
           aria-label="Profiles"
-          title="Appearance profiles"
+          {...hint("Appearance profiles")}
           onClick={() => open("Profiles")}
         >
           <CircleUserRound />

@@ -1,3 +1,4 @@
+import { ResultHint } from "./ResultHint";
 import { dismiss } from "../modal";
 import { rows as layout } from "../keyLayout";
 import { useState, useLayoutEffect, useRef, type ReactNode } from "react";
@@ -201,9 +202,16 @@ function KeyTable({
                 <td className={band}>
                   {Number(score.toFixed(1))}%
                   {band === "unknown" && (
-                    <span title="Fewer than 10 attempts">
-                      <Info role="img" aria-label="Fewer than 10 attempts" />
-                    </span>
+                    <ResultHint text="Fewer than 10 attempts">
+                      <span
+                        className="result-metric"
+                        tabIndex={0}
+                        role="img"
+                        aria-label="Small sample"
+                      >
+                        <Info aria-hidden />
+                      </span>
+                    </ResultHint>
                   )}
                   <span className="accuracy-meter">
                     <i style={{ width: score + "%" }} />
@@ -220,7 +228,7 @@ function KeyTable({
   );
 }
 
-export const explanations = {
+const explanations = {
   wpm: "Words per minute counts correct characters still in the passage, including spaces. Five characters make one word. The timer uses a one-second minimum.",
   raw: "Raw WPM counts all character attempts, including mistakes, divided by five and by elapsed minutes. Raw · 3s shows the last three seconds, or the elapsed time if shorter.",
   accuracy:
