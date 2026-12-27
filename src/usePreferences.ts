@@ -32,13 +32,13 @@ export const defaults = {
   font: "Consolas",
   size: 30,
   responsiveSize: true,
-  line: 180,
+  line: 172,
   upcoming: "#d2e3eb",
   correct: "#7af6d2",
   wrong: "#ff9898",
   caret: "Bar",
   background: "Theme",
-  dim: 25,
+  dim: 0,
   stats: true,
 };
 
@@ -59,6 +59,8 @@ function settings(value: unknown) {
     typeof x === "string" && /^#[\da-f]{6}$/i.test(x) ? x : fallback;
   // Old builds used a Silent profile. Keep the other stored values intact.
   const legacySilent = v.sound === "Silent";
+  // Profiles from before automatic sizing stored only a fixed pixel size.
+  const savedSize = number(v.size, 22, 52, 0);
   return {
     automaticFocus: v.automaticFocus !== false,
     instructions: v.instructions !== false,
@@ -83,7 +85,9 @@ function settings(value: unknown) {
       defaults.font,
     ),
     responsiveSize:
-      v.responsiveSize === true || number(v.size, 22, 52, 0) === 0,
+      typeof v.responsiveSize === "boolean"
+        ? v.responsiveSize
+        : !savedSize && defaults.responsiveSize,
     line: number(v.line, 145, 210, defaults.line),
     upcoming: color(v.upcoming, defaults.upcoming),
     correct: color(v.correct, defaults.correct),
@@ -106,8 +110,8 @@ function settings(value: unknown) {
     muted: typeof v.muted === "boolean" ? v.muted : legacySilent,
     feedback: choice(v.feedback, feedbackModes, defaults.feedback),
     volume: number(v.volume, 0, 100, 70),
-    size: number(v.size, 22, 52, defaults.size),
-    dim: number(v.dim, 0, 90, 25),
+    size: savedSize || defaults.size,
+    dim: number(v.dim, 0, 90, defaults.dim),
     keyboard: v.keyboard === true,
     lettersOnly: v.lettersOnly === true,
     stats: typeof v.stats === "boolean" ? v.stats : true,

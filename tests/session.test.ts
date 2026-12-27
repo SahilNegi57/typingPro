@@ -779,6 +779,56 @@ it("restores drill choices and Text Only independently of live input", async () 
     document.querySelector<HTMLInputElement>(".count-entry input")!.value,
   ).toBe("100");
 });
+function checkAppearanceDefaults() {
+  const copy = document.querySelector<HTMLElement>(".training .copy")!;
+  expect(copy.style.fontSize).toBe("");
+  expect(copy.style.fontFamily).toContain("Consolas");
+  expect(copy.style.fontFamily).toContain("Liberation Mono");
+  expect(copy.style.lineHeight).toBe("1.72");
+  expect(copy.dataset.caret).toBe("Bar");
+  expect(document.querySelector<HTMLElement>("main")!.style.getPropertyValue("--dim")).toBe("0");
+}
+
+it("uses automatic sizing and the appearance defaults on first load, refresh and practice reset", async () => {
+  checkAppearanceDefaults();
+  await reload();
+  checkAppearanceDefaults();
+  expect(localStorage.getItem("tp:settings")).toBeNull();
+  const saved = JSON.stringify({
+    responsiveSize: false, size: 37, line: 195, dim: 42,
+    font: "Courier New", caret: "Block",
+  });
+  localStorage.setItem("tp:settings", saved);
+  await reload();
+  expect(localStorage.getItem("tp:settings")).toBe(saved);
+  click("Settings");
+  click("Appearance");
+  expect(preference("Automatic text size").checked).toBe(false);
+  expect(preference("Text size").value).toBe("37");
+  expect(preference("Line spacing").value).toBe("195");
+  expect(preference("Dim background").value).toBe("42");
+  click("Advanced");
+  click("Reset practice settings");
+  click("Close");
+  checkAppearanceDefaults();
+  await reload();
+  checkAppearanceDefaults();
+});
+
+it("keeps legacy sizes and remembers the manual size when automatic sizing is toggled", async () => {
+  localStorage.setItem("tp:settings", JSON.stringify({ size: 36 }));
+  await reload();
+  const size = () => document.querySelector<HTMLElement>(".copy")!.style.fontSize;
+  expect(size()).toBe("36px");
+  for (const expected of ["", "36px"]) {
+    click("Settings");
+    click("Appearance");
+    act(() => preference("Automatic text size").click());
+    await reload();
+    expect(size()).toBe(expected);
+  }
+});
+
 it("validates stored settings field by field without writing defaults during hydration", async () => {
   const saved = JSON.stringify({
     size: -4,
@@ -925,6 +975,7 @@ it("resets all saved choices without removing reports", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   click("Reset preferences");
   await reload();
+  checkAppearanceDefaults();
   expect(button("Duration").textContent).toContain("30s");
   expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
   openKeys();

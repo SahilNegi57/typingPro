@@ -117,7 +117,7 @@ main.training.study {
     padding: 9px;
     gap: 6px;
   }
-  :is(.training, .pg) .top-nav nav button {
+  .study .top-nav nav button {
     padding-inline: 6px;
   }
 }
