@@ -59,6 +59,7 @@ type Props = {
   set: (p: typeof defaults) => void;
   archive: ReturnType<typeof usePracticeHistory>;
   practice: () => void;
+  study: () => void;
   progress: () => void;
   open: (panel: string) => void;
   soundOpen?: boolean;
@@ -101,6 +102,7 @@ export function PagesMode({
   set,
   archive,
   practice,
+  study,
   progress,
   open,
   soundOpen,
@@ -562,6 +564,7 @@ export function PagesMode({
                   .querySelector<HTMLElement>(".pg-reader")
                   ?.focus({ preventScroll: true })
           }
+          study={study}
           progress={progress}
           toggleSound={toggleSound}
           soundOpen={soundOpen}

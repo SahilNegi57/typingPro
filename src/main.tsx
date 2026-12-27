@@ -1,3 +1,4 @@
+import { StudyMode } from "./study/StudyMode";
 import { PagesMode } from "./pages/PagesMode";
 import { dismiss, usePanel } from "./modal";
 import { createRoot } from "react-dom/client";
@@ -46,7 +47,9 @@ import { defaults, exercise, usePreferences, initial } from "./usePreferences";
 import { usePracticeHistory } from "./usePracticeHistory";
 import { ProgressDashboard } from "./progress/ProgressDashboard";
 function App() {
-  const [pages, showPages] = state(false);
+  const [modeTab, setTab] = state<"Practice" | "Pages" | "Study">("Practice");
+  const pages = modeTab === "Pages";
+  const study = modeTab === "Study";
   const [visited, visit] = state(false);
   const [progress, navigate] = state(false);
   const {
@@ -137,7 +140,7 @@ function App() {
   }, [panel, configuring, pages, progress]);
   const closePanel = () =>
     dismiss(ref.current, () => {
-      if (configuring && !progress && !pages && !paused)
+      if (configuring && !progress && !pages && !study && !paused)
         session.resume(performance.now());
       open("");
     });
@@ -156,7 +159,7 @@ function App() {
   const config = session.config;
   const { mode } = config;
   const { speed, accuracy, hits, errors, elapsed } = stats;
-  const practicing = !selected && !progress && !pages;
+  const practicing = !selected && !progress && !pages && !study;
   const running = hits > 0 && practicing && !paused;
   const showKeyboard = focus ? p.focusKeyboard : p.keyboard;
   const showStats =
@@ -214,7 +217,7 @@ function App() {
     setAutoPaused(false);
     if (next.mode === "Keys" && !validKeys(next.drill.keys)) return;
     if (next !== config) remember(next);
-    showPages(false);
+    setTab("Practice");
     navigate(false);
     replaceSession(new Session(next, session, restart));
   }
@@ -233,12 +236,24 @@ function App() {
     window.scrollTo(0, 0);
   }
 
+  function switchTab(next: typeof modeTab) {
+    if (next === modeTab) return;
+    if (next === "Practice") {
+      if (!paused) session.resume(performance.now());
+    } else {
+      session.pause(performance.now());
+      if (next === "Pages") visit(true);
+    }
+    setTab(next);
+    window.scrollTo(0, 0);
+  }
+
   function showProgress(show: boolean) {
     if (show) {
       setAutoPaused(false);
       session.pause(performance.now());
     }
-    else if (!pages && !paused) session.resume(performance.now());
+    else if (!pages && !study && !paused) session.resume(performance.now());
     navigate(show);
     window.scrollTo(0, 0);
   }
@@ -380,8 +395,8 @@ function App() {
   });
   const [virtualPress] = state(() => (key: string) => input.current(key));
   const { pressed, clear, modifiers } = usePracticeKeys({
-    active: !pages || progress || !!panel,
-    blocked: !!panel || progress || pages || (paused && !autoPaused),
+    active: (!pages && !study) || progress || !!panel,
+    blocked: !!panel || progress || study || pages || (paused && !autoPaused),
     done: !!selected,
     reactive: showKeyboard && p.feedback !== "Learning",
     press,
@@ -417,16 +432,25 @@ function App() {
           p={p}
           set={set}
           archive={archive}
-          practice={() => {
-            showPages(false);
-            if (!paused) session.resume(performance.now());
-          }}
+          practice={() => switchTab("Practice")}
+          study={() => switchTab("Study")}
           progress={() => showProgress(true)}
           open={open}
           soundOpen={panel === "Sound"}
           train={(keys) => trainWeak(keys)}
         />
       )}
+      <StudyMode
+        active={study && !progress}
+        p={p}
+        blocked={!!panel}
+        soundOpen={panel === "Sound"}
+        open={open}
+        toggleSound={toggleSound}
+        practice={() => switchTab("Practice")}
+        pages={() => switchTab("Pages")}
+        progress={() => showProgress(true)}
+      />
       {progress ? (
         <ProgressDashboard
           archive={{
@@ -451,7 +475,7 @@ function App() {
               replaceSession(new Session(exercise(initial)));
           }}
         />
-      ) : pages ? null : (
+      ) : pages || study ? null : (
         <main
           className={
             p.theme.split(" ")[0] +
@@ -533,11 +557,8 @@ function App() {
               open={open}
               toggleSound={toggleSound}
               soundOpen={panel === "Sound"}
-              pages={() => {
-                session.pause(performance.now());
-                visit(true);
-                showPages(true);
-              }}
+              pages={() => switchTab("Pages")}
+              study={() => switchTab("Study")}
               progress={() => showProgress(true)}
             />
           )}
@@ -683,7 +704,7 @@ function App() {
                 ? "review-panel"
                 : configuring
                   ? "keys-panel setup-panel"
-                  : practicing || pages
+                  : practicing || pages || study
                     ? "preferences-panel"
                     : undefined
             }
@@ -726,7 +747,7 @@ function App() {
                 apply={(preview) => {
                   if (approve()) {
                     remember(preview.config);
-                    showPages(false);
+                    setTab("Practice");
                     navigate(false);
                     replaceSession(preview);
                   }
@@ -734,7 +755,7 @@ function App() {
               />
             )}
             {["Theme", "Settings"].includes(panel) &&
-              (!practicing && !pages && panel === "Theme" ? (
+              (!practicing && !pages && !study && panel === "Theme" ? (
                 <>
                   <h3>Appearance</h3>
                   {["Alpine Glass", "Midnight", "Dusk"].map((theme) => (
@@ -749,7 +770,7 @@ function App() {
                 </>
               ) : (
                 <PracticeSettings
-                  pages={pages}
+                  pages={pages || study}
                   panel={panel}
                   p={p}
                   set={set}
@@ -785,7 +806,7 @@ function App() {
                   <button
                     key={v.name}
                     onClick={() => {
-                      if (v.practice && !pages) {
+                      if (v.practice && !pages && !study) {
                         if (!approve()) return;
                         persist({ ...v.practice, focus: false });
                         replaceSession(new Session(exercise(v.practice)));

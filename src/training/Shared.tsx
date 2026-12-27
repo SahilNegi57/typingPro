@@ -22,17 +22,19 @@ export function TrainingHeader({
   open,
   practice,
   pages,
+  study,
   progress,
   toggleSound,
   focusMode,
   soundOpen = false,
 }: {
   p: Preferences;
-  current: "Practice" | "Pages";
+  current: "Practice" | "Pages" | "Study";
   inert: boolean;
   open: (name: string) => void;
   practice: () => void;
   pages: () => void;
+  study: () => void;
   progress: () => void;
   toggleSound: () => void;
   focusMode?: () => void;
@@ -59,6 +61,12 @@ export function TrainingHeader({
           onClick={pages}
         >
           Pages
+        </button>
+        <button
+          aria-current={current === "Study" ? "page" : undefined}
+          onClick={study}
+        >
+          Study
         </button>
         <button onClick={progress}>Progress</button>
       </nav>

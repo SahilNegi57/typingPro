@@ -2236,6 +2236,7 @@ it("shares navigation, theme, sound and volume across sections and reloads witho
     ).toEqual([
       "Practice",
       "Pages",
+      "Study",
       "Progress",
       ...(section === "Practice" ? ["Enter Focus mode"] : []),
       "Theme",
@@ -2253,6 +2254,11 @@ it("shares navigation, theme, sound and volume across sections and reloads witho
   click("Theme");
   click("Dusk");
   click("Close");
+  click("Study");
+  checkHeader("Study");
+  expect(document.querySelector("main.study.Dusk")).toBeTruthy();
+  click("Practice");
+  expect(cursor()).toBe(1);
   await openPages();
   checkHeader("Pages");
   expect(document.querySelector("main.pg.Dusk")).toBeTruthy();
