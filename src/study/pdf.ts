@@ -21,6 +21,19 @@ async function loadLibrary() {
 }
 
 export async function readPdf(bytes: Uint8Array, signal: AbortSignal) {
+  return withPdf(bytes, signal, async (doc) => {
+    const data = await readPages(doc, signal);
+    const meta = await doc.getMetadata().catch(() => undefined);
+    const title = (meta?.info as { Title?: unknown } | undefined)?.Title;
+    return typeof title === "string" ? { ...data, metadataTitle: title } : data;
+  });
+}
+
+export async function withPdf<T>(
+  bytes: Uint8Array,
+  signal: AbortSignal,
+  use: (doc: PDFDocumentProxy) => Promise<T>,
+) {
   const pdf = await (library ??= loadLibrary());
   signal.throwIfAborted();
   // Vite bundles a classic inline worker for file://, where Chrome blocks
@@ -44,7 +57,7 @@ export async function readPdf(bytes: Uint8Array, signal: AbortSignal) {
     });
     try {
       const doc = await Promise.race([task.promise, stopped]);
-      return await Promise.race([readPages(doc, signal), stopped]);
+      return await Promise.race([use(doc), stopped]);
     } catch (error) {
       if (error instanceof pdf.PasswordException)
         throw new StudyError(

@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useState, memo } from "react";
+import {
+  useRef,
+  useLayoutEffect,
+  useEffect,
+  useEffectEvent,
+  useState,
+  memo,
+} from "react";
 import { rows } from "./practice";
 
 export const feedbackModes = ["Reactive", "Learning", "Both"] as const;
@@ -34,6 +41,8 @@ export function usePracticeKeys({
   active,
   pages = false,
   allowTab = false,
+  paused = false,
+  suspend,
   blocked,
   done,
   reactive,
@@ -44,6 +53,8 @@ export function usePracticeKeys({
   active: boolean;
   pages?: boolean;
   allowTab?: boolean;
+  paused?: boolean;
+  suspend: () => void;
   blocked: boolean;
   done: boolean;
   reactive: boolean;
@@ -61,28 +72,59 @@ export function usePracticeKeys({
     );
   }
   const clear = () => setPressed(empty);
-  useEffect(() => {
-    if (blocked || done || !reactive) clear();
-  }, [blocked, done, reactive]);
+  // A repeat can outlive a pause, including after a different key resumes.
+  const heldKeys = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    if (blocked || paused || done || !active) heldKeys.current.clear();
+    if (blocked || paused || done || !reactive) clear();
+  }, [active, blocked, paused, done, reactive]);
+  const interrupt = useEffectEvent(() => {
+    if (!blocked && !done) suspend();
+  });
+  const composed = useEffectEvent((event: CompositionEvent) => {
+    if (
+      blocked ||
+      done ||
+      document.hidden ||
+      !(event.target instanceof Element) ||
+      !event.target.closest(".copy,.pg-reader") ||
+      !event.data
+    )
+      return;
+    for (const c of event.data.normalize("NFC")) press(c);
+  });
 
   const keydown = useEffectEvent((event: KeyboardEvent) => {
     const { key, target } = event;
     if (
       event.defaultPrevented ||
       event.isComposing ||
-      event.ctrlKey ||
-      event.altKey ||
+      event.keyCode === 229 ||
+      document.hidden ||
+      ((event.ctrlKey || event.altKey) &&
+        !event.getModifierState("AltGraph")) ||
       event.metaKey
     )
       return;
+    if (event.repeat && (paused || !heldKeys.current.has(physicalKey(event)))) {
+      if (
+        !blocked &&
+        (key === " " ||
+          (target instanceof Element && target.matches("[data-typing]")))
+      )
+        event.preventDefault();
+      return;
+    }
     if (key === "Escape") {
-      escape();
+      if (!event.repeat) escape();
       return;
     }
     if (
       blocked ||
       (target instanceof Element &&
-        target.closest("input, textarea, select, [contenteditable]"))
+        target.closest(
+          "input:not([data-typing]), textarea, select, [contenteditable], dialog, [role=menu], [role=combobox][aria-expanded=true], [role=listbox], [inert], summary, a[href]",
+        ))
     )
       return;
     modifiersFor(event);
@@ -116,6 +158,7 @@ export function usePracticeKeys({
     if (pages && key === " " && event.repeat) return;
     // Once typing resumes, the next space belongs to the passage.
     if (target instanceof HTMLButtonElement) target.blur();
+    heldKeys.current.add(physicalKey(event));
     const ok = press(key);
     if (reactive && ok !== undefined) {
       const id = physicalKey(event);
@@ -131,6 +174,7 @@ export function usePracticeKeys({
     function keyup(event: KeyboardEvent) {
       modifiersFor(event);
       const id = physicalKey(event);
+      heldKeys.current.delete(id);
       setPressed((held) => {
         if (!held.has(id)) return held;
         const remaining = new Map(held);
@@ -138,14 +182,23 @@ export function usePracticeKeys({
         return remaining;
       });
     }
+    function hidden() {
+      if (document.hidden) blur();
+    }
     function blur() {
+      interrupt();
+      heldKeys.current.clear();
       clear();
       setModifiers({ shift: false, caps: false });
     }
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("compositionend", composed);
     window.addEventListener("keydown", keydown);
     window.addEventListener("keyup", keyup);
     window.addEventListener("blur", blur);
     return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("compositionend", composed);
       window.removeEventListener("keydown", keydown);
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);

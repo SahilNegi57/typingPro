@@ -127,7 +127,7 @@ export function Choice({
       >
         {options.map((option, i) => (
           <div
-            key={option}
+            key={i}
             id={id + i}
             role="option"
             aria-selected={index === i}

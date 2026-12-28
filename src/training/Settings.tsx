@@ -131,18 +131,6 @@ export function PracticeSettings({
               "confirmRestart",
               "Confirm before restarting or generating a new exercise",
             )}
-            <h3>Focus Mode</h3>
-            {check(
-              "automaticFocus",
-              "Automatic Focus (fade controls while typing)",
-            )}
-            <p>
-              Focus stays on until you press Esc or finish. Choose what stays
-              visible below.
-            </p>
-            {check("focusStats", "Show metrics in Focus Mode")}
-            {check("focusKeyboard", "Show keyboard in Focus Mode")}
-            {range("focusDim", "Extra dimming in focus", 0, 90)}
           </>
         )}
         {["Theme", "Appearance"].includes(section) && (

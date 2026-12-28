@@ -18,7 +18,6 @@ export function Controls({
   session,
   open,
   inert,
-  minimal,
   restart,
   refresh,
   keyboard,
@@ -30,7 +29,6 @@ export function Controls({
 }: {
   open: (name: string) => void;
   inert: boolean;
-  minimal: boolean;
   session: Session;
   restart: () => void;
   refresh: () => void;
@@ -64,11 +62,10 @@ export function Controls({
   return (
     <footer
       className="practice-bar"
-      data-minimal={minimal}
       aria-label="Practice controls"
       inert={inert}
     >
-      <div className="primary-controls" inert={minimal}>
+      <div className="primary-controls">
         {primary.map(([Icon, name, value]) => (
           <button
             key={name}
@@ -91,7 +88,7 @@ export function Controls({
         ))}
       </div>
       <div className="practice-actions">
-        <div className="practice-commands" inert={minimal}>
+        <div className="practice-commands">
           <button
             className="restart"
             aria-label="Restart"

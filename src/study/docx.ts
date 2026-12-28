@@ -20,7 +20,9 @@ export function docxText(bytes: Uint8Array) {
   });
   if (!files[path]) throw new StudyError("This is not a valid DOCX file.");
   const source = decode(files[path]);
-  if (/<!DOCTYPE/i.test(source))
+  // Escape the opening bracket so inline-script linters don't parse this
+  // pattern as a declaration extending through the closing script tag.
+  if (/\x3c!DOCTYPE/i.test(source))
     throw new StudyError("Unsupported DOCX content.");
   const xml = new DOMParser().parseFromString(source, "application/xml");
   const root = xml.documentElement;

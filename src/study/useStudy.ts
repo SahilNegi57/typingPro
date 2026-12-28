@@ -3,9 +3,12 @@ import { extract } from "./extract";
 import type { EditorMode, StudyDocument } from "./model";
 import { prepare } from "./text";
 import { StudyError } from "./validation";
+import { StudyBook } from "./book";
 
 export function useStudy() {
-  const [doc, setDoc] = useState<StudyDocument>();
+  const [book, setBook] = useState<StudyBook>();
+  const [previous, setPrevious] = useState<StudyBook>();
+  const doc = book?.doc;
   const [view, setView] = useState<"input" | "ready" | EditorMode>("input");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -21,18 +24,32 @@ export function useStudy() {
     setError("");
   }
 
-  function ready(value: StudyDocument) {
+  function ready(value: StudyBook) {
+    if (
+      book &&
+      (previous || book.done || Object.keys(book.edits).length) &&
+      !confirm("Replace the current document and its in-memory progress?")
+    )
+      return;
+    setPrevious(undefined);
     setTitle("");
     setText("");
-    setDoc(value);
+    setBook(value);
     setView("ready");
     setError("");
   }
 
-  async function load(files: FileList) {
+  function load(files: FileList) {
     if (!files.length) return;
     cancel();
     if (files.length !== 1) return setError("Choose one document at a time.");
+    const file = files[0];
+    return processDocument((signal) => extract(file, signal));
+  }
+
+  async function processDocument(
+    read: (signal: AbortSignal) => Promise<StudyDocument>,
+  ) {
     const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
@@ -43,8 +60,10 @@ export function useStudy() {
       setError("Reading took too long. Try a smaller document.");
     }, 60000);
     try {
-      const value = await extract(files[0], controller.signal);
-      if (!controller.signal.aborted) ready(value);
+      const value = await read(controller.signal);
+      controller.signal.throwIfAborted();
+      const prepared = await StudyBook.open(value, controller.signal);
+      if (!controller.signal.aborted) ready(prepared);
     } catch (reason) {
       if (!controller.signal.aborted)
         setError(
@@ -62,15 +81,10 @@ export function useStudy() {
   }
 
   function enter(mode: EditorMode) {
-    try {
-      ready(prepare({ originalText: text }, { mode, title }));
-    } catch (reason) {
-      setError(
-        reason instanceof StudyError
-          ? reason.message
-          : "Could not prepare notes.",
-      );
-    }
+    cancel();
+    return processDocument(async () =>
+      prepare({ originalText: text }, { mode, title }),
+    );
   }
 
   function show(next: typeof view) {
@@ -81,6 +95,12 @@ export function useStudy() {
   }
 
   return {
+    book,
+    previous,
+    swap(next: StudyBook) {
+      setPrevious(book);
+      setBook(next);
+    },
     doc,
     view,
     loading,
@@ -97,8 +117,15 @@ export function useStudy() {
       setText(value);
     },
     remove() {
-      setDoc(undefined);
-      show("input");
+      if (
+        book &&
+        (book.done || Object.keys(book.edits).length) &&
+        !confirm("Remove this document and its in-memory progress?")
+      )
+        return;
+      setBook(previous);
+      setPrevious(undefined);
+      show(previous ? "ready" : "input");
     },
   };
 }

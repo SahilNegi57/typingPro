@@ -142,6 +142,23 @@ export const Passage = memo(function Passage({
   const active = rows.filter((i) => i <= typed.length).length - 1;
   const scroll = Math.max(0, active - 1);
   const track = useRef<HTMLDivElement>(null);
+  // Short prompts center each line independently. Measure only on rewrap.
+  const centered = rounds(session.setup.content);
+  const firstRow = text.slice(rows[scroll], rows[scroll + 1]);
+  useLayoutEffect(() => {
+    const stage = box.current?.parentElement;
+    const line = track.current?.children[scroll] as HTMLElement | undefined;
+    if (!centered || !stage || !line) return;
+    const align = () => stage.style.setProperty("--first-line", line.offsetLeft + "px");
+    align();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
+    observer?.observe(stage);
+    observer?.observe(line);
+    return () => {
+      observer?.disconnect();
+      stage.style.removeProperty("--first-line");
+    };
+  }, [centered, scroll, firstRow]);
   // Keep the shared Start Typing! badge directly above the first character.
   useLayoutEffect(() => {
     if (!showStartTip) return;
@@ -186,7 +203,7 @@ export const Passage = memo(function Passage({
     <>
     <div
       tabIndex={0}
-      className={"copy" + (rounds(session.setup.content) ? " centered-lines" : "")}
+      className={"copy" + (centered ? " centered-lines" : "")}
       aria-label="Typing passage"
       aria-description="Press Escape to leave the typing area. Shift+Tab moves to the previous control."
       aria-keyshortcuts={
@@ -204,26 +221,12 @@ export const Passage = memo(function Passage({
           e.metaKey
         )
           return;
-        if (e.shiftKey) {
-          // In manual Focus there is no previous header control, and plain
-          // Tab may be assigned to Restart. Keep Finish in easy reach.
-          if (e.key === "Tab") {
-            const finish = e.currentTarget
-              .closest(".immersed")
-              ?.querySelector<HTMLButtonElement>(".finish");
-            if (finish) {
-              e.preventDefault();
-              finish.focus({ preventScroll: true });
-            }
-          }
-          return;
-        }
+        if (e.shiftKey) return;
         if (e.key === "Escape") {
           e.currentTarget.blur();
-          if (!e.currentTarget.closest(".immersed"))
-            document
-              .querySelector<HTMLElement>(".primary-controls button")
-              ?.focus({ preventScroll: true });
+          document
+            .querySelector<HTMLElement>(".primary-controls button")
+            ?.focus({ preventScroll: true });
         } else if (
           !paused &&
           p.restartKey !== "Off" &&

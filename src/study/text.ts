@@ -8,6 +8,34 @@ export function counts(text: string) {
   return { wordCount: words, characterCount: text.length };
 }
 
+function displayTitle(name: string, data: Extraction) {
+  const generated = (s: string) =>
+    /^(?:[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}|[a-f\d]{16,}|\d{10,}|(?:scan|download|document)[-_ ]?\d{6,})(?:\.\w+)?$/i.test(
+      s,
+    );
+  if (!generated(name)) return name;
+  const first = data.originalText
+    .trimStart()
+    .slice(0, 160)
+    .split(/[\r\n]/, 1)[0]
+    .replace(/^#+\s*/, "");
+  for (const raw of [data.metadataTitle, first]) {
+    const value = raw?.trim().replace(/\s+/g, " ");
+    if (
+      value &&
+      value.length <= 95 &&
+      !generated(value) &&
+      /\p{L}{2}/u.test(value) &&
+      !/^(?:untitled|document\d*|microsoft word|https?:|copyright|©)|[.!?;]$/i.test(
+        value,
+      ) &&
+      value.split(" ").length <= 12
+    )
+      return value;
+  }
+  return "Untitled document";
+}
+
 export function prepare(
   data: Extraction,
   input: { file: File; format: Format } | { mode: EditorMode; title: string },
@@ -27,7 +55,7 @@ export function prepare(
       ? {
           source: "file" as const,
           format: input.format,
-          title: input.file.name,
+          title: displayTitle(input.file.name, data),
           originalFile: input.file,
           filename: input.file.name,
           fileSize: input.file.size,

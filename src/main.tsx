@@ -9,11 +9,11 @@ import {
   useRef,
   useState as state,
 } from "react";
-import { Mountain, ChartNoAxesColumn, Minimize, X } from "lucide-react";
+import { Mountain, ChartNoAxesColumn, X } from "lucide-react";
 import { useTypingFocus } from "./training/useTypingFocus";
 import { PracticeSettings } from "./training/Settings";
 import { Controls } from "./training/Controls";
-import { TrainingHeader, LiveMetrics } from "./training/Shared";
+import { TrainingHeader, LiveMetrics, sessionClock } from "./training/Shared";
 import { SoundPopover } from "./training/Sound";
 import { audible } from "./training/sounds";
 import {
@@ -34,6 +34,7 @@ import {
   type KeyDrill,
 } from "./practice";
 import { PracticeOptions, setupPanels } from "./PracticeOptions";
+import { PauseHint } from "./training/PauseHint";
 import { usePracticeKeys, VirtualKeyboard } from "./Keyboard";
 import { Passage } from "./Passage";
 import { limitLabel, Session, type Exercise } from "./session";
@@ -60,14 +61,12 @@ function App() {
     practice,
     persist,
     remember,
-    setFocus,
     warning,
     resetPreferences,
   } = usePreferences();
-  const { keys: activeKeys, focus } = practice;
+  const { keys: activeKeys } = practice;
   const [panel, open] = state("");
   const [paused, setPaused] = state(false);
-  const [autoPaused, setAutoPaused] = state(false);
   const recorded = useRef<Session | null>(null);
   const configuring = setupPanels.includes(panel);
   function configure(name: string) {
@@ -84,12 +83,10 @@ function App() {
     open(name);
   }
   function approve() {
-    return (
-      !session.events.length ||
-      session.done ||
-      confirm(
-        "Start a new practice session? Your current attempt will be discarded.",
-      )
+    if (!session.events.length || session.done) return true;
+    suspendPractice();
+    return confirm(
+      "Start a new practice session? Your current attempt will be discarded.",
     );
   }
   const { ref, trigger } = usePanel(panel);
@@ -140,8 +137,6 @@ function App() {
   }, [panel, configuring, pages, progress]);
   const closePanel = () =>
     dismiss(ref.current, () => {
-      if (configuring && !progress && !pages && !study && !paused)
-        session.resume(performance.now());
       open("");
     });
   const archive = usePracticeHistory();
@@ -161,31 +156,20 @@ function App() {
   const { speed, accuracy, hits, errors, elapsed } = stats;
   const practicing = !selected && !progress && !pages && !study;
   const running = hits > 0 && practicing && !paused;
-  const showKeyboard = focus ? p.focusKeyboard : p.keyboard;
-  const showStats =
-    p.stats &&
-    (!focus || p.focusStats) &&
-    (p.timer || p.wpm || p.accuracy || p.errors);
+  const showKeyboard = p.keyboard;
+  const showStats = p.stats && (p.timer || p.wpm || p.accuracy || p.errors);
   function toggleKeyboard() {
-    set(
-      focus
-        ? { ...p, focusKeyboard: !p.focusKeyboard }
-        : { ...p, keyboard: !p.keyboard },
-    );
+    set({ ...p, keyboard: !p.keyboard });
   }
-  const auto = useTypingFocus(
-    practicing && !panel && !paused,
-    !focus && p.automaticFocus,
-    toggleKeyboard,
-  );
-  const hidden = focus || auto.quiet;
-  // Entering Focus mode keeps the typing area ready without extra clicks.
-  useLayoutEffect(() => {
-    if (!focus || selected) return;
-    document
-      .querySelector<HTMLElement>(".training .copy")
-      ?.focus({ preventScroll: true });
-  }, [focus, selected]);
+  const auto = useTypingFocus(practicing && !panel, running, toggleKeyboard);
+  const hidden = auto.quiet;
+  // Session groups include the word in progress until its separator is typed.
+  const completed = stats.groups - (view.typed && !view.typed.endsWith(" ") ? 1 : 0);
+  const indicator = "seconds" in config
+    ? sessionClock(config.seconds, elapsed)
+    : rounds(session.setup.content)
+      ? session.round + " / " + config.count
+      : completed + " / " + config.count;
   function toggleSound() {
     set({ ...p, muted: !p.muted });
   }
@@ -195,13 +179,9 @@ function App() {
     !session.betweenRounds &&
     !session.source &&
     !hits &&
-    p.instructions &&
-    !focus;
-  const finishOnly =
-    !!hits &&
-    (focus || (auto.quiet && "seconds" in config && config.seconds === null));
+    p.instructions;
   function pause() {
-    setAutoPaused(false);
+    if (!session.events.length || session.done) return;
     const now = performance.now();
     if (session.expired(now)) return finish(now);
     if (paused) session.resume(now);
@@ -214,7 +194,6 @@ function App() {
   }
 
   function reset(next: Exercise = config, restart = false) {
-    setAutoPaused(false);
     if (next.mode === "Keys" && !validKeys(next.drill.keys)) return;
     if (next !== config) remember(next);
     setTab("Practice");
@@ -223,7 +202,6 @@ function App() {
   }
 
   function replaceSession(fresh: Session) {
-    setAutoPaused(false);
     recorded.current = null;
     auto.restore();
     setPaused(false);
@@ -238,9 +216,8 @@ function App() {
 
   function switchTab(next: typeof modeTab) {
     if (next === modeTab) return;
-    if (next === "Practice") {
-      if (!paused) session.resume(performance.now());
-    } else {
+    if (next !== "Practice") {
+      if (session.events.length) setPaused(true);
       session.pause(performance.now());
       if (next === "Pages") visit(true);
     }
@@ -250,10 +227,9 @@ function App() {
 
   function showProgress(show: boolean) {
     if (show) {
-      setAutoPaused(false);
+      if (session.events.length) setPaused(true);
       session.pause(performance.now());
     }
-    else if (!pages && !study && !paused) session.resume(performance.now());
     navigate(show);
     window.scrollTo(0, 0);
   }
@@ -290,14 +266,17 @@ function App() {
     } else reset({ mode: "Keys", count: 25, drill });
   }
 
-  const autoPause = useEffectEvent(() => {
+  function suspendPractice() {
     if (paused || selected || !session.events.length || session.done) return;
     const now = performance.now();
     if (session.expired(now)) return finish(now);
     session.pause(now);
     setPaused(true);
-    setAutoPaused(true);
-  });
+  }
+  const autoPause = useEffectEvent(suspendPractice);
+  useLayoutEffect(() => {
+    if (practicing && panel) autoPause();
+  }, [practicing, panel]);
   // A fresh view marks accepted input, including backspace. Leaving the
   // exercise or opening a panel cancels its pending idle deadline.
   useEffect(() => {
@@ -318,7 +297,6 @@ function App() {
     session.done = true;
     auto.restore();
     open("");
-    if (focus) setFocus(false);
     const { elapsed, speed, accuracy } = session.stats(now);
     const result: Result = {
       ...report(
@@ -352,21 +330,17 @@ function App() {
       setStats(next);
   });
   useEffect(() => {
-    if (!running || configuring) return;
+    if (!running || panel) return;
     const id = setInterval(tick, 80);
     return () => clearInterval(id);
-  }, [running, session, configuring]);
+  }, [running, session, panel]);
 
-  function press(key: string) {
-    if (panel || selected || (paused && !autoPaused)) return;
+  function press(key: string, physical = true) {
+    if (panel || !practicing || session.done) return;
     const now = performance.now();
-    if (autoPaused) {
-      session.resume(now);
-      setPaused(false);
-      setAutoPaused(false);
-    }
-    const ok = session.press(key, now);
+    const ok = session.type(key, now);
     if (ok === undefined) return;
+    setPaused(false);
     if (!session.done && document.activeElement === document.body)
       document
         .querySelector<HTMLElement>(".training .copy")
@@ -382,7 +356,7 @@ function App() {
     } else void click(audible(p), key, p.volume);
     if (session.done) finish(now);
     else {
-      if (session.events.length) auto.typed();
+      if (session.events.length) auto.typed(physical);
       setView(session.view());
       setStats(session.stats(now));
     }
@@ -393,18 +367,18 @@ function App() {
   useLayoutEffect(() => {
     input.current = press;
   });
-  const [virtualPress] = state(() => (key: string) => input.current(key));
+  const [virtualPress] = state(() => (key: string) => input.current(key, false));
   const { pressed, clear, modifiers } = usePracticeKeys({
     active: (!pages && !study) || progress || !!panel,
-    blocked: !!panel || progress || study || pages || (paused && !autoPaused),
+    blocked: !!panel || progress || study || pages,
+    paused,
+    suspend: suspendPractice,
     done: !!selected,
     reactive: showKeyboard && p.feedback !== "Learning",
     press,
     escape: () => {
       if (panel) closePanel();
       else if (progress) showProgress(false);
-      else if (pages) return;
-      else if (focus) setFocus(false);
     },
     again: () => reset(),
   });
@@ -441,6 +415,8 @@ function App() {
         />
       )}
       <StudyMode
+        reports={archive.reports}
+        set={set}
         active={study && !progress}
         p={p}
         blocked={!!panel}
@@ -482,7 +458,7 @@ function App() {
             (selected
               ? " results-page"
               : " training" +
-                (focus ? " immersed" : auto.quiet ? " quiet" : "") +
+                (hidden ? " quiet" : "") +
                 (auto.hidden ? " cursor-hidden" : ""))
           }
           data-background={selected ? undefined : p.background}
@@ -492,32 +468,26 @@ function App() {
               ? { backgroundColor: "rgba(0,10,23," + p.dim / 100 + ")" }
               : ({
                   "--dim": p.dim / 100,
-                  "--extra": p.focusDim / 100,
                 } as React.CSSProperties)
           }
           onMouseDownCapture={(e) => {
             if (
               !selected &&
               e.target instanceof Element &&
-              e.target.closest(".practice-bar button,.board button,.exit")
+              e.target.closest(".practice-bar button,.board button")
             )
               e.preventDefault();
           }}
           onClickCapture={(e) => {
             if (!selected && e.detail && e.target instanceof Element) {
               e.target.closest("button")?.blur();
-              if (e.target.closest(".practice-bar, .board, .exit"))
+              if (e.target.closest(".practice-bar, .board"))
                 e.currentTarget
                   .querySelector<HTMLElement>(".copy")
                   ?.focus({ preventScroll: true });
             }
           }}
         >
-          {autoPaused && !selected && (
-            <div className="practice-toast" role="status" aria-live="polite">
-              Timer paused — resume typing to continue.
-            </div>
-          )}
           {selected ? (
             <header className="result-nav" inert={!!panel}>
               <ResultHint text="Return to practice">
@@ -546,7 +516,6 @@ function App() {
           ) : (
             <TrainingHeader
               current="Practice"
-              focusMode={() => setFocus(true)}
               practice={() =>
                 document
                   .querySelector<HTMLElement>(".training .copy")
@@ -567,7 +536,7 @@ function App() {
           )}
           <section inert={!!panel} className={!showKeyboard ? "centered" : ""}>
             {!selected && (
-              <div className="stat-slot" inert={!showStats}>
+              <div className="stat-slot" inert={!showStats} aria-hidden={hidden || !showStats}>
                 <LiveMetrics
                   visibility={p}
                   elapsed={elapsed}
@@ -615,6 +584,7 @@ function App() {
             ) : (
               <>
                 <div className="practice-stage">
+                  <div className="minimal-progress" aria-hidden={!hidden}>{indicator}</div>
                   <Passage
                     session={session}
                     view={view}
@@ -625,7 +595,7 @@ function App() {
                   />
                   <div className="type-hint">
                     {paused
-                      ? "Paused"
+                      ? <PauseHint />
                       : session.betweenRounds && p.instructions
                         ? "Press Space for the next round."
                         : (session.source ?? "")}
@@ -634,7 +604,7 @@ function App() {
                 <div
                   className="train-fold keyboard-slot"
                   data-hidden={!showKeyboard}
-                  inert={!showKeyboard || paused}
+                  inert={!showKeyboard}
                 >
                   <div>
                     <VirtualKeyboard
@@ -660,8 +630,7 @@ function App() {
             <Controls
               session={session}
               open={configure}
-              inert={!!panel || (hidden && !finishOnly)}
-              minimal={finishOnly}
+              inert={!!panel || hidden}
               restart={() => retry(true)}
               refresh={() => retry(false)}
               keyboard={showKeyboard}
@@ -671,16 +640,6 @@ function App() {
               paused={paused}
               resume={pause}
             />
-          )}
-          {focus && !selected && (
-            <button
-              className="exit"
-              aria-label="Exit focus"
-              title="Return to practice (Esc)"
-              onClick={() => setFocus(false)}
-            >
-              <Minimize /> Esc
-            </button>
           )}
         </main>
       )}
@@ -808,7 +767,7 @@ function App() {
                     onClick={() => {
                       if (v.practice && !pages && !study) {
                         if (!approve()) return;
-                        persist({ ...v.practice, focus: false });
+                        persist(v.practice);
                         replaceSession(new Session(exercise(v.practice)));
                       }
                       set({ ...defaults, ...v.p });

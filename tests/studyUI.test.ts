@@ -146,3 +146,260 @@ it("keeps the previous document when replacement is cancelled", async () => {
   expect(find(".study h1").textContent).toBe("original.txt");
   await click("Remove");
 });
+
+function key(key: string) {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  });
+}
+function control(name: string) {
+  act(() => find('.study button[aria-label="' + name + '"]').click());
+}
+async function sessions() {
+  await select(file("sessions.txt", "ab cd ef"));
+  const selectLength = find(
+    ".study [aria-label='Session length']",
+  ) as HTMLSelectElement;
+  act(() => {
+    selectLength.value = "Custom";
+    selectLength.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await type("input[type=number]", "1");
+}
+async function discard() {
+  const dialog = vi.spyOn(window, "confirm").mockReturnValue(true);
+  await click("Remove");
+  dialog.mockRestore();
+}
+
+it("types an uploaded file with corrections, pause, restart, automatic continuation and a final report", async () => {
+  await sessions();
+  await click("Start Typing");
+  key("x");
+  expect(find(".study .wrong").textContent).toBe("a");
+  key("Backspace");
+  expect(find(".study .caret").textContent).toBe("a");
+  key("a");
+  control("Pause");
+  act(() =>
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "b", repeat: true }),
+    ),
+  );
+  expect(find(".study .caret").textContent).toBe("b");
+  control("Resume");
+  const dialog = vi.spyOn(window, "confirm").mockReturnValue(true);
+  control("Restart");
+  dialog.mockRestore();
+  expect(find(".study .caret").textContent).toBe("a");
+  key("a");
+  control("Pause");
+  key("b");
+  expect(find(".st-notice").textContent).toContain("Session 1/3 completed");
+  expect(find(".study .caret").textContent).toBe("c");
+  await click("Don’t show again");
+  expect(find(".st-notice")).toBeNull();
+  key("c");
+  key("d");
+  expect(find(".st-notice")).toBeNull();
+  key("e");
+  key("f");
+  expect(find(".st-results h1").textContent).toBe("Document completed");
+  expect(find(".st-progress").textContent).toBe("100%");
+  await click("View Detailed Report");
+  expect(find(".st-list").children.length).toBe(4);
+  expect(localStorage.getItem("tp:studyOptions")).not.toContain("sessions.txt");
+  await click("Return to Document");
+  await discard();
+});
+
+function setting(label: string) {
+  const el = [
+    ...document.querySelectorAll<HTMLElement>(".st-options label"),
+  ].find((x) => x.textContent === label)!;
+  act(() => el.querySelector("input")!.click());
+}
+it("supports manual continuation, distraction-free override and notification restoration", async () => {
+  localStorage.removeItem("tp:studyOptions");
+  await sessions();
+  control("Study settings");
+  setting("Auto-continue");
+  await click("Done");
+  await click("Start Typing");
+  key("a");
+  key("b");
+  expect(find(".st-results h1").textContent).toContain("Session 1/3");
+  await click("Continue");
+  control("Study settings");
+  setting("Distraction-Free");
+  await click("Done");
+  key("c");
+  key("d");
+  expect(find(".st-notice")).toBeNull();
+  expect(find(".study .caret").textContent).toBe("e");
+  control("Return to Document");
+  control("Study settings");
+  setting("Distraction-Free");
+  setting("Auto-continue");
+  await click("Done");
+  await discard();
+  await sessions();
+  await click("Start Typing");
+  key("a");
+  expect(find(".study.quiet .st-context")).toBeTruthy();
+  key("b");
+  expect(find(".st-notice")).toBeTruthy();
+  control("Dismiss notification");
+  key("c");
+  key("d");
+  expect(find(".st-notice")).toBeTruthy();
+  control("Dismiss notification");
+  expect(find(".st-notice")).toBeNull();
+  control("Return to Document");
+  await discard();
+});
+
+it("saves edits, preserves them across tabs and keeps the source unchanged", async () => {
+  await select(file("chapter.txt", "One two three"));
+  await click("Preview & Edit");
+  await type("textarea", "One four three");
+  await click("Practice");
+  await click("Study");
+  expect((find(".st-editor textarea") as HTMLTextAreaElement).value).toBe(
+    "One four three",
+  );
+  await click("Save Changes");
+  await click("Original");
+  expect(find(".st-prepare pre").textContent).toBe("One two three");
+  await click("Cleaned · edited");
+  expect(find(".st-prepare pre").textContent).toBe("One four three");
+  await click("Customize Cleaning");
+  setting("Convert to lowercase");
+  const cancel = vi.spyOn(window, "confirm").mockReturnValue(false);
+  await click("Apply cleaning");
+  expect(cancel).toHaveBeenCalledOnce();
+  cancel.mockRestore();
+  await click("Cancel");
+  expect(find(".st-prepare pre").textContent).toBe("One four three");
+  await discard();
+});
+
+it("leaves skipped sessions incomplete and resumes the first gap", async () => {
+  await sessions();
+  await click("Start Typing");
+  key("a");
+  await click("Session 1/3");
+  await type("input[type=number]", "3");
+  act(() => find(".st-list button").click());
+  key("e");
+  key("f");
+  expect(find(".st-progress").textContent).toBe("50%");
+  await click("Continue unfinished material");
+  expect(find(".study .caret").textContent).toBe("b");
+  key("b");
+  key("c");
+  key("d");
+  expect(find(".st-progress").textContent).toBe("100%");
+  await click("Return to Document");
+  await discard();
+});
+
+it("keeps the caret through Study dialogs, view changes, IME and automatic control hiding, and stops accepting input on completion", async () => {
+  localStorage.removeItem("tp:studyOptions");
+  localStorage.removeItem("tp:settings");
+  await select(file("note.txt", "a é!2z"));
+  await click("Continuous");
+  await click("Start Typing");
+  const caret = () => find(".study .caret")?.textContent;
+  const view = (value: string) => {
+    const select = find(
+      ".study [aria-label='Reference view']",
+    ) as HTMLSelectElement;
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  key("a");
+  control("Study settings");
+  key("x");
+  expect(caret()).toBe(" ");
+  await click("Done");
+  expect(document.activeElement).toBe(find(".st-typing-input"));
+  key(" ");
+  expect(caret()).toBe("é");
+  await click("Continuous");
+  key("x");
+  act(() => find(".st-list button").click());
+  expect(caret()).toBe("é");
+  const input = find(".st-typing-input");
+  act(() => {
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "e",
+        isComposing: true,
+        bubbles: true,
+      }),
+    );
+    input.dispatchEvent(
+      new CompositionEvent("compositionend", {
+        data: "e\u0301",
+        bubbles: true,
+      }),
+    );
+    input.dispatchEvent(
+      new InputEvent("input", {
+        data: "é",
+        inputType: "insertCompositionText",
+        bubbles: true,
+      }),
+    );
+  });
+  expect(caret()).toBe("!");
+  view("Split View");
+  expect(find(".study .pause-hint")).toBeNull();
+  view("Reference View");
+  key("!");
+  expect(caret()).toBeUndefined();
+  view("Typing Only");
+  expect(caret()).toBe("!");
+  expect(find(".study .pause-hint")).toBeTruthy();
+  key("!");
+  expect(find(".study.quiet .metrics")).toBeTruthy();
+  act(() => {
+    window.dispatchEvent(new Event("blur"));
+  });
+  expect(find(".study .pause-hint").textContent).toContain(
+    "Start typing to resume",
+  );
+  key("2");
+  expect(caret()).toBe("z");
+  key("Escape");
+  expect(find(".study .pause-hint")).toBeTruthy();
+  control("Show keyboard");
+  act(() => find('.study .board [aria-label="z"]').click());
+  expect(find(".st-results h1").textContent).toBe("Document completed");
+  key("a");
+  expect(find(".st-typing")).toBeNull();
+  expect(find(".st-progress").textContent).toBe("100%");
+  await click("Return to Document");
+  await discard();
+});
+
+it("keeps the editor draft intact while comparing additions and removals", async () => {
+  await select(file("chapter.txt", "Campus hiring 2027"));
+  await click("Preview & Edit");
+  await type("textarea", "campus hiring");
+  await click("Preview Changes");
+  expect(find(".st-compare del").textContent).toBe("Campus");
+  expect(find(".st-compare ins").textContent).toBe("campus");
+  expect(find(".st-comparison [role=status]").textContent).toContain(
+    "−3 removed · +1 added",
+  );
+  await click("Back to editing");
+  expect((find(".st-editor textarea") as HTMLTextAreaElement).value).toBe(
+    "campus hiring",
+  );
+  await click("Save Changes");
+  await discard();
+});

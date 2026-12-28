@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import {
-  Maximize,
   Mountain,
   Palette,
   Volume1,
@@ -25,7 +24,6 @@ export function TrainingHeader({
   study,
   progress,
   toggleSound,
-  focusMode,
   soundOpen = false,
 }: {
   p: Preferences;
@@ -37,7 +35,6 @@ export function TrainingHeader({
   study: () => void;
   progress: () => void;
   toggleSound: () => void;
-  focusMode?: () => void;
   soundOpen?: boolean;
 }) {
   const hint = (text: string) =>
@@ -71,11 +68,6 @@ export function TrainingHeader({
         <button onClick={progress}>Progress</button>
       </nav>
       <div className="tools">
-        {focusMode && (
-          <button aria-label="Enter Focus mode" onClick={focusMode}>
-            <Maximize />
-          </button>
-        )}
         <button
           aria-label="Theme"
           {...hint("Theme · " + p.theme)}
@@ -138,6 +130,11 @@ export function FinishButton({ finish }: { finish: () => void }) {
   );
 }
 
+export function sessionClock(seconds: number | null, elapsed: number) {
+  const passed = Math.floor(elapsed / 1000);
+  return clock(seconds === null ? passed : Math.max(0, seconds - passed));
+}
+
 export function LiveMetrics({
   visibility,
   seconds,
@@ -155,14 +152,13 @@ export function LiveMetrics({
   errors: number;
   children?: ReactNode;
 }) {
-  const passed = Math.floor(elapsed / 1000);
   const remaining = seconds !== null;
   return (
     <div className={visibility ? "glass metrics" : "pg-stats"}>
       {visibility?.timer !== false &&
         (children || (
           <span className="time">
-            <b>{clock(remaining ? Math.max(0, seconds - passed) : passed)}</b>{" "}
+            <b>{sessionClock(seconds, elapsed)}</b>{" "}
             {remaining ? "Time left" : "Elapsed time"}
           </span>
         ))}

@@ -27,7 +27,6 @@ const book = {
   word: 0,
   gap: 18,
   weight: 400,
-  focusWidth: "Comfortable",
   spacesShown: "Off",
   separators: false,
   highlight: true,
@@ -70,11 +69,6 @@ export const readingDefaults = {
   whitespace: true,
   lines: true,
   dashes: true,
-  focusNav: true,
-  focusStats: false,
-  focusBackdrop: true,
-  focusKeyboard: true,
-  focusControls: true,
 };
 export type Reading = typeof readingDefaults;
 export function selectPreset(r: Reading, preset: string): Reading {

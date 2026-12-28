@@ -11,6 +11,7 @@ export interface StudyPage {
 
 export interface Extraction {
   originalText: string;
+  metadataTitle?: string;
   pages?: StudyPage[];
 }
 

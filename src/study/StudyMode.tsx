@@ -6,22 +6,26 @@ import {
   type ComponentProps,
   type CSSProperties,
 } from "react";
-import { ClipboardPaste, FileUp, PenLine, Trash2 } from "lucide-react";
+import { ClipboardPaste, FileUp, PenLine } from "lucide-react";
 import { TrainingHeader } from "../training/Shared";
 import type { EditorMode, StudyDocument } from "./model";
 import { counts } from "./text";
 import { useStudy } from "./useStudy";
 import { accept } from "./validation";
+import { Workspace } from "./Workspace";
+import type { Result } from "../Report";
+import type { defaults } from "../usePreferences";
 import "./study.css";
-
-type Props = Omit<
+export type StudyProps = Omit<
   ComponentProps<typeof TrainingHeader>,
   "current" | "inert" | "study"
 > & {
+  reports: readonly Result[];
+  set: (p: typeof defaults) => void;
   active: boolean;
   blocked: boolean;
 };
-type Study = ReturnType<typeof useStudy>;
+export type Study = ReturnType<typeof useStudy>;
 
 function Counts({
   wordCount,
@@ -75,52 +79,8 @@ function Editor({ mode, state }: { mode: EditorMode; state: Study }) {
   );
 }
 
-function Prepared({
-  doc,
-  state,
-  browse,
-}: {
-  doc: StudyDocument;
-  state: Study;
-  browse: () => void;
-}) {
-  const [full, expand] = useState(false);
-  return (
-    <>
-      <h1 title={doc.title}>{doc.title}</h1>
-      <div>
-        <b>{doc.format.toUpperCase()}</b> · <Counts {...doc} />
-      </div>
-      <pre
-        key={String(full)}
-        tabIndex={0}
-        data-full={full}
-        aria-label="Document preview"
-      >
-        {full || doc.originalText.length <= 450
-          ? doc.originalText
-          : doc.originalText.slice(0, 450) + "…"}
-      </pre>
-      <div className="study-actions">
-        <button aria-expanded={full} onClick={() => expand(!full)}>
-          {full ? "Short preview" : "Inspect text"}
-        </button>
-        <button className="study-primary" onClick={browse}>
-          Select another file
-        </button>
-      </div>
-      <div className="study-actions">
-        <button onClick={() => state.show("input")}>Back to input</button>
-        <button onClick={state.remove}>
-          <Trash2 />
-          Remove
-        </button>
-      </div>
-    </>
-  );
-}
-
-export function StudyMode({ active, blocked, ...header }: Props) {
+export function StudyMode(props: StudyProps) {
+  const { active, blocked, set, reports, ...header } = props;
   const state = useStudy();
   const { doc, view, loading, load } = state;
   const picker = useRef<HTMLInputElement>(null);
@@ -145,6 +105,15 @@ export function StudyMode({ active, blocked, ...header }: Props) {
       workspace.current?.focus({ preventScroll: true });
   }, [active, view, loading]);
 
+  if (view === "ready" && state.book && !loading)
+    return (
+      <Workspace
+        key={state.book.doc.id}
+        book={state.book}
+        state={state}
+        props={props}
+      />
+    );
   if (!active) return null;
   return (
     <main
@@ -184,8 +153,6 @@ export function StudyMode({ active, blocked, ...header }: Props) {
               <button onClick={browse}>Select another file</button>
             </div>
           </>
-        ) : view === "ready" && doc ? (
-          <Prepared doc={doc} state={state} browse={browse} />
         ) : view === "Paste Text" || view === "Write Notes" ? (
           <Editor mode={view} state={state} />
         ) : (

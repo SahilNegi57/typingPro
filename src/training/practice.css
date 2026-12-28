@@ -44,8 +44,7 @@ main.training {
 .training[data-background="Plain"] {
   background: #0b2638;
 }
-.training::before,
-.training::after {
+.training::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -54,17 +53,14 @@ main.training {
   background: #000a17;
   opacity: var(--dim);
 }
-.training::after {
-  opacity: 0;
-  background: #031422;
+@media (pointer: fine) {
+  :is(.training, .pg).cursor-hidden,
+  :is(.training, .pg).cursor-hidden :is(.practice-stage, .copy, .pg-reader, .st-typing-input) {
+    cursor: none;
+  }
 }
-.training:is(.quiet, .immersed)::after {
-  opacity: var(--extra);
-}
-.training.cursor-hidden,
-.training.cursor-hidden * {
-  cursor: none !important;
-}
+
+
 :is(.training, .pg) .top-nav {
   width: min(1480px, 100%);
   margin-inline: auto;
@@ -172,41 +168,32 @@ main.training {
   flex: none;
   stroke-width: 1.8;
 }
-.training:is(.quiet, .immersed)
-  :is(.top-nav, .practice-bar:not([data-minimal="true"])) {
+/* Keep the same grid tracks and line widths throughout the transition. */
+.training.quiet :is(.top-nav, .practice-bar, .metrics),
+.training.quiet:not(.study) .type-hint,
+.pg.quiet :is(.pg-top, .pg-strip, .pg-head) {
   opacity: 0;
   pointer-events: none;
 }
-/* Live metrics stay readable while typing. Contrast leans lighter themes. */
-main.training {
-  --stat-fade: 0.72;
-}
-.training.Midnight {
-  --stat-fade: 0.8;
-}
-.training.Dusk {
-  --stat-fade: 0.78;
-}
-.training.quiet .metrics,
-.training.immersed .metrics,
-.training.quiet .type-hint,
-.training.immersed .type-hint {
-  opacity: var(--stat-fade);
+.minimal-progress {
+  height: 0;
+  margin-left: var(--first-line, 0px);
+  transform: translateY(-1.2em);
+  color: var(--mint);
+  font: 500 clamp(20px, 2vw, 30px)/1 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
+  opacity: 0;
 }
-.training.quiet .type-hint,
-.training.immersed .type-hint {
-  opacity: 0.15;
+.training.quiet .minimal-progress {
+  opacity: 1;
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.training, .pg) .top-nav,
-  .training .metrics,
-  .training .type-hint {
-    transition: opacity 240ms ease;
+  .training :is(.practice-bar, .metrics, .minimal-progress, .type-hint),
+  .pg .pg-head {
+    transition: opacity 200ms ease;
   }
-}
-.training .exit {
-  z-index: 1;
 }
 main.training section {
   display: flex;
@@ -279,14 +266,6 @@ main.training section {
   --hint: clamp(36px, 6dvh, 64px);
   position: relative;
 }
-.training .practice-stage::before {
-  content: "";
-  position: absolute;
-  inset: -12% -8%;
-  z-index: -1;
-  pointer-events: none;
-  background: none;
-}
 .training .copy {
   width: 100%;
   height: 3lh;
@@ -341,10 +320,10 @@ main.training section {
   color: var(--correct);
 }
 .training .wrong {
-  background: #8e162454;
+  background: #ff92921a;
   color: var(--wrong);
   text-decoration: none;
-  box-shadow: inset 0 -2px var(--wrong);
+  box-shadow: inset 0 -1px var(--wrong);
 }
 .training .typing-pointer {
   position: absolute;
@@ -513,13 +492,6 @@ main.training section {
   padding-inline: 10px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .training::after {
-    transition: opacity 350ms;
-  }
-  :is(.training, .pg) .top-nav,
-  .training .practice-bar {
-    transition: opacity 250ms;
-  }
   .training .stat-slot {
     transition: margin-top 280ms;
   }
@@ -589,6 +561,13 @@ main.training section {
     font-size: 19px;
   }
 }
+/* Keep Pause and Finish on the original toolbar row at tablet widths. */
+@media (min-width: 741px) and (max-width: 1050px) {
+  .training .practice-bar:has(.pause-control) button {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+}
 @media (max-width: 740px) {
   .training .practice-bar {
     flex-direction: column;
@@ -626,11 +605,9 @@ main.training section {
   :is(.training, .pg) .top-nav strong {
     font-size: clamp(18px, 5vw, 23px);
   }
-  :is(.training, .pg) .top-nav .tools button,
-  :is(.training, .pg) .top-nav .tools .focus-button {
+  :is(.training, .pg) .top-nav .tools button {
     padding: 8px;
   }
-  .top-nav .focus-button span,
   .training .primary-controls svg {
     display: none;
   }
@@ -1158,49 +1135,31 @@ article.preferences-panel {
 .practice-commands {
   display: contents;
 }
-.practice-toast {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 6;
-  max-width: 320px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border-left: 3px solid var(--mint);
-  background: #081728cc;
-  backdrop-filter: blur(14px);
-  color: #edf8ff;
-  font:
-    600 13px/1.4 "Segoe UI",
-    Arial,
-    sans-serif;
-  box-shadow: 0 12px 32px #00102066;
-}
-.training .practice-bar[data-minimal="true"] {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  pointer-events: none;
-}
-.training
-  .practice-bar[data-minimal="true"]
-  :is(.primary-controls, .practice-commands button, .pause-control[inert]) {
-  visibility: hidden;
-}
-.training .practice-bar[data-minimal="true"] .practice-actions::before {
-  visibility: hidden;
-}
-.training
-  .practice-bar[data-minimal="true"]
-  :is(.pause-control:not([inert]), .finish) {
+.training .type-hint:has(.pause-hint),
+.training .type-hint:has(button) {
+  opacity: 1;
   pointer-events: auto;
-  background: var(--glass);
-  border-color: var(--edge);
-  backdrop-filter: blur(12px);
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
-.training .practice-bar[data-minimal="true"] .finish:hover {
-  background: #174c52;
+:is(.pg, .training) .pause-hint {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 6px;
+  font: 500 13px/1.3 "Segoe UI", sans-serif;
+  color: white;
+  background: #061c31ed;
+  padding: 4px 12px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px #7af6d24d;
+}
+.pause-hint :is(strong,svg) { color: var(--mint); }
+.pause-hint strong {font:inherit;font-weight:700;letter-spacing:normal;margin:0;width:auto}
+@media (prefers-reduced-motion: no-preference) {
+  .pause-hint { animation: pause-in 160ms ease-out; }
+  @keyframes pause-in { from { opacity: 0; } }
 }
 .training .metrics .has-errors {
   color: #ff9899;

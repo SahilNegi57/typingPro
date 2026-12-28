@@ -16,13 +16,9 @@ export const defaults = {
   keyboard: false,
   lettersOnly: false,
   feedback: "Reactive" as Feedback,
-  automaticFocus: true,
   instructions: true,
   confirmRestart: false,
   restartKey: "Tab",
-  focusStats: true,
-  focusKeyboard: false,
-  focusDim: 38,
   timer: true,
   wpm: true,
   accuracy: true,
@@ -62,7 +58,6 @@ function settings(value: unknown) {
   // Profiles from before automatic sizing stored only a fixed pixel size.
   const savedSize = number(v.size, 22, 52, 0);
   return {
-    automaticFocus: v.automaticFocus !== false,
     instructions: v.instructions !== false,
     confirmRestart: v.confirmRestart === true,
     restartKey: choice(
@@ -70,9 +65,6 @@ function settings(value: unknown) {
       ["Tab", "Enter", "Off"],
       defaults.restartKey,
     ),
-    focusStats: v.focusStats !== false,
-    focusKeyboard: v.focusKeyboard === true,
-    focusDim: number(v.focusDim, 0, 90, defaults.focusDim),
     timer: v.timer !== false,
     wpm: v.wpm !== false,
     accuracy: v.accuracy !== false,
@@ -131,7 +123,6 @@ export const initial = {
   keySeconds: 30 as number | null,
   lastKeyTime: 30,
   timedKeys: false,
-  focus: false,
 };
 export type Practice = typeof initial;
 
@@ -176,7 +167,6 @@ export function loadPractice(v: unknown = read("practice")): Practice {
     keySeconds: seconds(v.keySeconds),
     lastKeyTime: seconds(v.keySeconds) ?? seconds(v.lastKeyTime) ?? 30,
     timedKeys: v.timedKeys === true,
-    focus: v.focus === true || v.textOnly === true,
   };
 }
 
@@ -192,14 +182,7 @@ export function exercise(p: Practice, mode = p.mode): Exercise {
 
 // Hydration is read-only. Only explicit edits write settings, never cursor, hits or elapsed time.
 export function usePreferences() {
-  const [p, update] = useState(() => {
-    const saved = settings(read("settings"));
-    const old = read("practice");
-    // Legacy Text Only is Focus with both optional surfaces switched off.
-    return record(old) && old.textOnly === true
-      ? { ...saved, focusStats: false, focusKeyboard: false }
-      : saved;
-  });
+  const [p, update] = useState(() => settings(read("settings")));
   const [practice, change] = useState(loadPractice);
   const [profiles, setProfiles] = useState(() =>
     list("profiles").flatMap((v) =>
@@ -268,7 +251,6 @@ export function usePreferences() {
     persist,
     remember,
     warning,
-    setFocus: (focus: boolean) => persist({ ...practice, focus }),
     resetPreferences: () => {
       set(defaults);
       persist(initial);

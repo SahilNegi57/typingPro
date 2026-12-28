@@ -408,18 +408,6 @@ input {
   accent-color: aquamarine;
   vertical-align: middle;
 }
-.exit {
-  position: fixed;
-  top: 12px;
-  right: 4vw;
-  font-size: 14px;
-  background: #03263d99;
-  opacity: 0.65;
-}
-.exit:hover,
-.exit:focus-visible {
-  opacity: 1;
-}
 @media (max-width: 1050px) {
   header,
   footer,
@@ -543,7 +531,6 @@ article {
   .dash,
   main:not(.progress) > header,
   main > footer,
-  .exit,
   .metrics,
   aside > article {
     animation: reveal-ui 200ms ease-out;

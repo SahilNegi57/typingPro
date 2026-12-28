@@ -200,7 +200,7 @@ it("keeps tabs and unusual whitespace exact when conversion is disabled", () => 
   expect(s.press("\u00a0", 30)).toBe(true);
   expect(s.rejected).toBe(false);
 });
-it("preserves a legacy bookmark's typography and hidden metrics without changing scores", () => {
+it("preserves a legacy bookmark's typography while ignoring obsolete Focus settings without changing scores", () => {
   const s = new PageSession(custom, prefs, 60);
   s.press("A", 10);
   const saved = JSON.parse(JSON.stringify(s.snapshot(20)));
@@ -214,10 +214,11 @@ it("preserves a legacy bookmark's typography and hidden metrics without changing
   };
   const restored = PageSession.restore(custom, saved);
   expect(restored.prefs).toMatchObject({
-    ...saved.prefs,
+    font: "Cambria", size: 31, line: 1.5, letter: 2, word: 4,
     preset: "Custom",
     spacesShown: "Off",
   });
+  expect(restored.prefs).not.toHaveProperty("focusStats");
   expect(restored.position).toBe(1);
   expect(restored.stats(30)).toEqual(s.stats(20));
 });
