@@ -198,10 +198,26 @@ export function exercise(p: Practice, mode = p.mode): Exercise {
     : { mode, drill, count: one ? 1 : p.groups, setup, one };
 }
 
+// Apply the landing choices once, without rewriting storage or changing
+// the loader used when the user explicitly selects an existing profile.
+function landingPractice(): Practice {
+  const saved = loadPractice();
+  const keys = saved.mode === "Keys";
+  return {
+    ...saved,
+    setup: { ...saved.setup, content: standard.content, difficulty: standard.difficulty },
+    mode: keys ? (saved.timedKeys ? "Time" : "Words") : saved.mode,
+    seconds: keys && saved.timedKeys ? saved.keySeconds : saved.seconds,
+    words: keys && !saved.timedKeys ? saved.groups : saved.words,
+    keys: alphabet,
+    strategy: "words",
+  };
+}
+
 // Hydration is read-only. Only explicit edits write settings, never cursor, hits or elapsed time.
 export function usePreferences() {
   const [p, update] = useState(() => settings(read("settings")));
-  const [practice, change] = useState(loadPractice);
+  const [practice, change] = useState(landingPractice);
   const [profiles, setProfiles] = useState(() =>
     list("profiles").flatMap((v) =>
       record(v) && typeof v.name === "string" && record(v.p)

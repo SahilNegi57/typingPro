@@ -716,6 +716,8 @@ function App() {
                 cancel={closePanel}
                 apply={(preview) => {
                   if (approve()) {
+                    if (panel === "Difficulty")
+                      trigger.current = document.querySelector<HTMLElement>(".training .copy");
                     remember(preview.config);
                     setTab("Practice");
                     navigate(false);

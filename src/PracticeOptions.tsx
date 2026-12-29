@@ -28,10 +28,11 @@ import {
   setupError,
   standard,
   type Category,
+  type Level,
   type Setup,
 } from "./training/model";
 import { pangrams } from "./training/content";
-import { keyError } from "./training/generate";
+import { generator, keyError } from "./training/generate";
 import { Choice } from "./training/Choice";
 import { RulesPanel } from "./training/Rules";
 
@@ -70,12 +71,22 @@ const cards = [
 ] as const;
 const descriptions = [
   "Short lowercase words.",
-  "Longer familiar words.",
+  "Longer words and simple phrases.",
   "Capitals and everyday punctuation.",
   "Numbers, dates and complex punctuation.",
-  "Symbols and technical vocabulary.",
-  "Choose your own rules.",
+  "Technical terms, symbols and operators.",
+  "Choose your characters and word length.",
 ];
+function levelExample(setup: Setup, difficulty: Level, drill: KeyDrill) {
+  const next = { ...setup, difficulty };
+  const issue = keyError(next, drill) || setupError(next);
+  if (issue) return issue;
+  // Isolate previews from the active session's shuffle bags and cursor.
+  const sample = generator(next, drill)(10);
+  if (setup.content === "Common Words" && difficulty === "Expert")
+    return sample.slice(0, sample.indexOf(";") + 1);
+  return sample.length > 83 ? sample.slice(0, 80).trimEnd() + "…" : sample;
+}
 type Props = {
   panel: string;
   practice: Practice;
@@ -118,7 +129,7 @@ function DurationMenu({
   const counts = keys ? groupCounts.slice(0, 5) : groupCounts;
   const [custom, edit] = useState(count && !counts.includes(count) ? "count" : "time");
   const initial =
-    time ?? (keys ? practice.lastKeyTime : practice.seconds) ?? 60;
+    time ?? (keys || practice.timedKeys ? practice.lastKeyTime : practice.seconds) ?? 60;
   const [minutes, min] = useState(String(Math.floor(initial / 60)));
   const [seconds, sec] = useState(String(initial % 60));
   const [amount, setAmount] = useState(
@@ -301,6 +312,13 @@ export function PracticeOptions({
     return config.drill;
   });
   const [advanced, expand] = useState(panel === "Custom rules");
+  const [example, showExample] = useState(session.setup.difficulty);
+  const exampleText = useMemo(
+    () => panel === "Difficulty" && !advanced
+      ? levelExample(setup, example, drill)
+      : "",
+    [panel, advanced, setup, example, drill],
+  );
   const [pangram, editPangram] = useState(false);
   const [alternative, regenerate] = useState<Session>();
   const [problem, warn] = useState("");
@@ -332,6 +350,7 @@ export function PracticeOptions({
           !!limit.one === !!config.one;
     if (
       !session.done &&
+      panel !== "Difficulty" &&
       !targeted &&
       sameLength &&
       next.content === session.setup.content &&
@@ -398,6 +417,9 @@ export function PracticeOptions({
                 key={d}
                 aria-label={d}
                 aria-pressed={setup.difficulty === d}
+                aria-describedby="level-example"
+                onPointerEnter={() => showExample(d)}
+                onFocus={() => showExample(d)}
                 onClick={() =>
                   d === "Custom"
                     ? customize()
@@ -520,6 +542,12 @@ export function PracticeOptions({
           </>
         )}
       </div>
+      {exampleText && (
+        <div className="level-example" id="level-example" aria-live="polite">
+          <strong>{example} example</strong>
+          <span>{exampleText}</span>
+        </div>
+      )}
       {(advanced || keys || pangram) && (
         <div className="setup-bottom">
           {advanced && (

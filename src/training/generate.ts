@@ -27,6 +27,40 @@ const library = {
   Pangrams: pangrams,
 };
 const simple = vocabulary.filter((w) => w.length <= 5);
+// Common Words stays a continuous stream. Short phrases share the existing
+// shuffle bags and leave the count and round semantics to the session.
+const easyPhrases = [
+  "morning coffee makes everyone smile",
+  "fresh bread from the bakery",
+  "walking together after school",
+  "sunlight through the kitchen window",
+  "reading quietly before breakfast",
+  "a friendly voice answered",
+  "another evening with friends",
+  "remember to bring your jacket",
+];
+const everyday = [
+  "The lake is quiet, and I can't hear the wind.",
+  "It's getting late, but the sky is still bright outside.",
+  "We missed the bus, so we're walking home together today.",
+  "If you're free tonight, come over for dinner with us.",
+  "The rain has stopped, and there's a rainbow over town.",
+  "I packed lunch, but I didn't bring anything to drink.",
+  "After work, we'll meet at the cafe near the station.",
+  "When you're ready, we can take the long way home.",
+];
+const questions = [
+  "Did you hear the rain?",
+  "Where did you find it?",
+  "Can we try again tomorrow?",
+  "Have you seen my keys?",
+];
+const snippets = [
+  "const total = (price * quantity) + tax;",
+  "return cache[key] ?? fetchValue(key);",
+  "if (latency >= threshold) retry();",
+  "const average = samples.reduce(add, 0) / samples.length;",
+];
 const technical =
   "algorithm archive bandwidth calibration circuit compiler configuration constraint database deployment efficiency encryption framework function geometry hypothesis interface inventory latency measurement network parameter precision protocol resolution sequence simulation spectrum storage template threshold variable workflow".split(
     " ",
@@ -162,13 +196,15 @@ export function generator(
     }
   }
   const nextWord = bag(wordList);
-  const compound = bag([
-    "don't",
-    "we'll",
-    "today's",
-    "well-known",
-    "self-care",
+  const easy = bag(easyPhrases);
+  const line = bag(previous ? everyday : everyday.slice(1));
+  const question = bag(questions);
+  const shortLine = bag([
+    "It's late, so let's go.",
+    "Come in, we're almost ready.",
+    "Relax, there's plenty of time.",
   ]);
+  const snippet = bag(snippets);
   const token = bag([
     "C++",
     "user_id",
@@ -252,31 +288,46 @@ export function generator(
       ? line.replace(/^\w+/, (w) => caseWord(w, r, random))
       : line;
   }
-  function group(base: string, i: number) {
-    if (custom) {
-      // Each cycle reserves one number slot and one symbol slot. Other
-      // positions always remain words, even with all four controls at 100%.
-      if (i % 4 === 1 && chance(r.numberRate)) return number();
-      if (i % 4 === 3 && chance(r.symbolRate)) return pick([...r.symbols]);
-      return (
-        (chance(r.capsRate) ? caseWord(base, r, random) : base) +
-        (chance(r.markRate) ? pick([...r.marks]) : "")
-      );
-    }
-    // Keep punctuation attached to whole words.
-    if (level < 2) return base;
-    if (level === 2 && i % 8 === 3) return compound();
-    if (level >= 3 && i % 6 === 2)
-      return numberValue(
-        (["Dates", "Times", "Percentages"] as const)[Math.floor(i / 6) % 3],
-        level,
-        random,
-      );
-    if (level === 4 && i % 6 === 4) return token();
-    if (level >= 3 && i % 6 === 3) return base + (i % 12 === 3 ? "," : ";");
-    return i === 0 ? first(base) : base;
+  function customGroup(base: string, i: number) {
+    if (i % 4 === 1 && chance(r.numberRate)) return number();
+    if (i % 4 === 3 && chance(r.symbolRate)) return pick([...r.symbols]);
+    return (
+      (chance(r.capsRate) ? caseWord(base, r, random) : base) +
+      (chance(r.markRate) ? pick([...r.marks]) : "")
+    );
   }
+
   let last = previous;
+  function common(count: number) {
+    if (level === 0) return Array.from({ length: count }, word).join(" ");
+    const words: string[] = [];
+    const add = (text: string) => words.push(...text.split(" "));
+    if (level === 1) {
+      add(easy());
+      while (words.length < count) add(sentence().slice(0, -1).toLowerCase());
+    } else if (level === 2) {
+      // Ten-word lines and short questions fit the standard count presets.
+      if (!last && count >= 10) add(everyday[0]);
+      while (words.length < count) {
+        if (words.length % 25 === 10) add(question());
+        else if (count - words.length <= 5) add(shortLine());
+        else add(line());
+      }
+    } else {
+      const date = numberValue("Dates", level, random);
+      const time = numberValue("Times", level, random);
+      if (level === 3) {
+        if (count === 1) return date;
+        const city = pick(["Paris", "London", "Berlin", "Delhi", "Tokyo"]);
+        add(`On ${date} in ${city}, the ${time} train arrived; we boarded.`);
+      } else {
+        add(snippet());
+        add(`[build log] ${date} UTC, ${time} status=OK; token: ${token()}`);
+      }
+      while (words.length < count) add(sentence());
+    }
+    return words.slice(0, count).join(" ");
+  }
   return (count: number) => {
     if (rounds(c)) return phrase();
     const make = () => {
@@ -294,13 +345,9 @@ export function generator(
           drill.strategy === "words"
             ? undefined
             : letterGroups([...drill.keys], count, new Set(), width);
-        return Array.from({ length: count }, (_, i) => {
-          const base = groups?.[i] ?? word();
-          if (custom)
-            return chance(r.capsRate) ? caseWord(base, r, random) : base;
-          return level >= 2 && i === 0 ? first(base) : base;
-        }).join(" ");
+        return groups?.join(" ") ?? Array.from({ length: count }, word).join(" ");
       }
+      if (c === "Common Words" && !custom) return common(count);
       if (c === "Mixed Practice" && !custom) {
         const groups: string[] = [];
         while (groups.length < count) {
@@ -325,7 +372,7 @@ export function generator(
           ? number()
           : c === "Symbols"
             ? symbolGroup()
-            : group(word(), i),
+            : customGroup(word(), i),
       ).join(" ");
     };
     let next = make();

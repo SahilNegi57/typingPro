@@ -13,6 +13,7 @@ beforeAll(async () => {
 });
 afterEach(() => {
   for (const el of drops()) el.dispatchEvent(new Event("animationcancel"));
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 afterAll(() => vi.unstubAllGlobals());
@@ -30,6 +31,7 @@ async function press(key: string, left: number, repeat = false) {
 }
 
 it("scores held keys immediately while sampling only the falling decoration", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const now = performance.now();
   const clock = vi.spyOn(performance, "now").mockReturnValue(now);
   for (let i = 0; i < 24; i++) {

@@ -266,7 +266,7 @@ it("finishes a sequence on its last character and repeats a pinned prompt in unl
 });
 it("records compatible completions and preserves legacy comparisons and JSON data", () => {
   const s = new Session({ mode: "Time", seconds: 30, setup: standard });
-  s.press("t", 0);
+  s.press("T", 0);
   expect(s.press("h", 30000)).toBeUndefined();
   const info = practiceInfo(s, 30000);
   const r: Result = {
@@ -286,7 +286,8 @@ it("records compatible completions and preserves legacy comparisons and JSON dat
     ]),
   ).toBeUndefined();
   expect(comparison(r, [old])?.kind).toBe("best");
-  expect(breakdown([r]).every((v) => v.accuracy === "—")).toBe(true);
+  expect(breakdown([r]).map(v => v.accuracy)).toEqual(["—", "—", "—", "100%"]);
+  expect(breakdown([legacy]).every((v) => v.accuracy === "—")).toBe(true);
   const data = entries([r, legacy]);
   const restored = parseBackup(
     backup({ reports: data, days: [], legacy: [] }),
@@ -304,6 +305,10 @@ it("keeps common vocabulary separate from sentences and uses real technical toke
       expect(groups.join(" ")).toMatch(
         /\d{4}-\d\d-\d\d .*?, .*?\d\d:\d\d .*?;/,
       );
+    } else if (difficulty === "Intermediate") {
+      const opening = groups.slice(0, 15).join(" ");
+      expect(opening).toMatch(/^[A-Z].*,.*[a-z]'[a-z].*\. [A-Z].*\?$/);
+      expect(groups.join(" ")).not.toMatch(/[0-9@#$%]/);
     } else expect(groups.every((w) => !/[.,?!;:]$/.test(w))).toBe(true);
     if (difficulty === "Easy" || difficulty === "Beginner")
       expect(groups.join(" ")).toMatch(/^[a-z ]+$/);
@@ -324,8 +329,8 @@ it("keeps common vocabulary separate from sentences and uses real technical toke
   }
 });
 
-it("cycles through dictionary matches without filler and balances letter drills", () => {
-  const setup = { ...standard, content: "Selected Keys" as const };
+it("cycles through Beginner dictionary matches without filler and balances letter drills", () => {
+  const setup: Setup = { ...standard, difficulty: "Beginner", content: "Selected Keys" };
   const real = { strategy: "words" as const, keys: "asdf" };
   expect(() => generator(setup, { ...real, keys: "qx" })).toThrow(/Key Drills/);
   const restricted = generator(setup, real, seeded())(60).split(" ");
@@ -338,6 +343,32 @@ it("cycles through dictionary matches without filler and balances letter drills"
   const drills = generator(setup, { strategy: "custom", keys: "qzx" })(31);
   const counts = [..."qzx"].map((c) => drills.split(c).length - 1);
   expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+});
+
+it.each(levels)("keeps home-row practice strictly within the selected keys at %s", difficulty => {
+  for (const strategy of ["words", "custom"] as const) {
+    const draw = generator(
+      { ...standard, difficulty, content: "Selected Keys" },
+      { keys: "asdfghjkl", strategy },
+      seeded(),
+    );
+    for (let i = 0; i < 4; i++)
+      expect(draw(50)).toMatch(/^[asdfghjkl]+( [asdfghjkl]+){49}$/);
+  }
+});
+
+it("keeps Intermediate openings punctuated across shuffled and timed blocks", () => {
+  const draw = generator(standard, undefined, seeded());
+  const blocks = Array.from({ length: 12 }, () => draw(50));
+  expect(new Set(blocks).size).toBe(blocks.length);
+  for (const block of blocks) {
+    const opening = block.split(" ").slice(0, 10).join(" ");
+    expect(opening).toMatch(/^[A-Z].*\.$/);
+    expect(opening).toContain(",");
+    expect(opening).toContain("'");
+    expect(block).toMatch(/\? [A-Z]/);
+    expect(block.split(" ")).toHaveLength(50);
+  }
 });
 
 it("preserves random pangrams and saved sentence selections", () => {

@@ -147,7 +147,7 @@ it("discards edits on close and reopens with the last applied configuration", ()
 });
 
 it("trains all five missed targets evenly from the automatic report", () => {
-  // The timed passage begins with 'the la'.
+  // The timed passage begins with 'The la'.
   finishTimed([..."!!! !!"]);
   click("Practise Missed Keys");
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -157,7 +157,7 @@ it("trains all five missed targets evenly from the automatic report", () => {
 });
 
 it("trains space-only mistakes with short real words and frequent boundaries", () => {
-  finishTimed([..."the!"]);
+  finishTimed([..."The!"]);
   click("Practise Missed Keys");
   for (let i = 0; i < 2; i++) {
     expect(text()).toMatch(/^[a-z]{1,2}( [a-z]{1,2}){24}$/);
@@ -210,7 +210,7 @@ it("records a completed valid custom exercise and keeps the selection on Enter",
 });
 
 it("preserves scoring, target attribution and the daily record for a valid test", () => {
-  finishTimed(["t", "x", "Backspace", "h"]);
+  finishTimed(["T", "x", "Backspace", "h"]);
   const [report] = JSON.parse(localStorage.getItem("tp:reports")!);
   expect(report).toMatchObject({
     hits: 3,
@@ -240,7 +240,7 @@ it("counts character errors immediately and keeps them after Backspace and corre
   expect(counter.previousElementSibling?.textContent).toContain("Accuracy");
   expect(counter.textContent).toBe("0 Errors");
   expect(counter.querySelector(".has-errors")).toBeNull();
-  type(["Shift", "Enter", "Tab", "ArrowLeft", "Backspace", "t"]);
+  type(["Shift", "Enter", "Tab", "ArrowLeft", "Backspace", "T"]);
   expect(liveErrors()).toBe(0);
   keyEvent("keydown", " ", "Space");
   expect(liveErrors()).toBe(1);
@@ -326,12 +326,12 @@ it.each(["Time", "Keys"])(
 it("tracks physical keydown, separate releases and blur with simultaneous right and wrong presses", () => {
   toggleKeyboard();
   expect(cap("t").matches(".expected")).toBe(true);
-  keyEvent("keydown", "t", "KeyT");
+  keyEvent("keydown", "T", "KeyT");
   keyEvent("keydown", "a", "KeyQ");
   expect(cap("t").matches(".pressed.correct")).toBe(true);
   expect(cap("q").matches(".pressed.incorrect")).toBe(true);
   expect(cap("h").matches(".pressed")).toBe(false);
-  keyEvent("keyup", "t", "KeyT");
+  keyEvent("keyup", "T", "KeyT");
   expect(cap("t").matches(".pressed")).toBe(false);
   expect(cap("q").matches(".pressed")).toBe(true);
   act(() => {
@@ -394,7 +394,7 @@ it("retains the passage and keeps input working when the keyboard is hidden, inc
 });
 
 it("keeps Resume and Finish accessible after settings and preserves timing, position and scoring", () => {
-  type(["t"]);
+  type(["T"]);
   pointer();
   click("Settings");
   click("Close");
@@ -676,7 +676,7 @@ it("loads existing settings and older profiles without losing progress or histor
 
 it("scores a batch of keydowns without dropping input and restores controls on timeout", () => {
   act(() => {
-    for (const key of "the lake")
+    for (const key of "The lake")
       window.dispatchEvent(new KeyboardEvent("keydown", { key }));
   });
   expect(cursor()).toBe(8);
@@ -697,11 +697,91 @@ async function reload() {
   });
 }
 
+it.each(["Beginner", "Expert"])("lands on Intermediate despite saved %s practice", async difficulty => {
+  const saved = JSON.stringify({
+    mode: "Time", seconds: 137, keys: "asdf", setup: { difficulty, content: "Numbers" },
+  });
+  localStorage.setItem("tp:practice", saved);
+  localStorage.setItem("tp:settings", JSON.stringify({
+    keyboard: true, feedback: "Learning", theme: "Dusk", font: "Courier New",
+  }));
+  await reload();
+  expect(localStorage.getItem("tp:practice")).toBe(saved);
+  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(button("Content").textContent).toBe("Common Words");
+  expect(button("Keys").textContent).toBe("All Keys");
+  expect(metrics()).toContain("02:17");
+  expect(document.querySelector(".training.Dusk .practice-start-tip:not(.hide)")).toBeTruthy();
+  expect(document.querySelector("aside, .keyboard-fold[inert]")).toBeNull();
+  expect(cap("t").matches(".expected")).toBe(true);
+  keyEvent("keydown", "T", "KeyT");
+  expect(cursor()).toBe(1);
+  expect(liveErrors()).toBe(0);
+  expect(cap("t").matches(".pressed")).toBe(false);
+  expect(cap("h").matches(".expected")).toBe(true);
+});
+
+it("previews levels without changing the passage and keeps the chosen level for the visit", async () => {
+  const original = text();
+  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(button("30 seconds").getAttribute("aria-pressed")).toBe("true");
+  click("Difficulty");
+  expect(button("Intermediate").getAttribute("aria-pressed")).toBe("true");
+  act(() => button("Expert").focus());
+  expect(document.querySelector(".level-example")?.textContent).toContain("Expert");
+  expect(text()).toBe(original);
+  click("Expert");
+  expect(document.querySelector("aside")).toBeNull();
+  expect(document.activeElement).toBe(document.querySelector(".copy"));
+  const chosen = text();
+  expect(chosen).toMatch(/[=+*?]/);
+  click("Restart");
+  expect(text()).toBe(chosen);
+  click("Generate new exercise");
+  expect(text()).not.toBe(chosen);
+  const shuffled = text();
+  click("Settings");
+  click("Close");
+  await openPages();
+  click("Back to home");
+  expect(text()).toBe(shuffled);
+  expect(button("Difficulty").textContent).toBe("Expert");
+  type([shuffled[0]]);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  click("Difficulty");
+  click("Beginner");
+  expect(confirm).toHaveBeenCalledOnce();
+  click("Close");
+  expect(text().startsWith(shuffled)).toBe(true);
+  expect(cursor()).toBe(1);
+  expect(button("Difficulty").textContent).toBe("Expert");
+  await reload();
+  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(cursor()).toBe(0);
+});
+
+// Reload always lands on Common Words. Explicitly recall the saved setup
+// through the existing profile UI to check drill and prompt persistence.
+async function reloadSavedExercise() {
+  const stored = localStorage.getItem("tp:practice");
+  click("Profiles");
+  vi.spyOn(window, "prompt").mockReturnValue("Saved exercise");
+  click("Save current settings");
+  click("Close");
+  await reload();
+  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(button("Content").textContent).toBe("Common Words");
+  expect(button("Keys").textContent).toBe("All Keys");
+  expect(localStorage.getItem("tp:practice")).toBe(stored);
+  click("Profiles");
+  click("Saved exercise");
+}
+
 it("restores a balanced missed-letter drill after reload without restoring the cursor", async () => {
   finishTimed([..."!!! !!"]);
   click("Practise Missed Keys");
   type(["!"]);
-  await reload();
+  await reloadSavedExercise();
   expect(cursor()).toBe(0);
   expect(liveErrors()).toBe(0);
   expect(text()).toMatch(/^[thela]{4}( [thela]{4}){24}$/);
@@ -709,9 +789,9 @@ it("restores a balanced missed-letter drill after reload without restoring the c
 });
 
 it("restores spacing practice until a custom key selection replaces it", async () => {
-  finishTimed([..."the!"]);
+  finishTimed([..."The!"]);
   click("Practise Missed Keys");
-  await reload();
+  await reloadSavedExercise();
   expect(text()).toMatch(/^[a-z]{1,2}( [a-z]{1,2}){24}$/);
   openKeys();
   click("Bottom Row");
@@ -720,7 +800,7 @@ it("restores spacing practice until a custom key selection replaces it", async (
     "7 of 26 letters selected",
   );
   click("Apply");
-  await reload();
+  await reloadSavedExercise();
   expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("zxcvbnm"));
 });
 
@@ -741,7 +821,7 @@ it("restores drill choices independently of live input", async () => {
   click("Show keyboard");
   click("Close");
   type(["a"]);
-  await reload();
+  await reloadSavedExercise();
   expect(cursor()).toBe(0);
   expect(button("Duration").textContent).toContain("100 groups");
   expect(new Set(text().replaceAll(" ", ""))).toEqual(new Set("zxcvbnm"));
@@ -750,7 +830,7 @@ it("restores drill choices independently of live input", async () => {
 
   setTime("2", "17");
   click("Apply");
-  await reload();
+  await reloadSavedExercise();
   expect(metrics()).toContain("02:17");
   click("Duration");
   click("Custom count");
@@ -824,14 +904,14 @@ it("validates stored settings field by field without writing defaults during hyd
   localStorage.setItem("tp:profiles", "{}");
   await reload();
   expect(localStorage.getItem("tp:settings")).toBe(saved);
-  expect(button("Duration").textContent).toContain("25 groups");
+  expect(button("Duration").textContent).toContain("25 words");
   expect(document.querySelector(".keyboard-slot[inert]")).toBeTruthy();
   expect(button("Unmute typing sounds").dataset.tip ?? button("Unmute typing sounds").title).toContain("Muted");
   expect(button("Theme").dataset.tip ?? button("Theme").title).toContain("Alpine Glass");
 });
 
 it("shows a dedicated empty dashboard and resumes the exact timed session", () => {
-  type(["t", "h"]);
+  type(["T", "h"]);
   const original = text();
   vi.mocked(performance.now).mockReturnValue(3000);
   click("Progress");
@@ -852,7 +932,7 @@ it("shows a dedicated empty dashboard and resumes the exact timed session", () =
   expect(reports()).toHaveLength(0);
 });
 it("shows a single point and opens the original report without creating another", () => {
-  finishTimed(["t", "x"]);
+  finishTimed(["T", "x"]);
   click("Progress");
   expect(document.querySelectorAll(".plot > .dot")).toHaveLength(1);
   expect(document.querySelector(".chart-tip")?.textContent).toContain(
@@ -1176,7 +1256,7 @@ it("shows the correct interval and cumulative errors during keyboard inspection"
 
 it("restarts the exact completed exercise and creates a new test with the same limit", () => {
   const original = text();
-  finishTimed(["t", "h", "e"]);
+  finishTimed(["T", "h", "e"]);
   expect(document.querySelector(".perfect")?.textContent).toContain(
     "No missed keys",
   );
@@ -1335,7 +1415,7 @@ it("retains the last custom key timer after starting unlimited and reloading", a
   ).toEqual(["1", "23"]);
 });
 it("starts a spacing drill from the session heatmap and keeps a perfect chart visible", () => {
-  finishTimed([..."the "]);
+  finishTimed([..."The "]);
   click("Raw · 3s");
   click("WPM");
   expect(button("WPM").getAttribute("aria-pressed")).toBe("true");
@@ -1383,7 +1463,7 @@ it("keeps one-round pangrams, verifies coverage and stores capital accuracy", as
   click("Apply");
   click("Duration");
   click("One round");
-  await reload();
+  await reloadSavedExercise();
   expect(text()).toBe("The quick brown fox jumps over the lazy dog.");
   expect(document.querySelector(".coverage")).toBeNull();
   type(["t"]);
@@ -1432,16 +1512,8 @@ it("shows shifted symbols, distinguishes physical feedback and practises only mi
 it("saves practice choices in new profiles and restores custom frequencies without restoring input", async () => {
   click("Difficulty");
   click("Custom");
-  const slider = document.querySelector<HTMLInputElement>(
-    '[aria-label="Numbers frequency"]',
-  )!;
-  act(() => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )!.set!.call(slider, "100");
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  expect(document.querySelector(".rules-body input[type=range]")).toBeNull();
+  click("Numbers");
   click("Apply");
   click("Profiles");
   vi.spyOn(window, "prompt").mockReturnValue("Training");
@@ -1658,7 +1730,7 @@ it("restores Both through the Pages reset and keeps the selection after refresh"
   click("Close");
   await reload();
   toggleKeyboard();
-  keyEvent("keydown", "t", "KeyT");
+  keyEvent("keydown", "T", "KeyT");
   expect(cap("t").matches(".pressed.correct")).toBe(true);
   expect(cap("h").matches(".expected")).toBe(true);
 });
@@ -2579,14 +2651,14 @@ it("defaults to real words, explains sparse selections and remembers explicit dr
   expect(document.querySelector("[role=alert]")?.textContent).toContain("Key Drills");
   click("Key Drills");
   click("Apply");
-  await reload();
+  await reloadSavedExercise();
   expect(text()).toMatch(/^[zxcvbnm ]+$/);
   openKeys();
   expect(button("Key Drills").getAttribute("aria-pressed")).toBe("true");
   click("Real Words");
   click("Home Row");
   click("Apply");
-  await reload();
+  await reloadSavedExercise();
   const original = text();
   click("Restart");
   expect(text()).toBe(original);
@@ -2610,7 +2682,7 @@ it("keeps the pangram picker open through dropdown Escape and saves the repeated
   expect(selected).not.toContain("quick brown");
   click("Repeat sentence");
   click("Apply");
-  await reload();
+  await reloadSavedExercise();
   expect(text().trim()).toBe(selected);
 });
 
@@ -2689,7 +2761,7 @@ it.each(["Practice", "Pages"])(
       localStorage.setItem("tp:settings", JSON.stringify({ confirmRestart: true }));
       await reload();
     }
-    type([mode === "Pages" ? "T" : "t"]);
+    type(["T"]);
     pointer();
     vi.mocked(performance.now).mockReturnValue(3000);
     const confirm = vi.spyOn(window, "confirm").mockImplementation(() => {
@@ -2712,7 +2784,7 @@ it.each(["Practice", "Pages"])(
 
 it("resumes Practice exactly once on correct, shifted wrong, Space, virtual and correction input", () => {
   toggleKeyboard();
-  type(["t"]);
+  type(["T"]);
   vi.mocked(performance.now).mockReturnValue(3000);
   click("Pause");
   vi.mocked(performance.now).mockReturnValue(45000);
@@ -2755,7 +2827,7 @@ it("resumes Practice exactly once on correct, shifted wrong, Space, virtual and 
 });
 
 it("restores controls on idle pause and resumes with exactly the next character", () => {
-  type(["t"]);
+  type(["T"]);
   vi.mocked(performance.now).mockReturnValue(10000);
   advance(9000);
   expect(document.querySelectorAll(".pause-hint")).toHaveLength(1);
@@ -2778,7 +2850,7 @@ it("suspends on blur and hidden tabs and excludes both waits from the timed exer
     window.dispatchEvent(new Event("blur"));
   });
   expect(document.querySelector(".pause-hint")).toBeNull();
-  type(["t"]);
+  type(["T"]);
   vi.mocked(performance.now).mockReturnValue(3000);
   act(() => {
     window.dispatchEvent(new Event("blur"));
@@ -2924,7 +2996,7 @@ it("persists optional inline statistics independently of the full landing pill",
 
 it("reverses the shared keyboard fold without replacing it or consuming paused input", async () => {
   const board = document.querySelector(".keyboard-fold .board")!;
-  type(["t"]);
+  type(["T"]);
   pointer();
   click("Pause");
   for (let i = 0; i < 7; i++) toggleKeyboard();
@@ -2944,7 +3016,7 @@ it("marks the expected character, active word and unresolved errors without chan
   expect(letters().slice(0, 5).map(c => c.className)).toEqual([
     "caret", "current-word", "current-word", "upcoming", "upcoming",
   ]);
-  type(["t", "!", " "]);
+  type(["T", "!", " "]);
   expect(letters().slice(0, 4).map(c => c.className)).toEqual([
     "right", "wrong", "wrong", "caret",
   ]);
