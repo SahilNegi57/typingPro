@@ -521,12 +521,6 @@ article {
     transform: translateY(8px);
   }
 }
-@keyframes reveal-keyboard {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.985);
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .dash,
   main:not(.progress) > header,
@@ -534,9 +528,6 @@ article {
   .metrics,
   aside > article {
     animation: reveal-ui 200ms ease-out;
-  }
-  .board {
-    animation: reveal-keyboard 200ms ease-out;
   }
   button:not(.board button),
   select {

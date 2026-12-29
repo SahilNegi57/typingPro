@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import {
   Mountain,
   Palette,
@@ -14,7 +14,7 @@ import type { defaults } from "../usePreferences";
 
 type Preferences = typeof defaults;
 
-export function TrainingHeader({
+export const TrainingHeader = memo(function TrainingHeader({
   p,
   current,
   inert,
@@ -111,13 +111,15 @@ export function TrainingHeader({
       </div>
     </header>
   );
-}
+});
 
-export function FinishButton({ finish }: { finish: () => void }) {
+export function FinishButton({ finish, toolbar = false }: { finish: () => void; toolbar?: boolean }) {
+  const hint = "Finish and view results";
   return (
     <button
       className="finish"
-      title="Finish and view results"
+      title={toolbar ? undefined : hint}
+      data-tip={toolbar ? hint : undefined}
       onClick={finish}
       onKeyDown={(e) => {
         if (e.repeat && (e.key === "Enter" || e.key === " "))

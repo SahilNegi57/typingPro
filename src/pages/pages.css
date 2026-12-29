@@ -290,29 +290,6 @@ main.pg:not(.results-page) {
   flex: 1 0 auto;
   min-width: 0;
 }
-.pg-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  flex-shrink: 0;
-  min-width: 0;
-}
-.pg-fold > div {
-  min-height: 0;
-  overflow: hidden;
-}
-.pg-fold[inert] {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  pointer-events: none;
-}
-.pg-keyboard > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-.pg-keyboard[inert] .board {
-  transform: translateY(16px);
-}
 .pg-glass .pg-head {
   flex-wrap: nowrap;
 }
@@ -341,10 +318,7 @@ main.pg:not(.results-page) {
   scrollbar-color: #8dc9dc99 transparent;
 }
 .pg-glass .board {
-  flex-shrink: 0;
   margin: 9px auto 3px;
-  animation: none;
-  backdrop-filter: none;
   width: min(680px, 100%);
   padding: 5px;
 }
@@ -357,7 +331,6 @@ main.pg:not(.results-page) {
   font-size: 13px;
   width: 6.8%;
   min-width: 0;
-  box-shadow: 0 2px #081621;
 }
 .pg-dialog {
   flex-direction: column;
@@ -574,23 +547,11 @@ body:has(.pg-dialog[open]) {
   .pg-reader {
     transition: padding-right var(--layout);
   }
-  .pg {
-    --ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --layout: 300ms var(--ease);
-  }
   main.pg {
     transition: padding-bottom var(--layout);
   }
   .pg::before {
     transition: opacity 260ms ease;
-  }
-  .pg-fold {
-    transition:
-      grid-template-rows var(--layout),
-      opacity 200ms ease;
-  }
-  .pg-keyboard .board {
-    transition: transform 280ms var(--ease);
   }
   .pg-reader > div {
     transition: width var(--layout);
@@ -672,10 +633,6 @@ body:has(.pg-dialog[open]) {
   .pg.adjusting .pg-reader {
     padding-right: clamp(6px, calc(1050px - 48vw), 54%);
   }
-}
-.pg-glass .board .row button:is(:active, .pressed) {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 5px #001a263d;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1329,7 +1286,7 @@ main.pg:not(.results-page) .pg-reader {
 
 /* Smooth button feedback across the Pages view. */
 @media (prefers-reduced-motion: no-preference) {
-  .pg button,
+  .pg button:not(.board button),
   .pg select {
     transition:
       background-color 160ms ease,
@@ -1339,7 +1296,7 @@ main.pg:not(.results-page) .pg-reader {
       opacity 160ms ease,
       box-shadow 160ms ease;
   }
-  .pg button:active {
+  .pg button:not(.board button):active {
     transform: translateY(1px);
   }
   .pg-top,

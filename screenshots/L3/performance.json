@@ -1,0 +1,165 @@
+{
+  "30": {
+    "count": 10,
+    "from": 0,
+    "index": 10,
+    "interval": 400,
+    "actualWpm": 30,
+    "sync": 10,
+    "commit": {
+      "median": 3.099999997764826,
+      "p95": 6.100000001490116,
+      "max": 6.100000001490116
+    },
+    "nextFrame": {
+      "median": 8.300000000745058,
+      "p95": 16.699999999254942,
+      "max": 16.699999999254942
+    },
+    "alignment": {
+      "dx": -1,
+      "dy": 0.0078125,
+      "movement": 0,
+      "typed": 10,
+      "caretCount": 1,
+      "errors": "0",
+      "visible": 3
+    }
+  },
+  "60": {
+    "count": 17,
+    "from": 10,
+    "index": 27,
+    "interval": 200,
+    "actualWpm": 60,
+    "sync": 17,
+    "commit": {
+      "median": 2,
+      "p95": 2.699999999254942,
+      "max": 2.699999999254942
+    },
+    "nextFrame": {
+      "median": 9.100000001490116,
+      "p95": 16.199999999254942,
+      "max": 16.199999999254942
+    },
+    "alignment": {
+      "dx": -1,
+      "dy": 0.0078125,
+      "movement": 0,
+      "typed": 27,
+      "caretCount": 1,
+      "errors": "0",
+      "visible": 3
+    }
+  },
+  "100": {
+    "count": 26,
+    "from": 27,
+    "index": 53,
+    "interval": 120,
+    "actualWpm": 100,
+    "sync": 26,
+    "commit": {
+      "median": 2.5,
+      "p95": 3.300000000745058,
+      "max": 3.600000001490116
+    },
+    "nextFrame": {
+      "median": 6.300000000745058,
+      "p95": 17.399999998509884,
+      "max": 18.100000001490116
+    },
+    "alignment": {
+      "dx": -1,
+      "dy": 0.0078125,
+      "movement": 0,
+      "typed": 53,
+      "caretCount": 1,
+      "errors": "0",
+      "visible": 3
+    }
+  },
+  "150": {
+    "count": 104,
+    "from": 53,
+    "index": 157,
+    "interval": 80,
+    "actualWpm": 150,
+    "sync": 104,
+    "commit": {
+      "median": 1.699999999254942,
+      "p95": 2.699999999254942,
+      "max": 3.199999999254942
+    },
+    "nextFrame": {
+      "median": 7.900000002235174,
+      "p95": 16.899999998509884,
+      "max": 17.5
+    },
+    "alignment": {
+      "dx": -1,
+      "dy": 0.0078125,
+      "movement": 0,
+      "typed": 157,
+      "caretCount": 1,
+      "errors": "0",
+      "visible": 3
+    }
+  },
+  "burst": {
+    "count": 38,
+    "from": 157,
+    "index": 195,
+    "interval": 9,
+    "actualWpm": 1315,
+    "sync": 38,
+    "commit": {
+      "median": 2,
+      "p95": 4.099999997764826,
+      "max": 4.199999999254942
+    },
+    "nextFrame": {
+      "median": 11.300000000745058,
+      "p95": 13.399999998509884,
+      "max": 16.699999999254942
+    },
+    "alignment": {
+      "dx": -1,
+      "dy": 0.0078125,
+      "movement": 0,
+      "typed": 195,
+      "caretCount": 1,
+      "errors": "0",
+      "visible": 3
+    }
+  },
+  "reverse": {
+    "count": 84,
+    "from": 195,
+    "index": 111,
+    "interval": 14,
+    "actualWpm": 848,
+    "sync": 84,
+    "commit": {
+      "median": 2,
+      "p95": 5.300000000745058,
+      "max": 7.5
+    },
+    "nextFrame": {
+      "median": 10.099999997764826,
+      "p95": 16.300000000745058,
+      "max": 19.799999997019768
+    },
+    "alignment": {
+      "dx": -1,
+      "dy": 0.0078125,
+      "movement": 0,
+      "typed": 111,
+      "caretCount": 1,
+      "errors": "0",
+      "visible": 3
+    }
+  },
+  "errors": []
+}

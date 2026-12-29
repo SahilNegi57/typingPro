@@ -57,7 +57,6 @@ export const readingDefaults = {
   scroll: "Smooth continuous",
   speed: "Normal",
   stats: true,
-  keyboard: false,
   capitals: true,
   punctuation: true,
   numbers: true,

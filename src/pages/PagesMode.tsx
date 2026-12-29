@@ -1,3 +1,4 @@
+import { Fold, KeyboardFold } from "../training/KeyboardFold";
 import {
   useEffect,
   useLayoutEffect,
@@ -6,7 +7,6 @@ import {
   useReducer,
   memo,
   useCallback,
-  type ReactNode,
 } from "react";
 import {
   Plus,
@@ -22,17 +22,18 @@ import {
   VolumeX,
 } from "lucide-react";
 import { PauseHint } from "../training/PauseHint";
-import { usePracticeKeys, VirtualKeyboard } from "../Keyboard";
+import { FeedbackOptions, usePracticeKeys } from "../Keyboard";
 import { useTypingFocus } from "../training/useTypingFocus";
 import { click, dropLetter, errorSound, shake } from "../practice";
 import { TrainingHeader, LiveMetrics, FinishButton } from "../training/Shared";
 import { audible } from "../training/sounds";
 import { duration } from "../session";
 import { Report, type Result } from "../Report";
-import type { defaults } from "../usePreferences";
+import { defaults } from "../usePreferences";
 import type { usePracticeHistory } from "../usePracticeHistory";
-import { PageSession, type Limit, type Snapshot } from "./engine";
+import { PageSession, type Limit } from "./engine";
 import {
+  readingDefaults,
   normalize,
   randomPassage,
   changesTarget,
@@ -66,22 +67,6 @@ type Props = {
   train: (keys: string[]) => void;
 };
 const now = () => performance.now();
-function Fold({
-  hidden,
-  name,
-  children,
-}: {
-  hidden: boolean;
-  name: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={"pg-fold " + name} inert={hidden} aria-hidden={hidden}>
-      <div>{children}</div>
-    </div>
-  );
-}
-const Board = memo(VirtualKeyboard);
 const ReadingSettings = memo(Settings);
 
 // Keep the keyboard and settings independent of the 100ms clock updates.
@@ -122,12 +107,6 @@ export function PagesMode({
   const [, refresh] = useReducer((n) => n + 1, 0);
   const r = s.prefs;
   const locked = blocked || !!panel || !active || !ready;
-  function restorePassage(passage: Passage, saved: Snapshot) {
-    const restored = PageSession.restore(passage, saved);
-    // Visibility belongs to the reader, not the passage's older bookmark.
-    restored.prefs.keyboard = p.reading.keyboard;
-    return restored;
-  }
   useLayoutEffect(() => {
     if (!locked && !result && document.activeElement === document.body)
       document
@@ -193,7 +172,7 @@ export function PagesMode({
         if (!data.recent.length) data.recent.push(first.id);
         const saved = data.bookmarks[first.id];
         if (saved) {
-          const restored = restorePassage(first, saved);
+          const restored = PageSession.restore(first, saved);
           replace(restored);
           if (different(restored.prefs, p.reading))
             set({ ...p, reading: restored.prefs });
@@ -291,9 +270,9 @@ export function PagesMode({
     else refresh();
     return ok;
   }
-  const board = r.keyboard;
+  const board = p.keyboard;
   function toggleKeyboard() {
-    change({ ...r, keyboard: !board });
+    set({ ...p, keyboard: !board });
     document.querySelector<HTMLElement>(".pg-reader")?.focus({ preventScroll: true });
   }
   const auto = useTypingFocus(
@@ -303,7 +282,7 @@ export function PagesMode({
   );
   const virtualPress = useHandler((key: string) => press(key, false));
   const updateReading = useHandler(change);
-  const { pressed, clear } = usePracticeKeys({
+  const { pressed, clear, modifiers } = usePracticeKeys({
     active: active && !blocked && !result,
     pages: true,
     allowTab: s.expected === "\t",
@@ -313,7 +292,7 @@ export function PagesMode({
       if (!s.paused && s.events.length) pause();
     },
     done: false,
-    reactive: board && p.feedback !== "Learning",
+    preferences: p,
     press,
     escape: () => {
       if (locked || result) return;
@@ -344,7 +323,7 @@ export function PagesMode({
     try {
       const next =
         resume && bookmark
-          ? restorePassage(passage, bookmark)
+          ? PageSession.restore(passage, bookmark)
           : new PageSession(passage, r, s.limit);
       if (!resume) delete shelf.current.activity[passage.id];
       if (next.prefs !== r) set({ ...p, reading: next.prefs });
@@ -372,7 +351,10 @@ export function PagesMode({
       s.prefs = next;
       dirty.current = true;
     }
-    set({ ...p, reading: next });
+    const keyboardDefaults = next === readingDefaults
+      ? { keyboard: defaults.keyboard, feedback: defaults.feedback }
+      : {};
+    set({ ...p, reading: next, ...keyboardDefaults });
   }
   function another() {
     const next = randomPassage(
@@ -412,7 +394,7 @@ export function PagesMode({
     data.custom = [item, ...data.custom.filter((a) => a.id !== item.id)];
     const fresh =
       old && !changed && !different(old.prefs, next)
-        ? restorePassage(item, old)
+        ? PageSession.restore(item, old)
         : new PageSession(item, next, s.limit);
     fresh.prefs = next;
     set({ ...p, reading: next });
@@ -430,7 +412,7 @@ export function PagesMode({
       const previous = data.bookmarks[passages[0].id];
       install(
         previous
-          ? restorePassage(passages[0], previous)
+          ? PageSession.restore(passages[0], previous)
           : new PageSession(passages[0], r, s.limit),
       );
     } else {
@@ -492,6 +474,7 @@ export function PagesMode({
   return (
     <main
       inert={blocked}
+      data-keycaps={p.keycaps}
       className={
         "pg " +
         p.theme.split(" ")[0] +
@@ -730,16 +713,14 @@ export function PagesMode({
             r={r}
             rejected={s.rejected}
           />
-          <Fold name="pg-keyboard" hidden={!board}>
-            <Board
-              extended
-              pressed={pressed}
-              press={virtualPress}
-              expected={
-                !board || p.feedback === "Reactive" ? undefined : s.expected
-              }
-            />
-          </Fold>
+          <KeyboardFold
+            pages
+            preferences={p}
+            pressed={pressed}
+            modifiers={modifiers}
+            expected={s.expected}
+            press={virtualPress}
+          />
           <Fold name="pg-toolbar" hidden={hidden}>
             <footer aria-label="Pages controls">
               {!hidden && (
@@ -795,6 +776,22 @@ export function PagesMode({
           <ReadingSettings
             r={r}
             change={updateReading}
+            keyboard={panel === "Reading settings" && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={board}
+                    onChange={() => set({ ...p, keyboard: !board })}
+                  />
+                  Virtual keyboard
+                </label>
+                <FeedbackOptions
+                  value={p.feedback}
+                  change={(feedback) => set({ ...p, feedback })}
+                />
+              </>
+            )}
           />
         </Dialog>
       )}

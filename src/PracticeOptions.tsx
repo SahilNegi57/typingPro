@@ -19,7 +19,7 @@ import {
   rows,
   type KeyDrill,
 } from "./practice";
-import { duration, Session, type Exercise } from "./session";
+import { Session, type Exercise } from "./session";
 import { groupCounts, type Practice } from "./usePreferences";
 import {
   levels,
@@ -35,7 +35,6 @@ import { keyError } from "./training/generate";
 import { Choice } from "./training/Choice";
 import { RulesPanel } from "./training/Rules";
 
-const times = [30, 60, 180, 300];
 const presets = {
   "Select All": alphabet,
   "Clear All": "",
@@ -104,7 +103,9 @@ function DurationMenu({
   practice,
   session,
   choose,
+  cancel,
 }: {
+  cancel: () => void;
   practice: Practice;
   session: Session;
   choose: (l: Length) => void;
@@ -115,13 +116,7 @@ function DurationMenu({
   const time = "seconds" in config ? config.seconds : undefined;
   const count = "count" in config && !config.one ? config.count : undefined;
   const counts = keys ? groupCounts.slice(0, 5) : groupCounts;
-  const [custom, edit] = useState(
-    time && !times.includes(time)
-      ? "time"
-      : count && !counts.includes(count)
-        ? "count"
-        : "",
-  );
+  const [custom, edit] = useState(count && !counts.includes(count) ? "count" : "time");
   const initial =
     time ?? (keys ? practice.lastKeyTime : practice.seconds) ?? 60;
   const [minutes, min] = useState(String(Math.floor(initial / 60)));
@@ -145,23 +140,12 @@ function DurationMenu({
         }
       }}
     >
-      <h3>Time</h3>
       <div className="chips">
-        {times.map((t) => (
-          <button
-            key={t}
-            aria-pressed={!custom && time === t}
-            onClick={() => choose({ seconds: t })}
-          >
-            {t === 60 ? "60 sec" : duration(t)}
-          </button>
-        ))}
-        <button
-          aria-label="Custom time"
-          aria-pressed={custom === "time"}
-          onClick={() => edit("time")}
-        >
-          Custom
+        <button aria-label="Custom time" aria-pressed={custom === "time"} onClick={() => edit("time")}>
+          Custom time
+        </button>
+        <button aria-pressed={time === null} onClick={() => choose({ seconds: null })}>
+          Unlimited
         </button>
       </div>
       {custom === "time" && (
@@ -202,7 +186,7 @@ function DurationMenu({
           <button
             key={n}
             aria-label={n + " " + unit(c)}
-            aria-pressed={!custom && count === n}
+            aria-pressed={count === n}
             onClick={() => choose({ count: n })}
           >
             {n}
@@ -237,20 +221,14 @@ function DurationMenu({
           )}
         </>
       )}
-      <h3>Other</h3>
-      <div className="chips">
+      <div className="chips duration-end">
         <button
-          aria-pressed={!custom && !!config.one}
+          aria-pressed={!!config.one}
           onClick={() => choose({ count: 1, one: true })}
         >
           One round
         </button>
-        <button
-          aria-pressed={!custom && time === null}
-          onClick={() => choose({ seconds: null })}
-        >
-          Unlimited
-        </button>
+        <button onClick={cancel}>Cancel</button>
       </div>
     </div>
   );
@@ -438,6 +416,7 @@ export function PracticeOptions({
           <DurationMenu
             session={session}
             practice={practice}
+            cancel={cancel}
             choose={(limit) => commit(setup, limit)}
           />
         ) : keys ? (

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Keyboard, Play } from "lucide-react";
 import { Choice } from "./Choice";
-import { defaults } from "../usePreferences";
-import { feedbackModes } from "../Keyboard";
+import { contrastLevels, defaults } from "../usePreferences";
+import { FeedbackOptions } from "../Keyboard";
 import { click } from "../practice";
 import { soundProfiles } from "./sounds";
 
@@ -155,6 +155,18 @@ export function PracticeSettings({
         )}
         {section === "Appearance" && (
           <>
+            {!pages && (
+              <div className="during-typing">
+                <h3>During typing</h3>
+                {check("liveTimer", "Show timer/progress")}
+                {check("liveWpm", "Show live WPM")}
+                {check("liveAccuracy", "Show live accuracy")}
+                {check("liveErrors", "Show live errors")}
+                {check("hideControls", "Automatically hide controls")}
+                {check("hidePointer", "Hide mouse pointer")}
+              </div>
+            )}
+            {!pages && menu("contrast", "Typing area contrast", contrastLevels)}
             {menu("font", "Font family", [
               "Consolas",
               "Courier New",
@@ -200,16 +212,7 @@ export function PracticeSettings({
             >
               Letters only
             </button>
-            <h3>Feedback</h3>
-            {feedbackModes.map((feedback) => (
-              <button
-                key={feedback}
-                aria-pressed={p.feedback === feedback}
-                onClick={() => update({ feedback })}
-              >
-                {feedback}
-              </button>
-            ))}
+            <FeedbackOptions value={p.feedback} change={(feedback) => update({ feedback })} />
             <p>
               Reactive shows your keypresses. Learning highlights the next key.
               Both combines the two.

@@ -37,6 +37,29 @@ function physicalKey(event: KeyboardEvent) {
     : event.key.toLowerCase();
 }
 
+export function FeedbackOptions({
+  value,
+  change,
+}: {
+  value: Feedback;
+  change: (feedback: Feedback) => void;
+}) {
+  return (
+    <>
+      <h3>Feedback</h3>
+      {feedbackModes.map((feedback) => (
+        <button
+          key={feedback}
+          aria-pressed={value === feedback}
+          onClick={() => change(feedback)}
+        >
+          {feedback}
+        </button>
+      ))}
+    </>
+  );
+}
+
 export function usePracticeKeys({
   active,
   pages = false,
@@ -45,7 +68,7 @@ export function usePracticeKeys({
   suspend,
   blocked,
   done,
-  reactive,
+  preferences,
   press,
   escape,
   again,
@@ -57,11 +80,12 @@ export function usePracticeKeys({
   suspend: () => void;
   blocked: boolean;
   done: boolean;
-  reactive: boolean;
-  press: (key: string) => boolean | undefined;
+  preferences: { keyboard: boolean; feedback: Feedback };
+  press: (key: string, physical?: boolean, repeat?: boolean) => boolean | undefined;
   escape: () => void;
   again: () => void;
 }) {
+  const reactive = preferences.keyboard && preferences.feedback !== "Learning";
   const [pressed, setPressed] = useState<Pressed>(empty);
   const [modifiers, setModifiers] = useState({ shift: false, caps: false });
   function modifiersFor(e: KeyboardEvent) {
@@ -159,10 +183,10 @@ export function usePracticeKeys({
     // Once typing resumes, the next space belongs to the passage.
     if (target instanceof HTMLButtonElement) target.blur();
     heldKeys.current.add(physicalKey(event));
-    const ok = press(key);
+    const ok = press(key, true, event.repeat);
     if (reactive && ok !== undefined) {
       const id = physicalKey(event);
-      setPressed((held) => new Map(held).set(id, ok));
+      setPressed((held) => held.get(id) === ok ? held : new Map(held).set(id, ok));
     }
   });
 
@@ -219,11 +243,12 @@ const fingers = [
   ["Either thumb", " "],
 ];
 const zone = (key: string) =>
-  fingers.findIndex(([, keys]) => keys.includes(key));
+  key === "Enter" ? 7 : fingers.findIndex(([, keys]) => keys.includes(key));
 
 export const VirtualKeyboard = memo(function VirtualKeyboard({
   pressed,
   extended = false,
+  pages = false,
   guidance = false,
   hints = true,
   modifiers,
@@ -232,6 +257,7 @@ export const VirtualKeyboard = memo(function VirtualKeyboard({
 }: {
   pressed: Pressed;
   extended?: boolean;
+  pages?: boolean;
   guidance?: boolean;
   hints?: boolean;
   modifiers?: { shift: boolean; caps: boolean };
@@ -339,7 +365,7 @@ export const VirtualKeyboard = memo(function VirtualKeyboard({
         )}
         {keycap(" ")}
         {keycap("Backspace")}
-        {extended && !modifiers && keycap("Enter")}
+        {pages && keycap("Enter")}
       </div>
     </div>
   );

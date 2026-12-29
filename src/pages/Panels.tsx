@@ -468,7 +468,7 @@ export function Limits({
   );
 }
 
-export function Settings({ r, change: apply }: SettingProps) {
+export function Settings({ r, change: apply, keyboard }: SettingProps & { keyboard: ReactNode }) {
   const change = (next: Reading) => apply(editReading(r, next));
   function range(
     key: keyof Reading,
@@ -560,8 +560,8 @@ export function Settings({ r, change: apply }: SettingProps) {
         errors: "Highlight errors",
         breaks: "Paragraph marks",
         stats: "Live statistics",
-        keyboard: "Virtual keyboard",
       })}
+      <div className="pg-tools">{keyboard}</div>
       <h3>Typing</h3>
       {checks({
         capitals: "Capital letters",

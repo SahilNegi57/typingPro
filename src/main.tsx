@@ -12,6 +12,7 @@ import {
 import { Mountain, ChartNoAxesColumn, X } from "lucide-react";
 import { useTypingFocus } from "./training/useTypingFocus";
 import { PracticeSettings } from "./training/Settings";
+import { KeyboardFold } from "./training/KeyboardFold";
 import { Controls } from "./training/Controls";
 import { TrainingHeader, LiveMetrics, sessionClock } from "./training/Shared";
 import { SoundPopover } from "./training/Sound";
@@ -29,13 +30,12 @@ import {
   click,
   dropLetter,
   errorSound,
-  shake,
   validKeys,
   type KeyDrill,
 } from "./practice";
 import { PracticeOptions, setupPanels } from "./PracticeOptions";
 import { PauseHint } from "./training/PauseHint";
-import { usePracticeKeys, VirtualKeyboard } from "./Keyboard";
+import { usePracticeKeys } from "./Keyboard";
 import { Passage } from "./Passage";
 import { limitLabel, Session, type Exercise } from "./session";
 import "./style.css";
@@ -47,6 +47,17 @@ import { drillSignature } from "./results/metrics";
 import { defaults, exercise, usePreferences, initial } from "./usePreferences";
 import { usePracticeHistory } from "./usePracticeHistory";
 import { ProgressDashboard } from "./progress/ProgressDashboard";
+
+// Keep memoized controls connected to the latest committed session without
+// changing their event handlers on every key or clock tick.
+function useAction<Args extends unknown[]>(action: (...args: Args) => void) {
+  const latest = useRef(action);
+  useLayoutEffect(() => {
+    latest.current = action;
+  });
+  return state(() => (...args: Args) => latest.current(...args))[0];
+}
+
 function App() {
   const [modeTab, setTab] = state<"Practice" | "Pages" | "Study">("Practice");
   const pages = modeTab === "Pages";
@@ -93,7 +104,7 @@ function App() {
   useLayoutEffect(() => {
     if (!configuring || pages || progress) return;
     const anchor = document.querySelector<HTMLElement>(
-      '.primary-controls [aria-label="' + panel + '"]',
+      '.practice-bar [aria-label="' + panel + '"]',
     );
     const popup = ref.current;
     if (!anchor || !popup) return;
@@ -142,7 +153,9 @@ function App() {
   const archive = usePracticeHistory();
   const { days } = archive;
   const [session, setSession] = state(() => new Session(exercise(practice)));
-  const [view, setView] = state(() => session.view());
+  const [view, setView] = state<ReturnType<Session["view"]> & { rejected?: boolean; repeat?: boolean }>(
+    () => session.view(),
+  );
   const [stats, setStats] = state(() => session.stats(0));
   const [draft, setDraft] = state<KeyDrill>({
     keys: activeKeys,
@@ -161,8 +174,17 @@ function App() {
   function toggleKeyboard() {
     set({ ...p, keyboard: !p.keyboard });
   }
-  const auto = useTypingFocus(practicing && !panel, running, toggleKeyboard);
-  const hidden = auto.quiet;
+  const restartTarget = useRef<HTMLButtonElement>(null);
+  const auto = useTypingFocus(practicing && !panel, running, toggleKeyboard, restartTarget);
+  const hidden = auto.quiet && p.hideControls;
+  function chooseSeconds(seconds: number) {
+    if ("seconds" in config && config.seconds === seconds) return;
+    if (!approve()) return;
+    const setup = session.setup;
+    reset(config.mode === "Keys"
+      ? { mode: "Keys", drill: config.drill, setup, seconds }
+      : { mode: "Time", setup, seconds });
+  }
   // Session groups include the word in progress until its separator is typed.
   const completed = stats.groups - (view.typed && !view.typed.endsWith(" ") ? 1 : 0);
   const indicator = "seconds" in config
@@ -335,7 +357,7 @@ function App() {
     return () => clearInterval(id);
   }, [running, session, panel]);
 
-  function press(key: string, physical = true) {
+  function press(key: string, physical = true, repeat = false) {
     if (panel || !practicing || session.done) return;
     const now = performance.now();
     const ok = session.type(key, now);
@@ -347,34 +369,42 @@ function App() {
         ?.focus({ preventScroll: true });
     if (ok === false) {
       errorSound(audible(p), p.volume);
-      shake(document.querySelector(".training .copy"));
-      dropLetter(
-        document.querySelector(".training .copy .caret") ??
-          document.querySelector(".training .copy .typing-pointer"),
-        key,
-      );
+      dropLetter(document.querySelector(".training .copy .caret"), key, repeat);
     } else void click(audible(p), key, p.volume);
     if (session.done) finish(now);
     else {
       if (session.events.length) auto.typed(physical);
-      setView(session.view());
+      setView({ ...session.view(), rejected: !ok && session.setup.strict, repeat });
       setStats(session.stats(now));
     }
     return ok;
   }
 
-  const input = useRef(press);
-  useLayoutEffect(() => {
-    input.current = press;
-  });
-  const [virtualPress] = state(() => (key: string) => input.current(key, false));
+  const virtualPress = useAction((key: string) => press(key, false));
+  const restart = useAction(() => retry(true));
+  const toolbar = {
+    open: useAction(configure),
+    chooseSeconds: useAction(chooseSeconds),
+    restart,
+    refresh: useAction(() => retry(false)),
+    toggleKeyboard: useAction(toggleKeyboard),
+    finish: useAction(() => finish(performance.now())),
+    resume: useAction(pause),
+  };
+  const navigation = {
+    practice: useAction(() => document.querySelector<HTMLElement>(".training .copy")?.focus({ preventScroll: true })),
+    pages: useAction(() => switchTab("Pages")),
+    study: useAction(() => switchTab("Study")),
+    progress: useAction(() => showProgress(true)),
+    toggleSound: useAction(toggleSound),
+  };
   const { pressed, clear, modifiers } = usePracticeKeys({
     active: (!pages && !study) || progress || !!panel,
     blocked: !!panel || progress || study || pages,
     paused,
     suspend: suspendPractice,
     done: !!selected,
-    reactive: showKeyboard && p.feedback !== "Learning",
+    preferences: p,
     press,
     escape: () => {
       if (panel) closePanel();
@@ -459,9 +489,10 @@ function App() {
               ? " results-page"
               : " training" +
                 (hidden ? " quiet" : "") +
-                (auto.hidden ? " cursor-hidden" : ""))
+                (auto.hidden && p.hidePointer ? " cursor-hidden" : ""))
           }
           data-background={selected ? undefined : p.background}
+          data-contrast={selected ? undefined : p.contrast}
           data-keycaps={selected ? undefined : p.keycaps}
           style={
             selected
@@ -474,14 +505,14 @@ function App() {
             if (
               !selected &&
               e.target instanceof Element &&
-              e.target.closest(".practice-bar button,.board button")
+              e.target.closest(".practice-bar button,.board button,.minimal-restart")
             )
               e.preventDefault();
           }}
           onClickCapture={(e) => {
             if (!selected && e.detail && e.target instanceof Element) {
               e.target.closest("button")?.blur();
-              if (e.target.closest(".practice-bar, .board"))
+              if (e.target.closest(".practice-bar, .board, .minimal-restart"))
                 e.currentTarget
                   .querySelector<HTMLElement>(".copy")
                   ?.focus({ preventScroll: true });
@@ -516,19 +547,11 @@ function App() {
           ) : (
             <TrainingHeader
               current="Practice"
-              practice={() =>
-                document
-                  .querySelector<HTMLElement>(".training .copy")
-                  ?.focus({ preventScroll: true })
-              }
+              {...navigation}
               p={p}
               inert={hidden || (!!panel && panel !== "Sound")}
               open={open}
-              toggleSound={toggleSound}
               soundOpen={panel === "Sound"}
-              pages={() => switchTab("Pages")}
-              study={() => switchTab("Study")}
-              progress={() => showProgress(true)}
             />
           )}
           {selected && archive.warning && (
@@ -584,12 +607,17 @@ function App() {
             ) : (
               <>
                 <div className="practice-stage">
-                  <div className="minimal-progress" aria-hidden={!hidden}>{indicator}</div>
+                  <div className="minimal-progress" aria-hidden={!hidden}>
+                    {p.liveTimer && <b>{indicator}</b>}
+                    {p.liveWpm && <span className="live-wpm">{speed} WPM</span>}
+                    {p.liveAccuracy && <span className="live-accuracy">{accuracy}% Accuracy</span>}
+                    {p.liveErrors && <span className={errors ? "has-errors" : ""}>{errors} Errors</span>}
+                  </div>
                   <Passage
                     session={session}
                     view={view}
                     preferences={p}
-                    restart={() => retry(true)}
+                    restart={restart}
                     paused={paused}
                     showStartTip={showStartTip}
                   />
@@ -601,44 +629,27 @@ function App() {
                         : (session.source ?? "")}
                   </div>
                 </div>
-                <div
-                  className="train-fold keyboard-slot"
-                  data-hidden={!showKeyboard}
-                  inert={!showKeyboard}
-                >
-                  <div>
-                    <VirtualKeyboard
-                      extended={!p.lettersOnly}
-                      guidance={p.guidance}
-                      hints={p.feedback !== "Reactive"}
-                      pressed={pressed}
-                      modifiers={modifiers}
-                      expected={
-                        !showKeyboard ||
-                        (p.feedback === "Reactive" && !p.guidance)
-                          ? undefined
-                          : view.text[view.typed.length]
-                      }
-                      press={virtualPress}
-                    />
-                  </div>
-                </div>
+                <KeyboardFold
+                  preferences={p}
+                  pressed={pressed}
+                  modifiers={modifiers}
+                  expected={view.text[view.typed.length]}
+                  press={virtualPress}
+                />
               </>
             )}
           </section>
           {!selected && (
             <Controls
+              {...toolbar}
               session={session}
-              open={configure}
+              started={hits > 0}
               inert={!!panel || hidden}
-              restart={() => retry(true)}
-              refresh={() => retry(false)}
+              minimal={hidden}
+              restartTarget={restartTarget}
               keyboard={showKeyboard}
-              toggleKeyboard={toggleKeyboard}
               shortcut={p.restartKey}
-              finish={() => finish(performance.now())}
               paused={paused}
-              resume={pause}
             />
           )}
         </main>

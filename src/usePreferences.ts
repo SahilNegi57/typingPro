@@ -7,6 +7,8 @@ import { list, read, record, save } from "./storage";
 import { loadSetup, standard } from "./training/model";
 import { soundNames } from "./training/sounds";
 
+export const contrastLevels = ["Off", "Automatic", "Low", "Medium", "High"];
+
 export const defaults = {
   reading: readingDefaults,
   theme: "Alpine Glass",
@@ -15,10 +17,16 @@ export const defaults = {
   volume: 70,
   keyboard: false,
   lettersOnly: false,
-  feedback: "Reactive" as Feedback,
+  feedback: "Both" as Feedback,
   instructions: true,
   confirmRestart: false,
   restartKey: "Tab",
+  liveTimer: true,
+  liveWpm: false,
+  liveAccuracy: false,
+  liveErrors: false,
+  hideControls: true,
+  hidePointer: true,
   timer: true,
   wpm: true,
   accuracy: true,
@@ -35,6 +43,7 @@ export const defaults = {
   caret: "Bar",
   background: "Theme",
   dim: 0,
+  contrast: "Automatic",
   stats: true,
 };
 
@@ -65,6 +74,12 @@ function settings(value: unknown) {
       ["Tab", "Enter", "Off"],
       defaults.restartKey,
     ),
+    liveTimer: v.liveTimer !== false,
+    liveWpm: v.liveWpm === true,
+    liveAccuracy: v.liveAccuracy === true,
+    liveErrors: v.liveErrors === true,
+    hideControls: v.hideControls !== false,
+    hidePointer: v.hidePointer !== false,
     timer: v.timer !== false,
     wpm: v.wpm !== false,
     accuracy: v.accuracy !== false,
@@ -104,7 +119,10 @@ function settings(value: unknown) {
     volume: number(v.volume, 0, 100, 70),
     size: savedSize || defaults.size,
     dim: number(v.dim, 0, 90, defaults.dim),
-    keyboard: v.keyboard === true,
+    contrast: choice(v.contrast, contrastLevels, defaults.contrast),
+    keyboard: typeof v.keyboard === "boolean"
+      ? v.keyboard
+      : record(v.reading) && v.reading.keyboard === true,
     lettersOnly: v.lettersOnly === true,
     stats: typeof v.stats === "boolean" ? v.stats : true,
   };

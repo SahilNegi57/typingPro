@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { StudyBook } from "./book";
 import type { Options } from "./options";
 import { Panel, Picker, Toggle } from "./Controls";
@@ -11,12 +11,14 @@ export function StudySettings({
   close,
   refresh,
   initial = "General",
+  keyboard,
   back,
 }: {
   book: StudyBook;
   close: () => void;
   refresh: () => void;
   initial?: string;
+  keyboard?: ReactNode;
   back?: () => void;
 }) {
   const [tab, select] = useState(initial);
@@ -85,6 +87,7 @@ export function StudySettings({
                 change={(i) => update({ behavior: modes[i] })}
               />
             </div>
+            {keyboard && <div className="st-row">{keyboard}</div>}
             <Toggle
               label="Stop on error"
               checked={o.behavior === "Strict"}

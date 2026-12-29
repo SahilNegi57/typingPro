@@ -60,12 +60,31 @@ const Line = memo(function Line({
   text,
   typed,
   active,
+  repeat,
+  wordEnd,
 }: {
   text: string;
   typed: string;
   active: boolean;
+  repeat: boolean;
+  wordEnd: number;
 }) {
-  const end = active ? text.indexOf(" ", typed.length) : 0;
+  const pointer = useRef<HTMLElement>(null);
+  const previous = useRef({ column: -1, time: -Infinity });
+  useLayoutEffect(() => {
+    // Each character owns its own overlay. A new target detaches the old
+    // animation, so a burst or a line change can never queue a long glide.
+    const last = previous.current;
+    const time = performance.now();
+    const column = active ? typed.length : -1;
+    previous.current = { column, time };
+    if (!pointer.current || repeat || last.column < 0 || time - last.time < 45) return;
+    const delta = last.column - column;
+    if (Math.abs(delta) === 1) {
+      pointer.current.style.setProperty("--from", delta + "ch");
+      pointer.current.classList.add("stepping");
+    }
+  }, [active, typed.length, repeat]);
   return (
     <div className="passage-line">
       {[...text].map((c, i) => (
@@ -78,21 +97,17 @@ const Line = memo(function Line({
                 : "wrong"
               : active && i === typed.length
                 ? "caret"
-                : active && (end < 0 || i < end)
+                : i < wordEnd
                   ? "current-word"
                   : "upcoming"
           }
         >
           {c}
+          {active && i === typed.length && (
+            <i aria-hidden className="typing-pointer" ref={pointer} />
+          )}
         </span>
       ))}
-      {active && (
-        <div
-          aria-hidden
-          className="typing-pointer"
-          style={{ transform: "translateX(" + typed.length + "ch)" }}
-        />
-      )}
     </div>
   );
 });
@@ -105,7 +120,7 @@ export const Passage = memo(function Passage({
   paused,
   showStartTip,
 }: {
-  view: PassageView;
+  view: PassageView & { rejected?: boolean; repeat?: boolean };
   session: Session;
   preferences: typeof defaults;
   restart: () => void;
@@ -141,6 +156,8 @@ export const Passage = memo(function Passage({
   const rows = wrap(text, start, columns);
   const active = rows.filter((i) => i <= typed.length).length - 1;
   const scroll = Math.max(0, active - 1);
+  const separator = text.indexOf(" ", typed.length);
+  const wordEnd = separator < 0 ? text.length : separator;
   const track = useRef<HTMLDivElement>(null);
   // Short prompts center each line independently. Measure only on rewrap.
   const centered = rounds(session.setup.content);
@@ -197,11 +214,13 @@ export const Passage = memo(function Passage({
     return () => {
       if (id !== undefined) window.cancelAnimationFrame(id);
     };
-  }, [session, offset, columns, p.line]);
+  }, [session, offset, columns, p.line, p.font, p.size, p.responsiveSize]);
 
   return (
     <>
     <div
+      data-state={paused ? "paused" : session.events.length ? "typing" : "ready"}
+      data-rejected={view.rejected || undefined}
       tabIndex={0}
       className={"copy" + (centered ? " centered-lines" : "")}
       aria-label="Typing passage"
@@ -225,7 +244,7 @@ export const Passage = memo(function Passage({
         if (e.key === "Escape") {
           e.currentTarget.blur();
           document
-            .querySelector<HTMLElement>(".primary-controls button")
+            .querySelector<HTMLElement>('.practice-bar [aria-label="Duration"]')
             ?.focus({ preventScroll: true });
         } else if (
           !paused &&
@@ -259,6 +278,8 @@ export const Passage = memo(function Passage({
           <Line
             key={offset + i}
             active={n === active}
+            repeat={n === active && !!view.repeat}
+            wordEnd={n < active ? 0 : Math.max(0, wordEnd - i)}
             text={text.slice(i, rows[n + 1])}
             typed={typed.slice(i, rows[n + 1])}
           />

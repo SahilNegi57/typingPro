@@ -1,0 +1,291 @@
+{
+  "wrong": {
+    "cursor": "none",
+    "xy": [
+      131.8253936767578,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.0099945068359375,
+    "typed": 1,
+    "timer": [
+      128,
+      273.7956237792969,
+      "0.705898"
+    ],
+    "ui": [
+      "0.294102",
+      "0.294102",
+      "0.294102"
+    ],
+    "pause": false,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Typing passage"
+  },
+  "escape": {
+    "cursor": "text",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.0099945068359375,
+    "typed": 1,
+    "timer": [
+      128,
+      273.7956237792969,
+      "0"
+    ],
+    "ui": [
+      "1",
+      "1",
+      "1"
+    ],
+    "pause": false,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Duration"
+  },
+  "settings": {
+    "cursor": "text",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.0099945068359375,
+    "typed": 1,
+    "timer": [
+      128,
+      273.7956237792969,
+      "0"
+    ],
+    "ui": [
+      "1",
+      "1",
+      "1"
+    ],
+    "pause": true,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Close",
+    "dialog": "Settings"
+  },
+  "closed": {
+    "cursor": "text",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.0099945068359375,
+    "typed": 1,
+    "timer": [
+      128,
+      273.7956237792969,
+      "0"
+    ],
+    "ui": [
+      "1",
+      "1",
+      "1"
+    ],
+    "pause": true,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Typing passage"
+  },
+  "resume": {
+    "cursor": "none",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.0200042724609375,
+    "typed": 2,
+    "timer": [
+      128,
+      273.7956237792969,
+      "1"
+    ],
+    "ui": [
+      "0",
+      "0",
+      "0"
+    ],
+    "pause": false,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Typing passage"
+  },
+  "idle": {
+    "cursor": "text",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.0200042724609375,
+    "typed": 2,
+    "timer": [
+      128,
+      273.7956237792969,
+      "0"
+    ],
+    "ui": [
+      "1",
+      "1",
+      "1"
+    ],
+    "pause": true,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Typing passage"
+  },
+  "resumeIdle": {
+    "cursor": "none",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.029998779296875,
+    "typed": 3,
+    "timer": [
+      128,
+      273.7956237792969,
+      "1"
+    ],
+    "ui": [
+      "0",
+      "0",
+      "0"
+    ],
+    "pause": false,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Typing passage"
+  },
+  "restart": {
+    "cursor": "text",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0,
+    "typed": 0,
+    "timer": [
+      128,
+      273.7956237792969,
+      "0"
+    ],
+    "ui": [
+      "1",
+      "1",
+      "1"
+    ],
+    "pause": false,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": "Typing passage"
+  },
+  "touch": {
+    "cursor": "text",
+    "xy": [
+      128,
+      304.515625,
+      1024
+    ],
+    "lines": [
+      66,
+      66,
+      62
+    ],
+    "caret": 0.0099945068359375,
+    "typed": 1,
+    "timer": [
+      128,
+      273.7956237792969,
+      "0"
+    ],
+    "ui": [
+      "1",
+      "1",
+      "1"
+    ],
+    "pause": false,
+    "report": false,
+    "overflow": [
+      0,
+      0
+    ],
+    "focus": null
+  }
+}

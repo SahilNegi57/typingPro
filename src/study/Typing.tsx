@@ -1,3 +1,4 @@
+import { KeyboardFold } from "../training/KeyboardFold";
 import {
   useEffect,
   useLayoutEffect,
@@ -14,7 +15,7 @@ import {
   RotateCcw,
   Settings,
 } from "lucide-react";
-import { usePracticeKeys, VirtualKeyboard } from "../Keyboard";
+import { FeedbackOptions, usePracticeKeys } from "../Keyboard";
 import { TrainingHeader, LiveMetrics } from "../training/Shared";
 import { click, errorSound } from "../practice";
 import { audible } from "../training/sounds";
@@ -161,7 +162,7 @@ export function Typing({
     paused,
     suspend,
     done: false,
-    reactive: keyboard && p.feedback !== "Learning",
+    preferences: p,
     press,
     again: restart,
     escape: () => {
@@ -277,24 +278,14 @@ export function Typing({
         ) : (
           stage
         )}
-        {effective !== "Reference View" && keyboard && run && (
-          <div className="keyboard-slot">
-            <div>
-              <VirtualKeyboard
-                pressed={pressed}
-                modifiers={modifiers}
-                expected={
-                  p.feedback !== "Reactive" || p.guidance
-                    ? run.expected
-                    : undefined
-                }
-                extended={!p.lettersOnly}
-                hints={p.feedback !== "Reactive"}
-                guidance={p.guidance}
-                press={virtual}
-              />
-            </div>
-          </div>
+        {effective !== "Reference View" && run && (
+          <KeyboardFold
+            preferences={p}
+            pressed={pressed}
+            modifiers={modifiers}
+            expected={run.expected}
+            press={virtual}
+          />
         )}
       </section>
       <footer
@@ -308,6 +299,7 @@ export function Typing({
               <RotateCcw />
             </button>
             <button
+              aria-pressed={keyboard}
               aria-label={keyboard ? "Hide keyboard" : "Show keyboard"}
               aria-keyshortcuts="Alt+K"
               onClick={toggleKeyboard}
@@ -337,7 +329,13 @@ export function Typing({
         )}
       </footer>
       {panel === "Study settings" ? (
-        <StudySettings book={b} refresh={refresh} close={close} back={back} />
+        <StudySettings
+          book={b}
+          refresh={refresh}
+          close={close}
+          back={back}
+          keyboard={<FeedbackOptions value={p.feedback} change={(feedback) => set({ ...p, feedback })} />}
+        />
       ) : (
         panel && (
           <Panel name={panel} close={close}>

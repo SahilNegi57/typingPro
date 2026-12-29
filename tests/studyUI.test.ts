@@ -357,6 +357,15 @@ it("keeps the caret through Study dialogs, view changes, IME and automatic contr
   });
   expect(caret()).toBe("!");
   view("Split View");
+  const fold = find(".study .keyboard-fold");
+  expect(fold.hasAttribute("inert")).toBe(true);
+  control("Show keyboard");
+  expect(fold.hasAttribute("inert")).toBe(false);
+  expect(find('.study .board [aria-label="1"]').matches(".expected")).toBe(true);
+  control("Hide keyboard");
+  expect(find(".study .keyboard-fold")).toBe(fold);
+  expect(fold.hasAttribute("inert")).toBe(true);
+  expect(caret()).toBe("!");
   expect(find(".study .pause-hint")).toBeNull();
   view("Reference View");
   key("!");
@@ -364,6 +373,19 @@ it("keeps the caret through Study dialogs, view changes, IME and automatic contr
   view("Typing Only");
   expect(caret()).toBe("!");
   expect(find(".study .pause-hint")).toBeTruthy();
+  control("Show keyboard");
+  control("Study settings");
+  await click("Reactive");
+  await click("Done");
+  expect(document.querySelector(".study .board .expected")).toBeNull();
+  view("Split View");
+  expect(document.querySelector(".study .board .expected")).toBeNull();
+  control("Study settings");
+  await click("Both");
+  await click("Done");
+  expect(find('.study .board [aria-label="1"]').matches(".expected")).toBe(true);
+  view("Typing Only");
+  control("Hide keyboard");
   key("!");
   expect(find(".study.quiet .metrics")).toBeTruthy();
   act(() => {
