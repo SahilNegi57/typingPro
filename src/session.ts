@@ -216,6 +216,17 @@ export class Session {
     return this.blocks[this.block][this.position] ?? " ";
   }
 
+  type(key: string, now: number) {
+    if (
+      this.done ||
+      this.expired(now) ||
+      (key === "Backspace" ? !this.typed.length : key.length !== 1)
+    )
+      return;
+    this.resume(now);
+    return this.press(key, now);
+  }
+
   press(key: string, now: number) {
     if (this.done || this.pausedAt !== null || this.expired(now)) return;
     if (key === "Backspace") {

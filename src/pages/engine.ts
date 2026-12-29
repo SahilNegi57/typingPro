@@ -101,6 +101,20 @@ export class PageSession {
       while (this.chars[this.position] === "\n") this.marks.push(null);
     while (this.starts[this.paragraph + 1] <= this.position) this.paragraph++;
   }
+  // Only live user input may resume a paused run. Replay and bookmark
+  // operations keep the lower-level press guard.
+  type(key: string, now: number) {
+    if (this.finished || this.end || this.elapsed(now) >= this.maximum) return;
+    if (key === "Backspace") {
+      if (!this.prefs.backspace || !this.marks.length) return;
+    } else if (
+      Array.from(key).length !== 1 &&
+      !(key === "Enter" && this.expected === "Enter") &&
+      !(key === "Tab" && this.expected === "\t")
+    ) return;
+    this.resume(now);
+    return this.press(key, now);
+  }
   press(key: string, now: number) {
     if (this.finished || this.paused || this.elapsed(now) >= this.maximum)
       return;

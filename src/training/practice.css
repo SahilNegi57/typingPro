@@ -28,10 +28,12 @@ main.training {
   padding: var(--nav-top) var(--nav-inset) 4dvh;
   gap: var(--gap);
 }
-.training.Midnight {
+.training.Midnight,
+.pg.Midnight .keyboard-fold {
   --glass: #192f48b0;
 }
 .training.Dusk,
+.pg.Dusk .keyboard-fold,
 .Dusk + aside :is(.preferences-panel, .setup-panel) {
   --glass: #291c40ad;
   --navy: linear-gradient(130deg, #38274bfa, #171831fa);
@@ -44,8 +46,7 @@ main.training {
 .training[data-background="Plain"] {
   background: #0b2638;
 }
-.training::before,
-.training::after {
+.training::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -54,17 +55,14 @@ main.training {
   background: #000a17;
   opacity: var(--dim);
 }
-.training::after {
-  opacity: 0;
-  background: #031422;
+@media (pointer: fine) {
+  :is(.training, .pg).cursor-hidden,
+  :is(.training, .pg).cursor-hidden :is(.practice-stage, .copy, .pg-reader, .st-typing-input) {
+    cursor: none;
+  }
 }
-.training:is(.quiet, .immersed)::after {
-  opacity: var(--extra);
-}
-.training.cursor-hidden,
-.training.cursor-hidden * {
-  cursor: none !important;
-}
+
+
 :is(.training, .pg) .top-nav {
   width: min(1480px, 100%);
   margin-inline: auto;
@@ -172,41 +170,61 @@ main.training {
   flex: none;
   stroke-width: 1.8;
 }
-.training:is(.quiet, .immersed)
-  :is(.top-nav, .practice-bar:not([data-minimal="true"])) {
+/* Keep the same grid tracks and line widths throughout the transition. */
+.training.study.quiet .top-nav,
+.training.quiet:not(.study) .top-nav > :is(nav, .tools),
+.training.quiet :is(.practice-bar, .metrics),
+.training.quiet:not(.study) .type-hint,
+.pg.quiet :is(.pg-top, .pg-strip, .pg-head) {
   opacity: 0;
   pointer-events: none;
 }
-/* Live metrics stay readable while typing. Contrast leans lighter themes. */
-main.training {
-  --stat-fade: 0.72;
-}
-.training.Midnight {
-  --stat-fade: 0.8;
-}
-.training.Dusk {
-  --stat-fade: 0.78;
-}
-.training.quiet .metrics,
-.training.immersed .metrics,
-.training.quiet .type-hint,
-.training.immersed .type-hint {
-  opacity: var(--stat-fade);
+.minimal-progress {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(8px, 1.5vw, 22px);
+  height: 0;
+  margin-left: var(--first-line, 0px);
+  min-width: 0;
+  width: max-content;
+  max-width: 100%;
+  transform: translateY(-1.2em);
+  color: var(--mint);
+  font: 500 clamp(20px, 2vw, 30px)/1 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
+  opacity: 0;
 }
-.training.quiet .type-hint,
-.training.immersed .type-hint {
-  opacity: 0.15;
+.minimal-progress b {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  white-space: nowrap;
+}
+.minimal-progress span {
+  font-size: 0.69em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.minimal-progress .live-wpm {
+  min-width: 8ch;
+}
+.minimal-progress .live-accuracy {
+  min-width: 13ch;
+}
+.minimal-progress .has-errors {
+  color: #ff9898;
+}
+.training.quiet .minimal-progress {
+  opacity: 1;
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.training, .pg) .top-nav,
-  .training .metrics,
-  .training .type-hint {
-    transition: opacity 240ms ease;
+  .training:not(.study) .top-nav > :is(strong, nav, .tools),
+  .training :is(.practice-bar, .metrics, .minimal-progress, .type-hint),
+  .pg .pg-head {
+    transition: opacity 200ms ease;
   }
-}
-.training .exit {
-  z-index: 1;
 }
 main.training section {
   display: flex;
@@ -279,14 +297,6 @@ main.training section {
   --hint: clamp(36px, 6dvh, 64px);
   position: relative;
 }
-.training .practice-stage::before {
-  content: "";
-  position: absolute;
-  inset: -12% -8%;
-  z-index: -1;
-  pointer-events: none;
-  background: none;
-}
 .training .copy {
   width: 100%;
   height: 3lh;
@@ -341,10 +351,10 @@ main.training section {
   color: var(--correct);
 }
 .training .wrong {
-  background: #8e162454;
+  background: #ff92921a;
   color: var(--wrong);
   text-decoration: none;
-  box-shadow: inset 0 -2px var(--wrong);
+  box-shadow: inset 0 -1px var(--wrong);
 }
 .training .typing-pointer {
   position: absolute;
@@ -375,28 +385,19 @@ main.training section {
   text-shadow: 0 1px 5px #001827;
 }
 .training .keyboard-slot {
-  display: grid;
-  grid-template-rows: 1fr;
   width: min(760px, 100%);
 }
-.training .keyboard-slot > div {
-  min-height: 0;
-  overflow: hidden;
-}
-.training .keyboard-slot[data-hidden="true"] {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  pointer-events: none;
-}
-.training .keyboard-slot[data-hidden="true"] .board {
-  transform: translateY(14px);
-}
-.training .board {
-  background: linear-gradient(#33516d77, #061c31ab), var(--glass);
-  padding: 5px 10px;
-  animation: none;
+.keyboard-fold .board {
+  --edge: #c7f4ff3d;
+  --mint: #7af6d2;
+  background: linear-gradient(#33516d77, #061c31ab), var(--glass, #092d439c);
+  flex-shrink: 0;
+  backdrop-filter: none;
   box-shadow: inset 0 2px 4px #aee5ff44;
   border-color: var(--edge);
+}
+.training .board {
+  padding: 5px 10px;
 }
 .training .board .row {
   margin: 5px 0;
@@ -407,6 +408,8 @@ main.training section {
   min-width: 0;
   height: clamp(21px, 4.1dvh, 42px);
   font-size: clamp(12px, 1.8vh, 18px);
+}
+.keyboard-fold .board button {
   box-shadow:
     inset 1px 1px 2px #ffffff26,
     0 3px #041827;
@@ -418,56 +421,56 @@ main.training section {
   width: 15%;
   font-size: 13px;
 }
-.training .board button[aria-pressed="true"] {
+.keyboard-fold .board button[aria-pressed="true"] {
   background: #61f6c836;
   color: var(--mint);
 }
-.training .board button[aria-label="Space"] {
+.keyboard-fold .board button[aria-label="Space"] {
   width: 40%;
   font-size: 13px;
 }
-.training .board button:is(.pressed, :active) {
+.keyboard-fold .board button:is(.pressed, :active) {
   transform: translateY(2px);
   box-shadow: 0 1px #051525;
 }
-.training[data-keycaps="Slate"]
+[data-keycaps="Slate"]
   .board
   button:not(.pressed, [aria-pressed="true"]) {
   background: linear-gradient(#304457, #0a1826);
 }
-.training[data-keycaps="Frost"]
+[data-keycaps="Frost"]
   .board
   button:not(.pressed, [aria-pressed="true"]) {
   background: linear-gradient(#b1cfdeaa, #294960);
 }
-.training .finger-guide {
+.keyboard-fold .finger-guide {
   font-size: 13px;
   text-align: center;
   color: var(--mint);
 }
-.training [data-zone="0"],
-.training [data-zone="7"] {
+.keyboard-fold [data-zone="0"],
+.keyboard-fold [data-zone="7"] {
   --zone: #d65373;
 }
-.training [data-zone="1"] {
+.keyboard-fold [data-zone="1"] {
   --zone: #dd9049;
 }
-.training [data-zone="2"] {
+.keyboard-fold [data-zone="2"] {
   --zone: #e4c438;
 }
-.training [data-zone="3"] {
+.keyboard-fold [data-zone="3"] {
   --zone: #32bfa1;
 }
-.training [data-zone="4"] {
+.keyboard-fold [data-zone="4"] {
   --zone: #428eef;
 }
-.training [data-zone="5"] {
+.keyboard-fold [data-zone="5"] {
   --zone: #9576ea;
 }
-.training [data-zone="6"] {
+.keyboard-fold [data-zone="6"] {
   --zone: #d455cf;
 }
-.training .board button[data-zone]:not(.pressed) {
+.keyboard-fold .board button[data-zone]:not(.pressed) {
   box-shadow:
     inset 0 0 0 40px color-mix(in srgb, var(--zone, #528499) 32%, transparent),
     inset 1px 1px 2px #ffffff26,
@@ -479,20 +482,6 @@ main.training section {
 }
 .training .practice-bar button {
   padding: 10px 11px;
-}
-.training .practice-bar .restart {
-  background: #ffffff0d;
-  border-color: #c7f4ff24;
-  border-radius: 14px;
-}
-.restart kbd {
-  border: 1px solid var(--edge);
-  border-radius: 5px;
-  padding: 1px 5px;
-  color: var(--sub);
-  font:
-    600 11px/1.4 "Segoe UI",
-    sans-serif;
 }
 .training .practice-bar button[aria-pressed="true"] {
   background: #51eeba26;
@@ -513,29 +502,17 @@ main.training section {
   padding-inline: 10px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .training::after {
-    transition: opacity 350ms;
-  }
-  :is(.training, .pg) .top-nav,
-  .training .practice-bar {
-    transition: opacity 250ms;
-  }
   .training .stat-slot {
-    transition: margin-top 280ms;
+    transition: margin-top var(--layout);
   }
-  .training .keyboard-slot {
-    transition:
-      grid-template-rows 280ms ease,
-      opacity 250ms;
-  }
-  .training .board {
-    transition: transform 280ms ease;
-  }
-  .training .typing-pointer {
+  .training.study .typing-pointer {
     transition: transform 55ms ease-out;
   }
-  .training .passage-track.moving {
+  .training.study .passage-track.moving {
     transition: transform 155ms ease-out;
+  }
+  .training:not(.study) .passage-track.moving {
+    transition: transform 145ms cubic-bezier(.22, .8, .3, 1);
   }
 }
 @media (max-width: 1120px) {
@@ -626,11 +603,9 @@ main.training section {
   :is(.training, .pg) .top-nav strong {
     font-size: clamp(18px, 5vw, 23px);
   }
-  :is(.training, .pg) .top-nav .tools button,
-  :is(.training, .pg) .top-nav .tools .focus-button {
+  :is(.training, .pg) .top-nav .tools button {
     padding: 8px;
   }
-  .top-nav .focus-button span,
   .training .primary-controls svg {
     display: none;
   }
@@ -977,6 +952,26 @@ article.preferences-panel {
 .setup .choice-grid svg:last-child {
   margin-left: auto;
 }
+.setup .levels button:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.level-example {
+  padding: 10px 18px;
+  border-top: 1px solid var(--edge);
+  background: #03162666;
+  font: 14px/1.35 Consolas, monospace;
+  overflow-wrap: anywhere;
+  min-height: 7em;
+}
+.level-example strong {
+  display: block;
+  margin: 0 0 4px;
+  letter-spacing: normal;
+  text-align: left;
+  color: var(--mint);
+  font: 600 13px/1.3 "Segoe UI", sans-serif;
+}
 .choice-grid small,
 .sample small {
   display: block;
@@ -1021,10 +1016,11 @@ article.preferences-panel {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.rule-grid input[type="range"] {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
+.rules-body .chips button {
+  padding: 5px 8px;
+}
+.rules-body .rule-features {
+  margin-top: 14px;
 }
 .setup .char {
   min-width: 34px;
@@ -1158,49 +1154,31 @@ article.preferences-panel {
 .practice-commands {
   display: contents;
 }
-.practice-toast {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 6;
-  max-width: 320px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border-left: 3px solid var(--mint);
-  background: #081728cc;
-  backdrop-filter: blur(14px);
-  color: #edf8ff;
-  font:
-    600 13px/1.4 "Segoe UI",
-    Arial,
-    sans-serif;
-  box-shadow: 0 12px 32px #00102066;
-}
-.training .practice-bar[data-minimal="true"] {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  pointer-events: none;
-}
-.training
-  .practice-bar[data-minimal="true"]
-  :is(.primary-controls, .practice-commands button, .pause-control[inert]) {
-  visibility: hidden;
-}
-.training .practice-bar[data-minimal="true"] .practice-actions::before {
-  visibility: hidden;
-}
-.training
-  .practice-bar[data-minimal="true"]
-  :is(.pause-control:not([inert]), .finish) {
+.training .type-hint:has(.pause-hint),
+.training .type-hint:has(button) {
+  opacity: 1;
   pointer-events: auto;
-  background: var(--glass);
-  border-color: var(--edge);
-  backdrop-filter: blur(12px);
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
-.training .practice-bar[data-minimal="true"] .finish:hover {
-  background: #174c52;
+:is(.pg, .training) .pause-hint {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 6px;
+  font: 500 13px/1.3 "Segoe UI", sans-serif;
+  color: white;
+  background: #061c31ed;
+  padding: 4px 12px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px #7af6d24d;
+}
+.pause-hint :is(strong,svg) { color: var(--mint); }
+.pause-hint strong {font:inherit;font-weight:700;letter-spacing:normal;margin:0;width:auto}
+@media (prefers-reduced-motion: no-preference) {
+  .pause-hint { animation: pause-in 160ms ease-out; }
+  @keyframes pause-in { from { opacity: 0; } }
 }
 .training .metrics .has-errors {
   color: #ff9899;
@@ -1537,12 +1515,12 @@ input[role="switch"]:checked::before {
   background: #b7f5ff24;
 }
 .training
-  :is(.tools, .practice-commands)
+  .tools
   button:not(.restart):has(> svg:only-child) {
   position: relative;
 }
 .training
-  :is(.tools, .practice-commands)
+  .tools
   button:not(.restart):has(> svg:only-child):is(
     :hover,
     :focus-visible
@@ -1559,15 +1537,6 @@ input[role="switch"]:checked::before {
   color: var(--sub);
   pointer-events: none;
   z-index: 4;
-}
-.training
-  .practice-commands
-  button:not(.restart):has(> svg:only-child):is(
-    :hover,
-    :focus-visible
-  )::before {
-  top: auto;
-  bottom: calc(100% + 7px);
 }
 .training .tools button[data-tip]:has(> svg:only-child):is(:hover, :focus-visible)::before {
   content: attr(data-tip);
@@ -1597,5 +1566,331 @@ input[role="switch"]:checked::before {
       opacity: 0;
       transform: translateY(5px);
     }
+  }
+}
+
+/* Practice controls keep the same rows when Pause and Finish appear. */
+.training:not(.study) {
+  padding-bottom: clamp(20px, 3.4dvh, 32px);
+}
+@media (max-height: 750px) {
+  .training:not(.study) {
+    padding-bottom: clamp(9px, 2dvh, 15px);
+  }
+}
+.training .practice-toolbar {
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 7px 14px;
+}
+.practice-toolbar .duration-presets {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.practice-toolbar .duration-presets > svg {
+  margin-inline: 5px;
+}
+.training .practice-toolbar svg {
+  width: 18px;
+  height: 18px;
+}
+.training .practice-toolbar button {
+  position: relative;
+  min-height: 38px;
+  padding: 8px 9px;
+  gap: 7px;
+}
+.training .duration-presets button {
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+  padding-inline: 7px;
+  min-width: 34px;
+}
+.training .duration-presets button[aria-pressed="true"] {
+  color: var(--mint);
+  background: none;
+  border-color: transparent;
+  font-weight: 750;
+}
+.training .duration-presets button:hover {
+  color: var(--mint);
+  background: #80eddb12;
+}
+.training .practice-toolbar button:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.practice-toolbar .primary-controls {
+  border-inline: 1px solid var(--edge);
+  padding-inline: 8px;
+}
+.practice-toolbar .practice-actions::before {
+  display: none;
+}
+.practice-toolbar [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 13px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #061e32f5;
+  border: 1px solid var(--edge);
+  color: #edfaff;
+  font: 500 13px/1.4 "Segoe UI", sans-serif;
+}
+.practice-toolbar .practice-actions [data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .practice-toolbar [data-tip]::after {
+    transition: opacity 140ms;
+  }
+}
+.practice-toolbar:not([inert]) [data-tip]:focus-visible::after {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .practice-toolbar:not([inert]) [data-tip]:hover::after {
+    opacity: 1;
+    transition-delay: 280ms;
+  }
+}
+.duration-end, .length-options .custom-time {
+  margin-top: 12px;
+}
+.during-typing {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+@media (max-width: 1250px) {
+  .training .practice-toolbar button {
+    font-size: 14px;
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .training .practice-toolbar {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}
+@media (min-width: 741px) and (max-width: 1120px) {
+  .training .practice-toolbar {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: center;
+    border-radius: 24px;
+    gap: 0;
+  }
+  .practice-toolbar .primary-controls {
+    border-right: 0;
+    padding-right: 0;
+    margin-left: 6px;
+  }
+  .practice-toolbar .practice-actions {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 740px) {
+  .training .practice-toolbar {
+    gap: 0;
+    padding: 5px 8px;
+  }
+  .practice-toolbar .primary-controls {
+    border: none;
+    padding: 0;
+  }
+  .training .practice-toolbar button {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 6px;
+  }
+}
+@media (max-width: 1120px) {
+  .practice-toolbar .practice-actions .restart::after,
+  .practice-toolbar .primary-controls button:first-child::after {
+    left: 0;
+    right: auto;
+    transform: none;
+  }
+  .practice-toolbar .primary-controls button:last-child::after,
+  .practice-toolbar .duration-presets button:last-child::after {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}
+@media (max-width: 580px) {
+  .practice-toolbar .practice-actions [aria-keyshortcuts]::after {
+    left: -32px;
+    right: auto;
+  }
+  .training .minimal-progress {
+    font-size: 18px;
+    gap: 8px;
+  }
+  .training .minimal-progress:has(span) {
+    margin-left: 0;
+  }
+}
+
+/* Practice keeps the same three grid tracks when controls fade. */
+.training.quiet:not(.study) .top-nav > strong {
+  opacity: .35;
+}
+.training .practice-toolbar,
+.training .minimal-restart {
+  grid-area: 3 / 1;
+}
+.training .minimal-restart {
+  position: relative;
+  z-index: 1;
+  place-self: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  color: var(--mint);
+  background: transparent;
+  opacity: .44;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.training .minimal-restart svg {
+  width: 24px;
+  height: 24px;
+}
+.training .minimal-restart:is(:hover, :focus-visible) {
+  opacity: 1;
+  background: transparent;
+}
+.minimal-restart:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 9px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  color: white;
+  background: #061e32f5;
+  border: 1px solid var(--edge);
+  font: 500 13px/1.4 "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+/* Keep the hint clear of the space bar and finger guide. */
+.training section:not(.centered) ~ .minimal-restart::after {
+  bottom: 50%;
+  left: 100%;
+  transform: translateY(50%);
+  width: max-content;
+  max-width: calc(50vw - 54px);
+  white-space: normal;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .training .minimal-restart {
+    transition: opacity 180ms;
+  }
+  @starting-style {
+    .training .minimal-restart { opacity: 0; }
+  }
+}
+
+/* The scrim follows the actual three-line viewport, including manual sizes. */
+.training[data-contrast]:not([data-contrast="Off"]) .copy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(0 12 26 / var(--shade, 0)) 9% 91%, transparent);
+  mask-image: linear-gradient(transparent, black 24% 76%, transparent);
+}
+.training:is(.Alpine, [data-background="Lake"])[data-contrast="Automatic"]:not([data-background="Plain"]) {
+  --shade: calc(.17 * (1 - var(--dim)));
+}
+.training[data-contrast="Low"] { --shade: .1; }
+.training[data-contrast="Medium"] { --shade: .18; }
+.training[data-contrast="High"] { --shade: .28; }
+.training .copy[data-state] .passage-line {
+  height: 1lh;
+}
+.training .copy[data-state] .current-word {
+  color: color-mix(in srgb, var(--upcoming) 84%, white);
+}
+.training .copy[data-state] .caret {
+  position: relative;
+  color: color-mix(in srgb, var(--upcoming) 12%, white);
+}
+.training .copy[data-state] .wrong,
+.training .copy[data-rejected] .caret {
+  color: var(--wrong);
+  /* A native decoration also paints both blurred text shadows for every
+     error. Paint the 1px line separately so only the glyph has a shadow. */
+  background: linear-gradient(currentColor, currentColor) left bottom .09em / 100% 1px no-repeat;
+  box-shadow: none;
+  text-decoration: none;
+}
+@media (forced-colors: active) {
+  .training .copy[data-state] .wrong,
+  .training .copy[data-rejected] .caret {
+    text-shadow: none;
+    text-decoration: underline 1px;
+    text-decoration-skip-ink: none;
+    text-underline-offset: .13em;
+  }
+}
+.training .copy[data-state] .typing-pointer {
+  top: 50%;
+  margin-top: -.56em;
+  height: 1.12em;
+  font: inherit;
+}
+.training .copy[data-state][data-caret="Bar"] .typing-pointer {
+  width: 2px;
+  border-radius: 1px;
+  box-shadow: 0 0 4px #7af6d24d;
+}
+.training .copy[data-state][data-caret="Bar"] .caret:not(:first-child) .typing-pointer {
+  left: -1px;
+}
+.training .copy[data-state][data-caret="Underline"] .typing-pointer {
+  height: 3px;
+  margin-top: .56em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .training .copy[data-state="typing"] .typing-pointer.stepping {
+    animation: caret-step 45ms ease-out;
+  }
+  .training .copy[data-state]:not([data-state="paused"]) .typing-pointer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--mint);
+    border-radius: inherit;
+    animation: caret-breathe 1.25s ease-in-out infinite;
+  }
+  .training .copy[data-state="typing"] .typing-pointer::after {
+    animation-delay: .85s;
+  }
+  .training .copy[data-state]:not([data-state="paused"]) .typing-pointer {
+    background: transparent;
+  }
+  @keyframes caret-step {
+    from { transform: translateX(var(--from, 0)); }
+    to { transform: translateX(0); }
+  }
+  @keyframes caret-breathe {
+    0%, 20%, 100% { opacity: 1; }
+    60% { opacity: .28; }
   }
 }

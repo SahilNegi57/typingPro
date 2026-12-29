@@ -1,0 +1,123 @@
+main.training.study {
+  grid-template-rows: auto 1fr;
+  padding-bottom: max(4dvh, 32px);
+}
+.study .study-space {
+  align-self: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(12px, 2.5vh, 22px);
+  width: min(100%, 570px);
+  padding: clamp(18px, 3vw, 32px);
+  background: linear-gradient(135deg, var(--glass), #07192de6), #06192866;
+  border: 1px solid var(--edge);
+  border-radius: 26px;
+  text-align: center;
+}
+.study-space:focus {
+  outline: none;
+}
+.study-space h1 {
+  font-size: clamp(23px, 2vw, 29px);
+  letter-spacing: -0.6px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.study-space p {
+  margin: 4px 0 0;
+  color: var(--sub);
+}
+.study-space :is(b, svg) {
+  color: var(--mint);
+}
+.study-space b {
+  font-size: inherit;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.study-space :is(small, .study-counts) {
+  color: var(--sub);
+  font-size: 14px;
+}
+.study-drop {
+  flex-direction: column;
+  padding: clamp(20px, 4vh, 36px) 10px;
+  border-radius: 16px;
+  border: 1px dashed #a5e5e280;
+  background: #06192942;
+}
+.study-drop > * {
+  pointer-events: none;
+}
+.study-drop svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+}
+.study-drop[data-drag="true"] {
+  background: #7af6d22e;
+  border-color: var(--mint);
+}
+.study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.study-actions button {
+  font-size: 15px;
+  padding: 10px 14px;
+}
+.study-space .study-primary {
+  color: #052133;
+  background: var(--mint);
+}
+.study-space .study-primary:hover {
+  background: #acffe7;
+}
+.study-space :is(input:not([hidden]), textarea, pre) {
+  width: 100%;
+  padding: 12px 16px;
+  font: inherit;
+  line-height: 1.55;
+  color: white;
+  background: #02132578;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  text-align: left;
+  margin: 0;
+}
+.study-space ::placeholder {
+  color: var(--sub);
+}
+.study-space :is(textarea, pre):focus-visible {
+  outline: 3px solid #ffe69a;
+}
+.study-space textarea {
+  height: clamp(130px, 26dvh, 240px);
+  resize: vertical;
+}
+.study-space pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 22dvh;
+}
+.study-space pre[data-full="true"] {
+  max-height: 42dvh;
+}
+.study-space [role="alert"] {
+  color: #ffdbab;
+}
+@media (max-width: 390px) {
+  .study-actions button {
+    font-size: 14px;
+    padding: 9px;
+    gap: 6px;
+  }
+  .study .top-nav nav button {
+    padding-inline: 6px;
+  }
+}

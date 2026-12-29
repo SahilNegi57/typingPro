@@ -1,0 +1,38 @@
+.pg-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.pg-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.pg-fold[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.keyboard-fold > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.keyboard-fold[inert] .board {
+  transform: translateY(16px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pg,
+  .training {
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --layout: 300ms var(--ease);
+  }
+  .pg-fold {
+    transition:
+      grid-template-rows var(--layout),
+      opacity 200ms ease;
+  }
+  .keyboard-fold .board {
+    transition: transform 280ms var(--ease);
+  }
+}

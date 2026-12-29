@@ -7,6 +7,8 @@ import { list, read, record, save } from "./storage";
 import { loadSetup, standard } from "./training/model";
 import { soundNames } from "./training/sounds";
 
+export const contrastLevels = ["Off", "Automatic", "Low", "Medium", "High"];
+
 export const defaults = {
   reading: readingDefaults,
   theme: "Alpine Glass",
@@ -15,14 +17,16 @@ export const defaults = {
   volume: 70,
   keyboard: false,
   lettersOnly: false,
-  feedback: "Reactive" as Feedback,
-  automaticFocus: true,
+  feedback: "Both" as Feedback,
   instructions: true,
   confirmRestart: false,
   restartKey: "Tab",
-  focusStats: true,
-  focusKeyboard: false,
-  focusDim: 38,
+  liveTimer: true,
+  liveWpm: false,
+  liveAccuracy: false,
+  liveErrors: false,
+  hideControls: true,
+  hidePointer: true,
   timer: true,
   wpm: true,
   accuracy: true,
@@ -32,13 +36,14 @@ export const defaults = {
   font: "Consolas",
   size: 30,
   responsiveSize: true,
-  line: 180,
+  line: 172,
   upcoming: "#d2e3eb",
   correct: "#7af6d2",
   wrong: "#ff9898",
   caret: "Bar",
   background: "Theme",
-  dim: 25,
+  dim: 0,
+  contrast: "Automatic",
   stats: true,
 };
 
@@ -59,8 +64,9 @@ function settings(value: unknown) {
     typeof x === "string" && /^#[\da-f]{6}$/i.test(x) ? x : fallback;
   // Old builds used a Silent profile. Keep the other stored values intact.
   const legacySilent = v.sound === "Silent";
+  // Profiles from before automatic sizing stored only a fixed pixel size.
+  const savedSize = number(v.size, 22, 52, 0);
   return {
-    automaticFocus: v.automaticFocus !== false,
     instructions: v.instructions !== false,
     confirmRestart: v.confirmRestart === true,
     restartKey: choice(
@@ -68,9 +74,12 @@ function settings(value: unknown) {
       ["Tab", "Enter", "Off"],
       defaults.restartKey,
     ),
-    focusStats: v.focusStats !== false,
-    focusKeyboard: v.focusKeyboard === true,
-    focusDim: number(v.focusDim, 0, 90, defaults.focusDim),
+    liveTimer: v.liveTimer !== false,
+    liveWpm: v.liveWpm === true,
+    liveAccuracy: v.liveAccuracy === true,
+    liveErrors: v.liveErrors === true,
+    hideControls: v.hideControls !== false,
+    hidePointer: v.hidePointer !== false,
     timer: v.timer !== false,
     wpm: v.wpm !== false,
     accuracy: v.accuracy !== false,
@@ -83,7 +92,9 @@ function settings(value: unknown) {
       defaults.font,
     ),
     responsiveSize:
-      v.responsiveSize === true || number(v.size, 22, 52, 0) === 0,
+      typeof v.responsiveSize === "boolean"
+        ? v.responsiveSize
+        : !savedSize && defaults.responsiveSize,
     line: number(v.line, 145, 210, defaults.line),
     upcoming: color(v.upcoming, defaults.upcoming),
     correct: color(v.correct, defaults.correct),
@@ -106,9 +117,12 @@ function settings(value: unknown) {
     muted: typeof v.muted === "boolean" ? v.muted : legacySilent,
     feedback: choice(v.feedback, feedbackModes, defaults.feedback),
     volume: number(v.volume, 0, 100, 70),
-    size: number(v.size, 22, 52, defaults.size),
-    dim: number(v.dim, 0, 90, 25),
-    keyboard: v.keyboard === true,
+    size: savedSize || defaults.size,
+    dim: number(v.dim, 0, 90, defaults.dim),
+    contrast: choice(v.contrast, contrastLevels, defaults.contrast),
+    keyboard: typeof v.keyboard === "boolean"
+      ? v.keyboard
+      : record(v.reading) && v.reading.keyboard === true,
     lettersOnly: v.lettersOnly === true,
     stats: typeof v.stats === "boolean" ? v.stats : true,
   };
@@ -127,7 +141,6 @@ export const initial = {
   keySeconds: 30 as number | null,
   lastKeyTime: 30,
   timedKeys: false,
-  focus: false,
 };
 export type Practice = typeof initial;
 
@@ -172,7 +185,6 @@ export function loadPractice(v: unknown = read("practice")): Practice {
     keySeconds: seconds(v.keySeconds),
     lastKeyTime: seconds(v.keySeconds) ?? seconds(v.lastKeyTime) ?? 30,
     timedKeys: v.timedKeys === true,
-    focus: v.focus === true || v.textOnly === true,
   };
 }
 
@@ -186,17 +198,26 @@ export function exercise(p: Practice, mode = p.mode): Exercise {
     : { mode, drill, count: one ? 1 : p.groups, setup, one };
 }
 
+// Apply the landing choices once, without rewriting storage or changing
+// the loader used when the user explicitly selects an existing profile.
+function landingPractice(): Practice {
+  const saved = loadPractice();
+  const keys = saved.mode === "Keys";
+  return {
+    ...saved,
+    setup: { ...saved.setup, content: standard.content, difficulty: standard.difficulty },
+    mode: keys ? (saved.timedKeys ? "Time" : "Words") : saved.mode,
+    seconds: keys && saved.timedKeys ? saved.keySeconds : saved.seconds,
+    words: keys && !saved.timedKeys ? saved.groups : saved.words,
+    keys: alphabet,
+    strategy: "words",
+  };
+}
+
 // Hydration is read-only. Only explicit edits write settings, never cursor, hits or elapsed time.
 export function usePreferences() {
-  const [p, update] = useState(() => {
-    const saved = settings(read("settings"));
-    const old = read("practice");
-    // Legacy Text Only is Focus with both optional surfaces switched off.
-    return record(old) && old.textOnly === true
-      ? { ...saved, focusStats: false, focusKeyboard: false }
-      : saved;
-  });
-  const [practice, change] = useState(loadPractice);
+  const [p, update] = useState(() => settings(read("settings")));
+  const [practice, change] = useState(landingPractice);
   const [profiles, setProfiles] = useState(() =>
     list("profiles").flatMap((v) =>
       record(v) && typeof v.name === "string" && record(v.p)
@@ -264,7 +285,6 @@ export function usePreferences() {
     persist,
     remember,
     warning,
-    setFocus: (focus: boolean) => persist({ ...practice, focus }),
     resetPreferences: () => {
       set(defaults);
       persist(initial);

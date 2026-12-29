@@ -9,12 +9,17 @@ import {
   type Rules,
 } from "./model";
 const rates = {
-  capsRate: "Capitalization",
   numberRate: "Numbers",
   markRate: "Punctuation",
   symbolRate: "Symbols",
 };
 const groups = { marks: punctuation, symbols };
+const options = [
+  ["capital", "Initial capitals"],
+  ["upper", "UPPERCASE words"],
+  ["mixed", "MiXeD case"],
+  ["repeat", "Allow early word repeats"],
+] as const;
 export function RulesPanel({
   content,
   rules: r,
@@ -26,42 +31,39 @@ export function RulesPanel({
 }) {
   const lengths = ["Any", "Short", "Medium", "Long"];
   const selected = content === "Selected Keys";
-  const text = !numeric(content),
-    sentence = content === "Sentences";
+  const text = !numeric(content);
   function set(p: Partial<Rules>) {
     change({ ...r, ...p });
   }
   return (
     <div className="rules-body">
-      <p>
-        {selected
-          ? "Only selected letters are used. Number, punctuation and symbol rules are saved for other content."
-          : sentence
-            ? "Practise natural label and sign descriptions. Frequencies apply to each sentence. Case affects the opening word. Word choices apply to printed words."
-            : text
-              ? "Each set of four groups has a number slot in position two and a symbol slot in position four. Unused slots are words. Case and punctuation apply to each word."
-              : content === "Numbers"
-                ? "Every group uses one of your selected formats."
-                : "Every group uses only your selected marks and symbols."}
-      </p>
+      {selected && <p>Only your selected lowercase letters and spaces are used.</p>}
       {text && (
         <>
           <h3>Text</h3>
           <div className="rule-grid">
-            {(
-              [
-                ["capital", "Initial capitals"],
-                ["upper", "UPPERCASE words"],
-                ["mixed", "MiXeD case"],
-                ["repeat", "Allow early word repeats"],
-              ] as const
-            ).map(([k, label]) => (
+            {options.filter(([k]) => !selected || k === "repeat").map(([k, label]) => (
               <label key={k}>
                 <input
                   type="checkbox"
                   role="switch"
-                  checked={r[k]}
-                  onChange={(e) => set({ [k]: e.target.checked })}
+                  checked={r[k] && (k === "repeat" || !!r.capsRate)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    if (k === "repeat") return set({ repeat: checked });
+                    const styles = {
+                      capital: !!r.capsRate && r.capital,
+                      upper: !!r.capsRate && r.upper,
+                      mixed: !!r.capsRate && r.mixed,
+                      [k]: checked,
+                    };
+                    set({
+                      ...styles,
+                      capsRate: Object.values(styles).some(Boolean)
+                        ? r.capsRate || defaultRules.capsRate
+                        : 0,
+                    });
+                  }}
                 />
                 {label}
               </label>
@@ -81,37 +83,24 @@ export function RulesPanel({
               }
             />
           </div>
-          <h3>Frequency</h3>
-          <p>
-            0% skips a feature. 100% uses it at every eligible opportunity.
-            Short previews can vary.
-          </p>
-          <div className="rule-grid">
-            {(Object.keys(rates) as (keyof typeof rates)[])
-              .filter((k) => !selected || k === "capsRate")
-              .map((k) => (
-                <label key={k}>
-                  {rates[k]} · {r[k]}%
-                  <input
-                    aria-label={rates[k] + " frequency"}
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={r[k]}
-                    onChange={(e) => set({ [k]: +e.target.value })}
-                  />
-                </label>
+          {!selected && (
+            <div className="chips rule-features">
+              {(Object.keys(rates) as (keyof typeof rates)[]).map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={!!r[k]}
+                  onClick={() => set({ [k]: r[k] ? 0 : k === "markRate" ? 20 : 100 })}
+                >
+                  {rates[k]}
+                </button>
               ))}
-          </div>
+            </div>
+          )}
         </>
       )}
-      {!selected && content !== "Symbols" && (
+      {!selected && (content === "Numbers" || (text && !!r.numberRate)) && (
         <>
           <h3>Number formats</h3>
-          <p>
-            Formats include their own separators, percent or currency signs,
-            independently of the character lists below.
-          </p>
           <div className="chips">
             {formats.map((n) => (
               <button
@@ -133,40 +122,35 @@ export function RulesPanel({
       )}
       {!selected &&
         content !== "Numbers" &&
-        (["marks", "symbols"] as const).map((k) => (
-          <div key={k}>
-            <h3>{k === "marks" ? "Punctuation" : "Symbols"}</h3>
-            <div className="chips">
-              <button onClick={() => set({ [k]: groups[k] })}>
-                Select all
-              </button>
-              <button
-                onClick={() =>
-                  set({
-                    [k]: "",
-                    [k === "marks" ? "markRate" : "symbolRate"]: 0,
-                  })
-                }
-              >
-                Clear all
-              </button>
-              {[...groups[k]].map((ch) => (
-                <button
-                  className="char"
-                  key={ch}
-                  aria-pressed={r[k].includes(ch)}
-                  onClick={() =>
-                    set({
-                      [k]: r[k].includes(ch) ? r[k].replace(ch, "") : r[k] + ch,
-                    })
-                  }
-                >
-                  {ch}
+        (["marks", "symbols"] as const)
+          .filter((k) => content === "Symbols" || (k === "marks" ? r.markRate : r.symbolRate))
+          .map((k) => (
+            <div key={k}>
+              <h3>{k === "marks" ? "Punctuation" : "Symbols"}</h3>
+              <div className="chips">
+                <button onClick={() => set({ [k]: groups[k] })}>
+                  Select all
                 </button>
-              ))}
+                <button onClick={() => set({ [k]: "" })}>
+                  Clear all
+                </button>
+                {[...groups[k]].map((ch) => (
+                  <button
+                    className="char"
+                    key={ch}
+                    aria-pressed={r[k].includes(ch)}
+                    onClick={() =>
+                      set({
+                        [k]: r[k].includes(ch) ? r[k].replace(ch, "") : r[k] + ch,
+                      })
+                    }
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
       <button onClick={() => change(defaultRules)}>Reset to defaults</button>
     </div>
   );

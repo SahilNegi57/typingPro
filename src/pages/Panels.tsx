@@ -283,8 +283,6 @@ const normal = {
 type SettingProps = {
   r: Reading;
   change: (r: Reading) => void;
-  focus?: boolean;
-  setFocus?: (focus: boolean) => void;
 };
 function Checks({
   r,
@@ -470,7 +468,7 @@ export function Limits({
   );
 }
 
-export function Settings({ r, change: apply, focus, setFocus }: SettingProps) {
+export function Settings({ r, change: apply, keyboard }: SettingProps & { keyboard: ReactNode }) {
   const change = (next: Reading) => apply(editReading(r, next));
   function range(
     key: keyof Reading,
@@ -532,11 +530,6 @@ export function Settings({ r, change: apply, focus, setFocus }: SettingProps) {
           "Wide",
           "Full width",
         ])}
-        {select("focusWidth", "Focus reading width", [
-          "Narrow",
-          "Comfortable",
-          "Wide",
-        ])}
         {select("spacesShown", "Show space indicators", [
           "Off",
           "Current space only",
@@ -567,8 +560,8 @@ export function Settings({ r, change: apply, focus, setFocus }: SettingProps) {
         errors: "Highlight errors",
         breaks: "Paragraph marks",
         stats: "Live statistics",
-        keyboard: "Virtual keyboard",
       })}
+      <div className="pg-tools">{keyboard}</div>
       <h3>Typing</h3>
       {checks({
         capitals: "Capital letters",
@@ -580,29 +573,6 @@ export function Settings({ r, change: apply, focus, setFocus }: SettingProps) {
       })}
       <h3>Text normalization</h3>
       {checks(normal)}
-      <h3>Hide in focus mode</h3>
-      {checks({
-        focusNav: "Navigation",
-        focusStats: "Statistics",
-        focusKeyboard: "Keyboard",
-        focusBackdrop: "Scenery",
-        focusControls: "Secondary controls",
-      })}
-      {setFocus && (
-        <>
-          <h3>Focus mode</h3>
-          <button
-            aria-pressed={!!focus}
-            onClick={() => setFocus(!focus)}
-            title={focus ? "Leave focus mode (Esc)" : "Read without controls"}
-          >
-            {focus ? "Exit focus mode" : "Enter focus mode"}
-          </button>
-          <p>
-            Focus mode hides the items selected above. Press Esc to leave it.
-          </p>
-        </>
-      )}
       <button onClick={() => apply(readingDefaults)}>Reset to Defaults</button>
     </>
   );

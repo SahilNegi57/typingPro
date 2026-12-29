@@ -1,0 +1,1724 @@
+{
+  "768x1024": {
+    "ready": {
+      "cursor": "text",
+      "xy": [
+        37.484375,
+        513.328125,
+        693.03125
+      ],
+      "lines": [
+        52,
+        54,
+        52
+      ],
+      "caret": 0,
+      "typed": 0,
+      "timer": [
+        37.484375,
+        489.328125,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "active": {
+      "cursor": "none",
+      "xy": [
+        37.484375,
+        513.328125,
+        693.03125
+      ],
+      "lines": [
+        52,
+        54,
+        52
+      ],
+      "caret": 0.0107421875,
+      "typed": 1,
+      "timer": [
+        37.484375,
+        489.328125,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "jitter": {
+      "cursor": "none",
+      "xy": [
+        37.484375,
+        513.328125,
+        693.03125
+      ],
+      "lines": [
+        52,
+        54,
+        52
+      ],
+      "caret": 0.0107421875,
+      "typed": 1,
+      "timer": [
+        37.484375,
+        489.328125,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "revealed": {
+      "cursor": "text",
+      "xy": [
+        37.484375,
+        513.328125,
+        693.03125
+      ],
+      "lines": [
+        52,
+        54,
+        52
+      ],
+      "caret": 0.0107421875,
+      "typed": 1,
+      "timer": [
+        37.484375,
+        489.328125,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "paused": {
+      "cursor": "text",
+      "xy": [
+        37.484375,
+        513.328125,
+        693.03125
+      ],
+      "lines": [
+        52,
+        54,
+        52
+      ],
+      "caret": 0.0107421875,
+      "typed": 1,
+      "timer": [
+        37.484375,
+        489.328125,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": true,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "resumed": {
+      "cursor": "none",
+      "xy": [
+        37.484375,
+        513.328125,
+        693.03125
+      ],
+      "lines": [
+        52,
+        54,
+        52
+      ],
+      "caret": 0.021484375,
+      "typed": 2,
+      "timer": [
+        37.484375,
+        489.328125,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "keyboard": {
+      "cursor": "none",
+      "xy": [
+        37.484375,
+        387.40625,
+        693.03125
+      ],
+      "lines": [
+        52,
+        54,
+        52
+      ],
+      "caret": 0.0322265625,
+      "typed": 3,
+      "timer": [
+        37.484375,
+        363.40625,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "results": {
+      "cursor": null,
+      "xy": [
+        null,
+        null,
+        null
+      ],
+      "lines": [],
+      "caret": null,
+      "typed": 0,
+      "timer": [
+        null,
+        null,
+        null
+      ],
+      "ui": [
+        null,
+        null,
+        null
+      ],
+      "pause": false,
+      "report": true,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  },
+  "375x812": {
+    "ready": {
+      "cursor": "text",
+      "xy": [
+        18.296875,
+        377.890625,
+        338.390625
+      ],
+      "lines": [
+        26,
+        28,
+        30
+      ],
+      "caret": 0,
+      "typed": 0,
+      "timer": [
+        18.296875,
+        353.890625,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "active": {
+      "cursor": "none",
+      "xy": [
+        18.296875,
+        377.890625,
+        338.390625
+      ],
+      "lines": [
+        26,
+        28,
+        30
+      ],
+      "caret": 0.00390625,
+      "typed": 1,
+      "timer": [
+        18.296875,
+        353.890625,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "jitter": {
+      "cursor": "none",
+      "xy": [
+        18.296875,
+        377.890625,
+        338.390625
+      ],
+      "lines": [
+        26,
+        28,
+        30
+      ],
+      "caret": 0.00390625,
+      "typed": 1,
+      "timer": [
+        18.296875,
+        353.890625,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "revealed": {
+      "cursor": "text",
+      "xy": [
+        18.296875,
+        377.890625,
+        338.390625
+      ],
+      "lines": [
+        26,
+        28,
+        30
+      ],
+      "caret": 0.00390625,
+      "typed": 1,
+      "timer": [
+        18.296875,
+        353.890625,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "paused": {
+      "cursor": "text",
+      "xy": [
+        18.296875,
+        377.890625,
+        338.390625
+      ],
+      "lines": [
+        26,
+        28,
+        30
+      ],
+      "caret": 0.00390625,
+      "typed": 1,
+      "timer": [
+        18.296875,
+        353.890625,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": true,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "resumed": {
+      "cursor": "none",
+      "xy": [
+        18.296875,
+        377.890625,
+        338.390625
+      ],
+      "lines": [
+        26,
+        28,
+        30
+      ],
+      "caret": 0.0078125,
+      "typed": 2,
+      "timer": [
+        18.296875,
+        353.890625,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "keyboard": {
+      "cursor": "none",
+      "xy": [
+        18.296875,
+        289.953125,
+        338.390625
+      ],
+      "lines": [
+        26,
+        28,
+        30
+      ],
+      "caret": 0.01171875,
+      "typed": 3,
+      "timer": [
+        18.296875,
+        265.953125,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "results": {
+      "cursor": null,
+      "xy": [
+        null,
+        null,
+        null
+      ],
+      "lines": [],
+      "caret": null,
+      "typed": 0,
+      "timer": [
+        null,
+        null,
+        null
+      ],
+      "ui": [
+        null,
+        null,
+        null
+      ],
+      "pause": false,
+      "report": true,
+      "overflow": [
+        0,
+        296
+      ]
+    }
+  },
+  "1366x768": {
+    "ready": {
+      "cursor": "text",
+      "xy": [
+        158,
+        344.09375,
+        1050
+      ],
+      "lines": [
+        62,
+        64,
+        62
+      ],
+      "caret": 0,
+      "typed": 0,
+      "timer": [
+        158,
+        311.30975341796875,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "active": {
+      "cursor": "none",
+      "xy": [
+        158,
+        344.09375,
+        1050
+      ],
+      "lines": [
+        62,
+        64,
+        62
+      ],
+      "caret": 0.01397705078125,
+      "typed": 1,
+      "timer": [
+        158,
+        311.30975341796875,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "jitter": {
+      "cursor": "none",
+      "xy": [
+        158,
+        344.09375,
+        1050
+      ],
+      "lines": [
+        62,
+        64,
+        62
+      ],
+      "caret": 0.01397705078125,
+      "typed": 1,
+      "timer": [
+        158,
+        311.30975341796875,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "revealed": {
+      "cursor": "text",
+      "xy": [
+        158,
+        344.09375,
+        1050
+      ],
+      "lines": [
+        62,
+        64,
+        62
+      ],
+      "caret": 0.01397705078125,
+      "typed": 1,
+      "timer": [
+        158,
+        311.30975341796875,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "paused": {
+      "cursor": "text",
+      "xy": [
+        158,
+        344.09375,
+        1050
+      ],
+      "lines": [
+        62,
+        64,
+        62
+      ],
+      "caret": 0.01397705078125,
+      "typed": 1,
+      "timer": [
+        158,
+        311.30975341796875,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": true,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "resumed": {
+      "cursor": "none",
+      "xy": [
+        158,
+        344.09375,
+        1050
+      ],
+      "lines": [
+        62,
+        64,
+        62
+      ],
+      "caret": 0.0279693603515625,
+      "typed": 2,
+      "timer": [
+        158,
+        311.30975341796875,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "keyboard": {
+      "cursor": "none",
+      "xy": [
+        158,
+        225.1875,
+        1050
+      ],
+      "lines": [
+        62,
+        64,
+        62
+      ],
+      "caret": 0.041961669921875,
+      "typed": 3,
+      "timer": [
+        158,
+        192.40350341796875,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "results": {
+      "cursor": null,
+      "xy": [
+        null,
+        null,
+        null
+      ],
+      "lines": [],
+      "caret": null,
+      "typed": 0,
+      "timer": [
+        null,
+        null,
+        null
+      ],
+      "ui": [
+        null,
+        null,
+        null
+      ],
+      "pause": false,
+      "report": true,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  },
+  "1280x640": {
+    "ready": {
+      "cursor": "text",
+      "xy": [
+        128,
+        267.515625,
+        1024
+      ],
+      "lines": [
+        63,
+        65,
+        65
+      ],
+      "caret": 0,
+      "typed": 0,
+      "timer": [
+        128,
+        236.79562377929688,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "active": {
+      "cursor": "none",
+      "xy": [
+        128,
+        267.515625,
+        1024
+      ],
+      "lines": [
+        63,
+        65,
+        65
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        236.79562377929688,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "jitter": {
+      "cursor": "none",
+      "xy": [
+        128,
+        267.515625,
+        1024
+      ],
+      "lines": [
+        63,
+        65,
+        65
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        236.79562377929688,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "revealed": {
+      "cursor": "text",
+      "xy": [
+        128,
+        267.515625,
+        1024
+      ],
+      "lines": [
+        63,
+        65,
+        65
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        236.79562377929688,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "paused": {
+      "cursor": "text",
+      "xy": [
+        128,
+        267.515625,
+        1024
+      ],
+      "lines": [
+        63,
+        65,
+        65
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        236.79562377929688,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": true,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "resumed": {
+      "cursor": "none",
+      "xy": [
+        128,
+        267.515625,
+        1024
+      ],
+      "lines": [
+        63,
+        65,
+        65
+      ],
+      "caret": 0.0200042724609375,
+      "typed": 2,
+      "timer": [
+        128,
+        236.79562377929688,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "keyboard": {
+      "cursor": "none",
+      "xy": [
+        128,
+        190.734375,
+        1024
+      ],
+      "lines": [
+        63,
+        65,
+        65
+      ],
+      "caret": 0.029998779296875,
+      "typed": 3,
+      "timer": [
+        128,
+        160.01437377929688,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "results": {
+      "cursor": null,
+      "xy": [
+        null,
+        null,
+        null
+      ],
+      "lines": [],
+      "caret": null,
+      "typed": 0,
+      "timer": [
+        null,
+        null,
+        null
+      ],
+      "ui": [
+        null,
+        null,
+        null
+      ],
+      "pause": false,
+      "report": true,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  },
+  "1280x720": {
+    "ready": {
+      "cursor": "text",
+      "xy": [
+        128,
+        304.515625,
+        1024
+      ],
+      "lines": [
+        65,
+        66,
+        62
+      ],
+      "caret": 0,
+      "typed": 0,
+      "timer": [
+        128,
+        273.7956237792969,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "active": {
+      "cursor": "none",
+      "xy": [
+        128,
+        304.515625,
+        1024
+      ],
+      "lines": [
+        65,
+        66,
+        62
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        273.7956237792969,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "jitter": {
+      "cursor": "none",
+      "xy": [
+        128,
+        304.515625,
+        1024
+      ],
+      "lines": [
+        65,
+        66,
+        62
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        273.7956237792969,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "revealed": {
+      "cursor": "text",
+      "xy": [
+        128,
+        304.515625,
+        1024
+      ],
+      "lines": [
+        65,
+        66,
+        62
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        273.7956237792969,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "paused": {
+      "cursor": "text",
+      "xy": [
+        128,
+        304.515625,
+        1024
+      ],
+      "lines": [
+        65,
+        66,
+        62
+      ],
+      "caret": 0.0099945068359375,
+      "typed": 1,
+      "timer": [
+        128,
+        273.7956237792969,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": true,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "resumed": {
+      "cursor": "none",
+      "xy": [
+        128,
+        304.515625,
+        1024
+      ],
+      "lines": [
+        65,
+        66,
+        62
+      ],
+      "caret": 0.0200042724609375,
+      "typed": 2,
+      "timer": [
+        128,
+        273.7956237792969,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "keyboard": {
+      "cursor": "none",
+      "xy": [
+        128,
+        215.109375,
+        1024
+      ],
+      "lines": [
+        65,
+        66,
+        62
+      ],
+      "caret": 0.029998779296875,
+      "typed": 3,
+      "timer": [
+        128,
+        184.38937377929688,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "results": {
+      "cursor": null,
+      "xy": [
+        null,
+        null,
+        null
+      ],
+      "lines": [],
+      "caret": null,
+      "typed": 0,
+      "timer": [
+        null,
+        null,
+        null
+      ],
+      "ui": [
+        null,
+        null,
+        null
+      ],
+      "pause": false,
+      "report": true,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  },
+  "1536x864": {
+    "ready": {
+      "cursor": "text",
+      "xy": [
+        243,
+        388.734375,
+        1050
+      ],
+      "lines": [
+        57,
+        57,
+        57
+      ],
+      "caret": 0,
+      "typed": 0,
+      "timer": [
+        243,
+        352.734375,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "active": {
+      "cursor": "none",
+      "xy": [
+        243,
+        388.734375,
+        1050
+      ],
+      "lines": [
+        57,
+        57,
+        57
+      ],
+      "caret": 0.001708984375,
+      "typed": 1,
+      "timer": [
+        243,
+        352.734375,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "jitter": {
+      "cursor": "none",
+      "xy": [
+        243,
+        388.734375,
+        1050
+      ],
+      "lines": [
+        57,
+        57,
+        57
+      ],
+      "caret": 0.001708984375,
+      "typed": 1,
+      "timer": [
+        243,
+        352.734375,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "revealed": {
+      "cursor": "text",
+      "xy": [
+        243,
+        388.734375,
+        1050
+      ],
+      "lines": [
+        57,
+        57,
+        57
+      ],
+      "caret": 0.001708984375,
+      "typed": 1,
+      "timer": [
+        243,
+        352.734375,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "paused": {
+      "cursor": "text",
+      "xy": [
+        243,
+        388.734375,
+        1050
+      ],
+      "lines": [
+        57,
+        57,
+        57
+      ],
+      "caret": 0.001708984375,
+      "typed": 1,
+      "timer": [
+        243,
+        352.734375,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": true,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "resumed": {
+      "cursor": "none",
+      "xy": [
+        243,
+        388.734375,
+        1050
+      ],
+      "lines": [
+        57,
+        57,
+        57
+      ],
+      "caret": 0.003387451171875,
+      "typed": 2,
+      "timer": [
+        243,
+        352.734375,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "keyboard": {
+      "cursor": "none",
+      "xy": [
+        243,
+        262.28125,
+        1050
+      ],
+      "lines": [
+        57,
+        57,
+        57
+      ],
+      "caret": 0.005096435546875,
+      "typed": 3,
+      "timer": [
+        243,
+        226.28125,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "results": {
+      "cursor": null,
+      "xy": [
+        null,
+        null,
+        null
+      ],
+      "lines": [],
+      "caret": null,
+      "typed": 0,
+      "timer": [
+        null,
+        null,
+        null
+      ],
+      "ui": [
+        null,
+        null,
+        null
+      ],
+      "pause": false,
+      "report": true,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  },
+  "1920x1080": {
+    "ready": {
+      "cursor": "text",
+      "xy": [
+        435,
+        500.75,
+        1050
+      ],
+      "lines": [
+        55,
+        53,
+        54
+      ],
+      "caret": 0,
+      "typed": 0,
+      "timer": [
+        435,
+        464.75,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "active": {
+      "cursor": "none",
+      "xy": [
+        435,
+        500.75,
+        1050
+      ],
+      "lines": [
+        55,
+        53,
+        54
+      ],
+      "caret": 0.009765625,
+      "typed": 1,
+      "timer": [
+        435,
+        464.75,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "jitter": {
+      "cursor": "none",
+      "xy": [
+        435,
+        500.75,
+        1050
+      ],
+      "lines": [
+        55,
+        53,
+        54
+      ],
+      "caret": 0.009765625,
+      "typed": 1,
+      "timer": [
+        435,
+        464.75,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "revealed": {
+      "cursor": "text",
+      "xy": [
+        435,
+        500.75,
+        1050
+      ],
+      "lines": [
+        55,
+        53,
+        54
+      ],
+      "caret": 0.009765625,
+      "typed": 1,
+      "timer": [
+        435,
+        464.75,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "paused": {
+      "cursor": "text",
+      "xy": [
+        435,
+        500.75,
+        1050
+      ],
+      "lines": [
+        55,
+        53,
+        54
+      ],
+      "caret": 0.009765625,
+      "typed": 1,
+      "timer": [
+        435,
+        464.75,
+        "0"
+      ],
+      "ui": [
+        "1",
+        "1",
+        "1"
+      ],
+      "pause": true,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "resumed": {
+      "cursor": "none",
+      "xy": [
+        435,
+        500.75,
+        1050
+      ],
+      "lines": [
+        55,
+        53,
+        54
+      ],
+      "caret": 0.01953125,
+      "typed": 2,
+      "timer": [
+        435,
+        464.75,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "keyboard": {
+      "cursor": "none",
+      "xy": [
+        435,
+        374.75,
+        1050
+      ],
+      "lines": [
+        55,
+        53,
+        54
+      ],
+      "caret": 0.029296875,
+      "typed": 3,
+      "timer": [
+        435,
+        338.75,
+        "1"
+      ],
+      "ui": [
+        "0",
+        "0",
+        "0"
+      ],
+      "pause": false,
+      "report": false,
+      "overflow": [
+        0,
+        0
+      ]
+    },
+    "results": {
+      "cursor": null,
+      "xy": [
+        null,
+        null,
+        null
+      ],
+      "lines": [],
+      "caret": null,
+      "typed": 0,
+      "timer": [
+        null,
+        null,
+        null
+      ],
+      "ui": [
+        null,
+        null,
+        null
+      ],
+      "pause": false,
+      "report": true,
+      "overflow": [
+        0,
+        0
+      ]
+    }
+  }
+}

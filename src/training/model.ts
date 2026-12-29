@@ -60,7 +60,7 @@ export type Setup = {
 };
 export const standard: Setup = {
   content: "Common Words",
-  difficulty: "Beginner",
+  difficulty: "Intermediate",
   rules: defaultRules,
   pangram: 0,
   sequence: true,
@@ -93,15 +93,15 @@ export function setupError(s: Setup) {
     return r.symbols + r.marks
       ? ""
       : "Choose at least one punctuation mark or symbol.";
-  if (r.capsRate && !r.capital && !r.upper && !r.mixed)
-    return "Choose a case style or set capitalization to 0%.";
   if (c === "Selected Keys") return "";
+  if (r.capsRate && !r.capital && !r.upper && !r.mixed)
+    return "Choose a case style or turn off capitalization.";
   if (r.numberRate && !r.formats.length)
-    return "Choose a number format or set numbers to 0%.";
+    return "Choose a number format or turn off numbers.";
   if (r.markRate && !r.marks)
-    return "Choose punctuation or set its frequency to 0%.";
+    return "Choose punctuation or turn it off.";
   if (r.symbolRate && !r.symbols)
-    return "Choose symbols or set their frequency to 0%.";
+    return "Choose symbols or turn them off.";
   return "";
 }
 export function loadSetup(data: unknown, keys = false): Setup {

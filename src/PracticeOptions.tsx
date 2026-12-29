@@ -19,7 +19,7 @@ import {
   rows,
   type KeyDrill,
 } from "./practice";
-import { duration, Session, type Exercise } from "./session";
+import { Session, type Exercise } from "./session";
 import { groupCounts, type Practice } from "./usePreferences";
 import {
   levels,
@@ -28,14 +28,14 @@ import {
   setupError,
   standard,
   type Category,
+  type Level,
   type Setup,
 } from "./training/model";
 import { pangrams } from "./training/content";
-import { keyError } from "./training/generate";
+import { generator, keyError } from "./training/generate";
 import { Choice } from "./training/Choice";
 import { RulesPanel } from "./training/Rules";
 
-const times = [30, 60, 180, 300];
 const presets = {
   "Select All": alphabet,
   "Clear All": "",
@@ -71,12 +71,22 @@ const cards = [
 ] as const;
 const descriptions = [
   "Short lowercase words.",
-  "Longer familiar words.",
+  "Longer words and simple phrases.",
   "Capitals and everyday punctuation.",
   "Numbers, dates and complex punctuation.",
-  "Symbols and technical vocabulary.",
-  "Choose your own rules.",
+  "Technical terms, symbols and operators.",
+  "Choose your characters and word length.",
 ];
+function levelExample(setup: Setup, difficulty: Level, drill: KeyDrill) {
+  const next = { ...setup, difficulty };
+  const issue = keyError(next, drill) || setupError(next);
+  if (issue) return issue;
+  // Isolate previews from the active session's shuffle bags and cursor.
+  const sample = generator(next, drill)(10);
+  if (setup.content === "Common Words" && difficulty === "Expert")
+    return sample.slice(0, sample.indexOf(";") + 1);
+  return sample.length > 83 ? sample.slice(0, 80).trimEnd() + "…" : sample;
+}
 type Props = {
   panel: string;
   practice: Practice;
@@ -104,7 +114,9 @@ function DurationMenu({
   practice,
   session,
   choose,
+  cancel,
 }: {
+  cancel: () => void;
   practice: Practice;
   session: Session;
   choose: (l: Length) => void;
@@ -115,15 +127,9 @@ function DurationMenu({
   const time = "seconds" in config ? config.seconds : undefined;
   const count = "count" in config && !config.one ? config.count : undefined;
   const counts = keys ? groupCounts.slice(0, 5) : groupCounts;
-  const [custom, edit] = useState(
-    time && !times.includes(time)
-      ? "time"
-      : count && !counts.includes(count)
-        ? "count"
-        : "",
-  );
+  const [custom, edit] = useState(count && !counts.includes(count) ? "count" : "time");
   const initial =
-    time ?? (keys ? practice.lastKeyTime : practice.seconds) ?? 60;
+    time ?? (keys || practice.timedKeys ? practice.lastKeyTime : practice.seconds) ?? 60;
   const [minutes, min] = useState(String(Math.floor(initial / 60)));
   const [seconds, sec] = useState(String(initial % 60));
   const [amount, setAmount] = useState(
@@ -145,23 +151,12 @@ function DurationMenu({
         }
       }}
     >
-      <h3>Time</h3>
       <div className="chips">
-        {times.map((t) => (
-          <button
-            key={t}
-            aria-pressed={!custom && time === t}
-            onClick={() => choose({ seconds: t })}
-          >
-            {t === 60 ? "60 sec" : duration(t)}
-          </button>
-        ))}
-        <button
-          aria-label="Custom time"
-          aria-pressed={custom === "time"}
-          onClick={() => edit("time")}
-        >
-          Custom
+        <button aria-label="Custom time" aria-pressed={custom === "time"} onClick={() => edit("time")}>
+          Custom time
+        </button>
+        <button aria-pressed={time === null} onClick={() => choose({ seconds: null })}>
+          Unlimited
         </button>
       </div>
       {custom === "time" && (
@@ -202,7 +197,7 @@ function DurationMenu({
           <button
             key={n}
             aria-label={n + " " + unit(c)}
-            aria-pressed={!custom && count === n}
+            aria-pressed={count === n}
             onClick={() => choose({ count: n })}
           >
             {n}
@@ -237,20 +232,14 @@ function DurationMenu({
           )}
         </>
       )}
-      <h3>Other</h3>
-      <div className="chips">
+      <div className="chips duration-end">
         <button
-          aria-pressed={!custom && !!config.one}
+          aria-pressed={!!config.one}
           onClick={() => choose({ count: 1, one: true })}
         >
           One round
         </button>
-        <button
-          aria-pressed={!custom && time === null}
-          onClick={() => choose({ seconds: null })}
-        >
-          Unlimited
-        </button>
+        <button onClick={cancel}>Cancel</button>
       </div>
     </div>
   );
@@ -323,6 +312,13 @@ export function PracticeOptions({
     return config.drill;
   });
   const [advanced, expand] = useState(panel === "Custom rules");
+  const [example, showExample] = useState(session.setup.difficulty);
+  const exampleText = useMemo(
+    () => panel === "Difficulty" && !advanced
+      ? levelExample(setup, example, drill)
+      : "",
+    [panel, advanced, setup, example, drill],
+  );
   const [pangram, editPangram] = useState(false);
   const [alternative, regenerate] = useState<Session>();
   const [problem, warn] = useState("");
@@ -354,6 +350,7 @@ export function PracticeOptions({
           !!limit.one === !!config.one;
     if (
       !session.done &&
+      panel !== "Difficulty" &&
       !targeted &&
       sameLength &&
       next.content === session.setup.content &&
@@ -420,6 +417,9 @@ export function PracticeOptions({
                 key={d}
                 aria-label={d}
                 aria-pressed={setup.difficulty === d}
+                aria-describedby="level-example"
+                onPointerEnter={() => showExample(d)}
+                onFocus={() => showExample(d)}
                 onClick={() =>
                   d === "Custom"
                     ? customize()
@@ -438,6 +438,7 @@ export function PracticeOptions({
           <DurationMenu
             session={session}
             practice={practice}
+            cancel={cancel}
             choose={(limit) => commit(setup, limit)}
           />
         ) : keys ? (
@@ -541,6 +542,12 @@ export function PracticeOptions({
           </>
         )}
       </div>
+      {exampleText && (
+        <div className="level-example" id="level-example" aria-live="polite">
+          <strong>{example} example</strong>
+          <span>{exampleText}</span>
+        </div>
+      )}
       {(advanced || keys || pangram) && (
         <div className="setup-bottom">
           {advanced && (

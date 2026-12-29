@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useState, memo } from "react";
+import {
+  useRef,
+  useLayoutEffect,
+  useEffect,
+  useEffectEvent,
+  useState,
+  memo,
+} from "react";
 import { rows } from "./practice";
 
 export const feedbackModes = ["Reactive", "Learning", "Both"] as const;
@@ -30,13 +37,38 @@ function physicalKey(event: KeyboardEvent) {
     : event.key.toLowerCase();
 }
 
+export function FeedbackOptions({
+  value,
+  change,
+}: {
+  value: Feedback;
+  change: (feedback: Feedback) => void;
+}) {
+  return (
+    <>
+      <h3>Feedback</h3>
+      {feedbackModes.map((feedback) => (
+        <button
+          key={feedback}
+          aria-pressed={value === feedback}
+          onClick={() => change(feedback)}
+        >
+          {feedback}
+        </button>
+      ))}
+    </>
+  );
+}
+
 export function usePracticeKeys({
   active,
   pages = false,
   allowTab = false,
+  paused = false,
+  suspend,
   blocked,
   done,
-  reactive,
+  preferences,
   press,
   escape,
   again,
@@ -44,13 +76,16 @@ export function usePracticeKeys({
   active: boolean;
   pages?: boolean;
   allowTab?: boolean;
+  paused?: boolean;
+  suspend: () => void;
   blocked: boolean;
   done: boolean;
-  reactive: boolean;
-  press: (key: string) => boolean | undefined;
+  preferences: { keyboard: boolean; feedback: Feedback };
+  press: (key: string, physical?: boolean, repeat?: boolean) => boolean | undefined;
   escape: () => void;
   again: () => void;
 }) {
+  const reactive = preferences.keyboard && preferences.feedback !== "Learning";
   const [pressed, setPressed] = useState<Pressed>(empty);
   const [modifiers, setModifiers] = useState({ shift: false, caps: false });
   function modifiersFor(e: KeyboardEvent) {
@@ -61,28 +96,59 @@ export function usePracticeKeys({
     );
   }
   const clear = () => setPressed(empty);
-  useEffect(() => {
-    if (blocked || done || !reactive) clear();
-  }, [blocked, done, reactive]);
+  // A repeat can outlive a pause, including after a different key resumes.
+  const heldKeys = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    if (blocked || paused || done || !active) heldKeys.current.clear();
+    if (blocked || paused || done || !reactive) clear();
+  }, [active, blocked, paused, done, reactive]);
+  const interrupt = useEffectEvent(() => {
+    if (!blocked && !done) suspend();
+  });
+  const composed = useEffectEvent((event: CompositionEvent) => {
+    if (
+      blocked ||
+      done ||
+      document.hidden ||
+      !(event.target instanceof Element) ||
+      !event.target.closest(".copy,.pg-reader") ||
+      !event.data
+    )
+      return;
+    for (const c of event.data.normalize("NFC")) press(c);
+  });
 
   const keydown = useEffectEvent((event: KeyboardEvent) => {
     const { key, target } = event;
     if (
       event.defaultPrevented ||
       event.isComposing ||
-      event.ctrlKey ||
-      event.altKey ||
+      event.keyCode === 229 ||
+      document.hidden ||
+      ((event.ctrlKey || event.altKey) &&
+        !event.getModifierState("AltGraph")) ||
       event.metaKey
     )
       return;
+    if (event.repeat && (paused || !heldKeys.current.has(physicalKey(event)))) {
+      if (
+        !blocked &&
+        (key === " " ||
+          (target instanceof Element && target.matches("[data-typing]")))
+      )
+        event.preventDefault();
+      return;
+    }
     if (key === "Escape") {
-      escape();
+      if (!event.repeat) escape();
       return;
     }
     if (
       blocked ||
       (target instanceof Element &&
-        target.closest("input, textarea, select, [contenteditable]"))
+        target.closest(
+          "input:not([data-typing]), textarea, select, [contenteditable], dialog, [role=menu], [role=combobox][aria-expanded=true], [role=listbox], [inert], summary, a[href]",
+        ))
     )
       return;
     modifiersFor(event);
@@ -116,10 +182,11 @@ export function usePracticeKeys({
     if (pages && key === " " && event.repeat) return;
     // Once typing resumes, the next space belongs to the passage.
     if (target instanceof HTMLButtonElement) target.blur();
-    const ok = press(key);
+    heldKeys.current.add(physicalKey(event));
+    const ok = press(key, true, event.repeat);
     if (reactive && ok !== undefined) {
       const id = physicalKey(event);
-      setPressed((held) => new Map(held).set(id, ok));
+      setPressed((held) => held.get(id) === ok ? held : new Map(held).set(id, ok));
     }
   });
 
@@ -131,6 +198,7 @@ export function usePracticeKeys({
     function keyup(event: KeyboardEvent) {
       modifiersFor(event);
       const id = physicalKey(event);
+      heldKeys.current.delete(id);
       setPressed((held) => {
         if (!held.has(id)) return held;
         const remaining = new Map(held);
@@ -138,14 +206,23 @@ export function usePracticeKeys({
         return remaining;
       });
     }
+    function hidden() {
+      if (document.hidden) blur();
+    }
     function blur() {
+      interrupt();
+      heldKeys.current.clear();
       clear();
       setModifiers({ shift: false, caps: false });
     }
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("compositionend", composed);
     window.addEventListener("keydown", keydown);
     window.addEventListener("keyup", keyup);
     window.addEventListener("blur", blur);
     return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("compositionend", composed);
       window.removeEventListener("keydown", keydown);
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);
@@ -166,11 +243,12 @@ const fingers = [
   ["Either thumb", " "],
 ];
 const zone = (key: string) =>
-  fingers.findIndex(([, keys]) => keys.includes(key));
+  key === "Enter" ? 7 : fingers.findIndex(([, keys]) => keys.includes(key));
 
 export const VirtualKeyboard = memo(function VirtualKeyboard({
   pressed,
   extended = false,
+  pages = false,
   guidance = false,
   hints = true,
   modifiers,
@@ -179,6 +257,7 @@ export const VirtualKeyboard = memo(function VirtualKeyboard({
 }: {
   pressed: Pressed;
   extended?: boolean;
+  pages?: boolean;
   guidance?: boolean;
   hints?: boolean;
   modifiers?: { shift: boolean; caps: boolean };
@@ -286,7 +365,7 @@ export const VirtualKeyboard = memo(function VirtualKeyboard({
         )}
         {keycap(" ")}
         {keycap("Backspace")}
-        {extended && !modifiers && keycap("Enter")}
+        {pages && keycap("Enter")}
       </div>
     </div>
   );

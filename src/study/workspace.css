@@ -1,0 +1,949 @@
+main.training.study.st-work,
+main.training.study.st-typing {
+  gap: clamp(8px, 1.8dvh, 20px);
+  padding-bottom: var(--nav-top);
+}
+.study.st-work .study-space {
+  width: min(100%, 660px);
+  gap: 12px;
+  padding: clamp(15px, 2.4vw, 27px);
+  border-radius: 22px;
+}
+.study.st-work .study-space.st-edit {
+  width: min(100%, 1260px);
+}
+.study.st-work .study-space h1 {
+  font-size: 20px;
+  letter-spacing: -0.3px;
+}
+.study .st-row,
+.study .st-title,
+.study .st-progress,
+.study .st-title form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.study .st-title {
+  flex-wrap: nowrap;
+}
+.study .st-title > svg {
+  flex: none;
+}
+.study .st-title h1,
+.study .st-title form {
+  flex: 1;
+  text-align: left;
+  flex-wrap: nowrap;
+}
+.study .st-title form input {
+  min-width: 0;
+}
+.study .st-sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.study .st-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.study :is(.st-work, .st-panel, .st-reference, .st-context, .st-notice) button,
+.study.st-work .study-space button,
+.study summary,
+.study.st-typing .st-row button {
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.study.st-work .st-title button,
+.study .st-more summary {
+  padding: 7px;
+}
+.study summary {
+  cursor: pointer;
+  color: var(--sub);
+  width: fit-content;
+  margin: auto;
+  font-weight: 600;
+}
+.study summary:focus-visible,
+.study select:focus-visible,
+.study .st-resize:focus-visible,
+.study .st-sheet:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.study .st-more {
+  position: relative;
+}
+.study .st-more summary {
+  display: flex;
+}
+.study .st-more > div {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  display: grid;
+  z-index: 5;
+  background: var(--navy);
+  padding: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: 0 8px 26px #00132777;
+  white-space: nowrap;
+}
+.study .st-meta,
+.study.st-work small,
+.study .st-panel small,
+.study .st-options label {
+  color: var(--sub);
+  font-size: 14px;
+  overflow-wrap: normal;
+}
+.study :is(.st-row, .st-list) button:is([aria-pressed="true"], [aria-current]) {
+  color: var(--mint);
+  background: #72f6cf1c;
+  border-color: #7af6d25e;
+}
+.study .st-row > span,
+.study.st-work label,
+.study .st-panel label {
+  font-size: 14px;
+}
+.study :is(.st-row, .st-stack, .st-context) select,
+.study :is(.study-space, .st-panel) input[type="number"] {
+  appearance: auto;
+  background: #102e41;
+  color: white;
+  padding: 7px 9px;
+  font: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.study :is(.study-space, .st-panel) input[type="number"] {
+  width: 96px;
+}
+.study .st-options label:has(:disabled) {
+  opacity: 0.65;
+}
+.study .st-reference,
+.study .st-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.study .st-reference {
+  width: 100%;
+  max-width: 1100px;
+  margin: auto;
+  height: 100%;
+  overflow: hidden;
+}
+.study .st-sheet,
+.study.st-work .st-reference pre {
+  overflow: auto;
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+  background: #0517299c;
+  border-radius: 12px;
+}
+.study .st-sheet canvas {
+  display: block;
+  margin: auto;
+}
+.study .st-sheet pre {
+  color: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: none;
+  text-align: left;
+  padding: 15px;
+  margin: 0;
+}
+.study .st-split {
+  display: grid;
+  grid-template-columns: minmax(0, var(--split)) 18px minmax(0, 1fr);
+  width: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.study .st-resize {
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(var(--edge), var(--edge)) center/2px 100%
+    no-repeat;
+}
+.study .st-resize:hover {
+  background-color: #7af6d21e;
+}
+.study.st-work :is(.st-split, .st-editor) {
+  height: clamp(240px, 55dvh, 680px);
+}
+.study.st-work .st-editor textarea {
+  resize: none;
+  min-height: 0;
+  flex: 1;
+}
+.study .st-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.study .st-panel {
+  background: var(--navy);
+  color: white;
+  border-radius: 22px;
+  padding: 20px;
+  width: min(94vw, 530px);
+  max-height: min(88dvh, 730px);
+  border: 1px solid var(--edge);
+  box-shadow: 0 12px 45px #00152a77;
+  text-align: center;
+}
+.study .st-panel::backdrop {
+  background: #00112877;
+  backdrop-filter: blur(4px);
+}
+.study .st-panel h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.study .st-panel > .st-row {
+  margin-block: 8px;
+}
+.study .st-list {
+  display: grid;
+  gap: 3px;
+  max-height: 46dvh;
+  overflow: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.study .st-list > :is(button, div) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  border-radius: 12px;
+  padding: 7px 12px;
+  gap: 2px;
+}
+.study .st-list small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.study .st-progress {
+  font-size: 13px;
+  color: var(--mint);
+  font-weight: 600;
+}
+.study :is(.st-progress, .st-notice) progress {
+  height: 4px;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--mint);
+  border: 0;
+}
+.study progress::-webkit-progress-bar {
+  background: #bbe8ff30;
+  border-radius: 4px;
+}
+.study progress::-webkit-progress-value {
+  background: var(--mint);
+  border-radius: 4px;
+}
+.study .st-context {
+  width: min(100%, 760px);
+  margin-bottom: 8px;
+}
+.study .st-context > .st-row {
+  flex-wrap: nowrap;
+}
+.study .st-context > .st-row > button:first-child {
+  max-width: 46%;
+  min-width: 0;
+}
+.study .st-context button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.study .st-context :is(svg, label, button:not(:first-child)) {
+  flex: none;
+}
+.study .st-context select {
+  background: #031c30a6;
+}
+main.training.study.st-typing {
+  grid-template-rows: auto 1fr auto;
+}
+main.training.study.st-typing section {
+  min-height: 0;
+  gap: 6px;
+}
+.study.st-typing section > .st-reference,
+.study.st-typing .st-split {
+  flex: 1 0 210px;
+  height: 0;
+}
+.study.st-typing .st-split .practice-stage {
+  width: 100%;
+  min-width: 0;
+}
+.study.st-typing .practice-stage {
+  --hint: 30px;
+  min-width: 0;
+}
+.study.st-typing .practice-stage::before {
+  content: none;
+}
+.study.st-work .study-primary svg {
+  color: inherit;
+}
+.study.st-typing .practice-stage .measure {
+  max-width: none;
+}
+.study.st-typing .practice-stage .type-hint {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.study.st-typing .type-hint button {
+  padding: 4px 10px;
+}
+.study.st-typing .passage-line {
+  position: absolute;
+  height: 1lh;
+  left: 0;
+  direction: ltr;
+}
+.study.st-typing .passage-line span {
+  display: inline-block;
+  vertical-align: top;
+  width: 1ch;
+  text-align: center;
+  unicode-bidi: isolate;
+}
+.study.st-typing .passage-track {
+  position: relative;
+}
+
+.study.st-typing .practice-bar {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.study.st-typing .metrics {
+  padding-block: 9px;
+}
+.study .st-notice {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  z-index: 12;
+  display: grid;
+  gap: 3px;
+  width: min(340px, 94vw);
+  font-size: 14px;
+  background: var(--navy);
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  box-shadow: 0 8px 28px #00152766;
+}
+.study .st-notice .st-row {
+  justify-content: space-between;
+}
+.study.st-typing .st-notice .st-row button {
+  padding: 5px 7px;
+  color: var(--mint);
+}
+.study .st-notice small {
+  font-size: 13px;
+  color: var(--sub);
+}
+.study .st-results .metrics,
+.study .st-panel .metrics {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.study :is(.st-results, .st-panel) .metrics span {
+  padding: 0 10px;
+  font-size: 13px;
+}
+.study :is(.st-results, .st-panel) .metrics b {
+  font-size: 17px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study .st-notice {
+    animation: study-enter 0.18s ease-out;
+    transition: opacity 0.24s;
+  }
+  .study .st-fade {
+    opacity: 0;
+  }
+  @keyframes study-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+}
+@media (max-width: 759px) {
+  .study .st-compare {
+    grid-template-columns: 1fr;
+  }
+  .study .st-context > .st-row {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .study .st-context > .st-row > button:first-child {
+    max-width: 100%;
+    width: 100%;
+  }
+  .study.st-typing .st-context button,
+  .study.st-typing .practice-bar button {
+    padding: 7px;
+    font-size: 13px;
+  }
+  .study.st-typing .metrics {
+    font-size: 11px;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .study.st-typing .metrics span {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .study.st-typing .metrics b {
+    font-size: 13px;
+  }
+  .study .st-notice {
+    top: 4px;
+    right: 3vw;
+  }
+  .study.st-work .study-space {
+    gap: 9px;
+  }
+  .study.st-work .study-space button {
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 800px) {
+  .study.st-typing .board button {
+    height: clamp(20px, 3.4dvh, 28px);
+  }
+  .study.st-typing .board .row {
+    margin-block: 3px;
+  }
+  .study.st-typing .practice-stage {
+    --hint: 27px;
+  }
+  .study.st-typing .st-context {
+    margin-bottom: 0;
+  }
+  main.training.study.st-typing {
+    gap: 7px;
+    padding-block: 9px;
+  }
+}
+.study .st-rhythm {
+  --muted: var(--sub);
+  --coral: #ff8585;
+  --rule: var(--edge);
+  min-width: 0;
+}
+.study .st-rhythm .rhythm-head,
+.study .st-rhythm .rhythm-key {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.study .st-rhythm .rhythm-key button {
+  font-size: 12px;
+  padding: 4px 7px;
+}
+.study .st-rhythm .rhythm-plot {
+  height: 145px;
+}
+.study .st-rhythm .rhythm-grid small {
+  font-size: 10px;
+}
+.study .st-rhythm .rhythm-head h3 {
+  margin-block: 6px;
+}
+.study .st-rhythm .rhythm-plot svg {
+  color: inherit;
+}
+
+/* Compact document workspace. The upload screen uses its original layout. */
+main.training.study.st-work {
+  padding-block: clamp(8px, 2dvh, 24px);
+  gap: clamp(6px, 1.4dvh, 16px);
+}
+.study.st-work .study-space:is(.st-edit, .st-prepare) {
+  gap: clamp(6px, 1.1dvh, 12px);
+  padding: clamp(12px, 2dvh, 22px) clamp(12px, 2vw, 24px);
+}
+.study .st-meta {
+  text-align: left;
+}
+.study .st-config {
+  justify-content: flex-start;
+  gap: 5px;
+}
+.study .st-config > span:first-child,
+.study .st-config .st-range > span {
+  width: 120px;
+  text-align: left;
+  color: var(--sub);
+}
+.study .st-config > button:only-child {
+  color: var(--mint);
+  margin-left: 122px;
+}
+.study .st-more small {
+  max-width: min(240px, 54vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 5px;
+}
+.study.st-work .st-prepare pre,
+.study.st-work .st-prepare pre[data-full="true"] {
+  height: clamp(94px, calc(100dvh - 480px), 255px);
+  max-height: none;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+.study.st-work .st-prepare pre[data-full="true"] {
+  height: clamp(94px, calc(100dvh - 465px), 420px);
+}
+.study .study-actions {
+  align-items: center;
+}
+.study.st-work .study-space .st-config button {
+  padding: 6px 10px;
+}
+.study .practice-choice,
+.study .practice-choice button {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.study .practice-choice > span {
+  display: none;
+}
+.study .practice-choice button {
+  border-radius: 10px;
+  width: auto;
+}
+.study .practice-list [role="option"] {
+  padding: 8px;
+}
+.study .st-context > .st-row {
+  justify-content: flex-start;
+}
+.study .st-context .practice-choice,
+.study .st-context select {
+  margin-left: auto;
+}
+.study .st-context .practice-choice button {
+  max-width: none;
+}
+.study.st-typing .st-context .st-row button {
+  padding: 5px 9px;
+}
+.study.st-typing .st-context {
+  margin-bottom: 0;
+}
+.study .st-context > .st-row > button + button:before {
+  content: "·";
+  color: var(--sub);
+}
+.study .st-panel[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: clamp(12px, 2dvh, 20px);
+  overflow: hidden;
+}
+body:has(.study .st-panel[open]) {
+  overflow: hidden;
+}
+.study .st-panel-head,
+.study .st-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.study .st-panel > .st-row {
+  margin: 0;
+}
+.study .st-panel .st-options {
+  min-height: 0;
+  text-align: left;
+  display: block;
+}
+.study .st-panel .st-toggle {
+  font-size: 15px;
+  min-height: 42px;
+  padding: 5px 0;
+  color: inherit;
+  text-align: left;
+  border-bottom: 1px solid #ffffff12;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.study .st-toggle input[role="switch"] {
+  appearance: none;
+  width: 36px;
+  height: 21px;
+  flex: none;
+  padding: 2px;
+  cursor: pointer;
+  margin: 0;
+  border-radius: 16px;
+  background: #ffffff20;
+  border: 1px solid var(--edge);
+}
+.study .st-toggle input[role="switch"]:checked {
+  background: var(--mint);
+}
+.study :is(.st-panel, .st-toggle) input:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.study .st-panel .study-primary {
+  background: var(--mint);
+  color: #052133;
+}
+.study .st-panel .st-stack {
+  min-height: 0;
+  gap: 7px;
+}
+.study .st-panel .st-navigator {
+  display: flex;
+  flex-direction: column;
+}
+.study .st-panel .st-list {
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.study .st-list > button {
+  font-size: 14px;
+}
+.study .st-list small {
+  font-size: 13px;
+}
+.study.st-work .st-edit-layout {
+  height: clamp(400px, calc(100dvh - 158px), 770px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.study .st-edit-layout h1 {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.study.st-work .st-edit-layout :is(.st-split, .st-editor) {
+  height: 100%;
+}
+.study .st-edit-layout .st-editor > strong {
+  display: grid;
+  align-items: center;
+  min-height: 36px;
+}
+.study .st-edit-layout .st-more > div {
+  top: auto;
+  bottom: 100%;
+  right: 50%;
+  transform: translateX(50%);
+}
+.study.st-work:has([data-expanded="true"]) .top-nav,
+.study.st-typing:has(section > [data-reading="true"])
+  :is(.top-nav, .practice-bar, .st-context) {
+  display: none;
+}
+.study.st-work:has([data-expanded="true"]) .study-space {
+  grid-row: 2;
+  width: 100%;
+}
+.study.st-work .st-edit-layout[data-expanded="true"] {
+  height: calc(100dvh - 105px);
+}
+.study .st-comparison .st-toggle {
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.study .st-navigator .practice-choice button {
+  overflow-wrap: anywhere;
+  max-height: 70px;
+  overflow: hidden;
+}
+.study .st-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.study .st-compare {
+  min-height: 0;
+  flex: 1;
+}
+.study .st-compare > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  min-height: 0;
+}
+.study .st-comparison pre {
+  padding: 10px;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  min-height: 0;
+  max-height: none;
+  flex: 1;
+  background: #02132578;
+  border-radius: 10px;
+}
+.study .st-panel .st-comparison pre {
+  overflow: visible;
+}
+.study .st-comparison ins {
+  background: #56ffbc29;
+  color: #8effd8;
+}
+.study .st-comparison del {
+  background: #ff76762b;
+  color: #ffb3b3;
+}
+.study .st-resize {
+  position: relative;
+}
+.study .st-resize::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 22px) 6px;
+  border-radius: 8px;
+  background: var(--mint);
+  box-shadow: 0 0 0 3px #06273b;
+}
+.study .st-reference > .st-row {
+  gap: 4px;
+  font-size: 14px;
+}
+.study.st-typing .st-reference button,
+.study.st-work .study-space .st-reference button {
+  padding: 5px 7px;
+}
+.study .st-split .st-expand {
+  display: none;
+}
+.study .st-sheet {
+  position: relative;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.study .st-sheet p {
+  position: absolute;
+  inset: 20px auto auto 10px;
+}
+.study .st-sheet canvas {
+  max-width: none;
+}
+.study.st-typing:has(section > [data-reading="true"]) section {
+  grid-row: 2;
+}
+.study.st-typing .st-split .practice-stage {
+  container-type: inline-size;
+}
+.study.st-typing .st-split .copy {
+  font-size: clamp(19px, min(4.5cqw, 2.15vw), 34px);
+}
+.study.st-typing .keyboard-slot {
+  flex: none;
+  width: min(100%, 760px, 98dvh);
+}
+.study.st-typing .metrics {
+  flex: none;
+}
+.study.st-typing .practice-bar {
+  padding-block: 5px;
+}
+@media (max-height: 900px) {
+  main.training.study.st-typing {
+    gap: 6px;
+    padding-block: clamp(7px, 1.4dvh, 13px);
+  }
+  .study.st-typing .board button {
+    height: clamp(21px, 3.6dvh, 32px);
+  }
+  .study.st-typing .board .row {
+    margin-block: 4px;
+  }
+  .study.st-typing .metrics {
+    padding-block: 6px;
+  }
+}
+@media (max-height: 720px) {
+  .study.st-typing .board button {
+    height: clamp(21px, 3.35dvh, 24px);
+  }
+  .study.st-typing .board .row {
+    margin-block: 3px;
+  }
+  .study.st-typing .practice-stage {
+    --hint: 26px;
+  }
+  .study.st-typing .st-split {
+    flex-basis: 204px;
+  }
+  main.training.study.st-typing section {
+    gap: 4px;
+  }
+}
+@media (max-width: 759px) {
+  .study .st-config {
+    justify-content: center;
+    gap: 3px;
+  }
+  .study .st-config > span:first-child,
+  .study .st-config .st-range > span {
+    width: auto;
+  }
+  .study .st-config > button:only-child {
+    margin: 0;
+  }
+  .study.st-work .study-space .st-config button,
+  .study .st-panel .st-row button {
+    padding: 7px 6px;
+    font-size: 13px;
+  }
+  .study .st-config:has(button:nth-child(4)) > span:first-child {
+    width: 100%;
+    text-align: center;
+  }
+  .study .st-context > .st-row {
+    justify-content: center;
+  }
+  .study .st-context .practice-choice,
+  .study .st-context select {
+    margin-left: 0;
+  }
+  .study .st-edit-layout .st-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 5px;
+  }
+  .study .st-edit-layout .st-resize {
+    display: none;
+  }
+  .study.st-work .st-edit-layout {
+    height: calc(100dvh - 168px);
+    min-height: 490px;
+  }
+  .study .st-edit-layout .st-row {
+    gap: 3px;
+  }
+  .study .st-edit-layout .st-row:has(.st-range) {
+    font-size: 13px;
+  }
+  .study .st-compare {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .study .st-panel .st-compare {
+    grid-template-rows: auto;
+  }
+  .study.st-work .study-space .study-actions button {
+    gap: 3px;
+    padding: 7px;
+    font-size: 13px;
+  }
+  .study .st-panel .st-options label {
+    font-size: 14px;
+  }
+  .study .st-panel .st-toggle {
+    min-height: 38px;
+  }
+  .study.st-typing .board button {
+    padding: 0;
+    font-size: 12px;
+  }
+  .study.st-typing .board .row {
+    gap: 3px;
+  }
+}
+
+.study :is(.st-edit-layout, .st-comparison) strong {
+  margin: 0;
+  font:
+    600 15px/1.4 "Segoe UI",
+    sans-serif;
+  letter-spacing: normal;
+  width: auto;
+}
+.study.st-typing .st-typing-input {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1em;
+  opacity: 0;
+  pointer-events: none;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+}
+/* Indicate keyboard focus at the actual insertion point. */
+.study.st-typing .copy:has(.st-typing-input:focus-visible) .typing-pointer {
+  box-shadow: 0 0 5px #70ffd59c;
+}
+.study.st-typing .st-split {
+  min-height: calc(var(--passage-height, 0px) + 60px);
+}
+.study.st-typing .pause-hint + button span {
+  display: none;
+}
+.study.st-typing .type-hint:has(.pause-hint) {
+  gap: 5px;
+}
+@media (max-width: 460px) {
+  .study.st-typing .type-hint:has(.pause-hint) button {
+    font-size: 12px;
+    padding: 3px;
+  }
+  .study.st-typing .type-hint:has(button) .pause-hint {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 570px) {
+  .study.st-typing .st-split {
+    flex-basis: 160px;
+    min-height: calc(var(--passage-height, 0px) + 28px);
+  }
+  .study.st-typing .practice-stage {
+    padding-top: 0;
+  }
+}

@@ -408,18 +408,6 @@ input {
   accent-color: aquamarine;
   vertical-align: middle;
 }
-.exit {
-  position: fixed;
-  top: 12px;
-  right: 4vw;
-  font-size: 14px;
-  background: #03263d99;
-  opacity: 0.65;
-}
-.exit:hover,
-.exit:focus-visible {
-  opacity: 1;
-}
 @media (max-width: 1050px) {
   header,
   footer,
@@ -533,23 +521,13 @@ article {
     transform: translateY(8px);
   }
 }
-@keyframes reveal-keyboard {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.985);
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .dash,
   main:not(.progress) > header,
   main > footer,
-  .exit,
   .metrics,
   aside > article {
     animation: reveal-ui 200ms ease-out;
-  }
-  .board {
-    animation: reveal-keyboard 200ms ease-out;
   }
   button:not(.board button),
   select {

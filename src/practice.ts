@@ -206,11 +206,16 @@ export function shake(element: Element | null) {
   );
 }
 
-// A wrong letter drops out of its slot and fades away. Reduced-motion users
-// get no drop. The ghost sits outside the passage so it never changes text.
-export function dropLetter(source: Element | null, key: string) {
+// Only sample the decoration, never the input. Check the budget before
+// measuring the slot, since a pending passage update can force layout.
+let activeDrops = 0;
+let lastDrop = -Infinity;
+export function dropLetter(source: Element | null, key: string, repeat = false) {
+  const now = performance.now();
   if (
     !source ||
+    activeDrops >= 8 ||
+    (activeDrops && now - lastDrop < (repeat ? 180 : activeDrops >= 4 ? 80 : 0)) ||
     window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
   )
     return;
@@ -239,14 +244,19 @@ export function dropLetter(source: Element | null, key: string) {
     ((Math.random() - 0.5) * 0.5).toFixed(2) + "em",
   );
   document.body.appendChild(ghost);
+  activeDrops++;
+  lastDrop = now;
   let removed = false;
   const remove = () => {
     if (removed) return;
     removed = true;
+    activeDrops--;
+    clearTimeout(fallback);
     ghost.remove();
   };
+  const fallback = setTimeout(remove, 900);
   ghost.addEventListener("animationend", remove, { once: true });
-  setTimeout(remove, 900);
+  ghost.addEventListener("animationcancel", remove, { once: true });
 }
 
 // A short low tone marks a wrong letter. It follows the chosen sound volume

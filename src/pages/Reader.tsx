@@ -176,7 +176,6 @@ export function fadeDepth(
 }
 
 export const Reader = memo(function Reader({
-  focus,
   rejected,
   session,
   pos,
@@ -184,7 +183,6 @@ export const Reader = memo(function Reader({
 }: {
   session: PageSession;
   pos: number;
-  focus: boolean;
   rejected: boolean;
   r: Reading;
 }) {
@@ -281,7 +279,7 @@ export const Reader = memo(function Reader({
       const bottom = Math.max(0, h * 0.93 - line);
       if (initial || resized || !moved) {
         const anchor =
-          initial || (resized && !manual && !page && box.closest(".focused"))
+          initial
             ? page
               ? 0
               : h * 0.4
@@ -327,7 +325,7 @@ export const Reader = memo(function Reader({
   }, [session]);
   useLayoutEffect(() => {
     update.current();
-  }, [pos, r, session, focus]);
+  }, [pos, r, session]);
   const fresh =
     !session.end && !session.finished && pos === 0 && !session.events.length;
   return (
@@ -365,7 +363,7 @@ export const Reader = memo(function Reader({
         } as CSSProperties
       }
     >
-      <div style={{ width: focus ? "100%" : `min(100%, ${widths[r.width]})` }}>
+      <div style={{ width: `min(100%, ${widths[r.width]})` }}>
         <Runs
           all={all}
           list={list}

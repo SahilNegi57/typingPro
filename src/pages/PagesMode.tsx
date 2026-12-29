@@ -1,3 +1,4 @@
+import { Fold, KeyboardFold } from "../training/KeyboardFold";
 import {
   useEffect,
   useLayoutEffect,
@@ -6,12 +7,10 @@ import {
   useReducer,
   memo,
   useCallback,
-  type ReactNode,
 } from "react";
 import {
   Plus,
   Settings2,
-  Minimize,
   Pause,
   Play,
   RotateCcw,
@@ -22,17 +21,19 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { usePracticeKeys, VirtualKeyboard } from "../Keyboard";
-import { useKeyboardShortcut } from "../training/useTypingFocus";
+import { PauseHint } from "../training/PauseHint";
+import { FeedbackOptions, usePracticeKeys } from "../Keyboard";
+import { useTypingFocus } from "../training/useTypingFocus";
 import { click, dropLetter, errorSound, shake } from "../practice";
 import { TrainingHeader, LiveMetrics, FinishButton } from "../training/Shared";
 import { audible } from "../training/sounds";
 import { duration } from "../session";
 import { Report, type Result } from "../Report";
-import type { defaults } from "../usePreferences";
+import { defaults } from "../usePreferences";
 import type { usePracticeHistory } from "../usePracticeHistory";
-import { PageSession, type Limit, type Snapshot } from "./engine";
+import { PageSession, type Limit } from "./engine";
 import {
+  readingDefaults,
   normalize,
   randomPassage,
   changesTarget,
@@ -59,28 +60,13 @@ type Props = {
   set: (p: typeof defaults) => void;
   archive: ReturnType<typeof usePracticeHistory>;
   practice: () => void;
+  study: () => void;
   progress: () => void;
   open: (panel: string) => void;
   soundOpen?: boolean;
   train: (keys: string[]) => void;
 };
 const now = () => performance.now();
-function Fold({
-  hidden,
-  name,
-  children,
-}: {
-  hidden: boolean;
-  name: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={"pg-fold " + name} inert={hidden} aria-hidden={hidden}>
-      <div>{children}</div>
-    </div>
-  );
-}
-const Board = memo(VirtualKeyboard);
 const ReadingSettings = memo(Settings);
 
 // Keep the keyboard and settings independent of the 100ms clock updates.
@@ -101,6 +87,7 @@ export function PagesMode({
   set,
   archive,
   practice,
+  study,
   progress,
   open,
   soundOpen,
@@ -115,34 +102,11 @@ export function PagesMode({
   const [result, show] = useState<Result>();
   const [panel, dialog] = useState(""),
     [editing, edit] = useState<Passage>();
-  const [focus, immerse] = useState(false);
-  const [focusBoard, overrideBoard] = useState<boolean>();
-  const [autoPaused, setAutoPaused] = useState(false);
   const inactivityTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(inactivityTimer.current), []);
-  function toggleFocus(value: boolean) {
-    overrideBoard(undefined);
-    immerse(value);
-    document
-      .querySelector<HTMLElement>(".pg-reader")
-      ?.focus({ preventScroll: true });
-  }
   const [, refresh] = useReducer((n) => n + 1, 0);
   const r = s.prefs;
   const locked = blocked || !!panel || !active || !ready;
-  function restorePassage(passage: Passage, saved: Snapshot) {
-    const restored = PageSession.restore(passage, saved);
-    // Visibility belongs to the reader, not the passage's older bookmark.
-    restored.prefs.keyboard = p.reading.keyboard;
-    return restored;
-  }
-  // Focus mode is entered from Reading settings, so return focus to the text.
-  useLayoutEffect(() => {
-    if (!focus || locked || result) return;
-    document
-      .querySelector<HTMLElement>(".pg-reader")
-      ?.focus({ preventScroll: true });
-  }, [focus, locked, result]);
   useLayoutEffect(() => {
     if (!locked && !result && document.activeElement === document.body)
       document
@@ -178,17 +142,14 @@ export function PagesMode({
   }
   function install(next: PageSession) {
     window.clearTimeout(inactivityTimer.current);
-    setAutoPaused(false);
     replace(next);
     show(undefined);
     dialog("");
-    immerse(false);
     clear();
     persist(next);
   }
   function pause() {
     window.clearTimeout(inactivityTimer.current);
-    setAutoPaused(false);
     if (!s.finished && s.elapsed(now()) >= s.maximum) {
       finish();
       return;
@@ -211,7 +172,7 @@ export function PagesMode({
         if (!data.recent.length) data.recent.push(first.id);
         const saved = data.bookmarks[first.id];
         if (saved) {
-          const restored = restorePassage(first, saved);
+          const restored = PageSession.restore(first, saved);
           replace(restored);
           if (different(restored.prefs, p.reading))
             set({ ...p, reading: restored.prefs });
@@ -258,15 +219,11 @@ export function PagesMode({
   }, [active, blocked, panel, p.reading, ready, s]);
   useEffect(() => {
     if (!ready || !active || result || s.finished) return;
-    const hidden = () => {
-      if (document.hidden && s.events.length) pause();
-    };
     const leave = () => {
       pause();
       checkpoint(shelf.current);
     };
     window.addEventListener("pagehide", leave);
-    document.addEventListener("visibilitychange", hidden);
     const save = setInterval(() => {
       if (dirty.current) persist(s);
     }, 2000);
@@ -281,40 +238,23 @@ export function PagesMode({
       // A React unmount can happen without a browser pagehide event.
       if (dirty.current && !s.finished) persist(s);
       window.removeEventListener("pagehide", leave);
-      document.removeEventListener("visibilitychange", hidden);
     };
   }, [ready, active, s, result]);
   function finish() {
     window.clearTimeout(inactivityTimer.current);
-    setAutoPaused(false);
     const report = s.complete(now());
     if (!report) return;
     archive.add(report, s.id);
     persist(s);
     show(report);
-    immerse(false);
     dialog("");
   }
-  function press(key: string) {
+  function press(key: string, physical = true) {
     if (locked || result) return;
-    if (autoPaused) {
-      s.resume(now());
-      setAutoPaused(false);
-      window.clearTimeout(inactivityTimer.current);
-    }
-    const ok = s.press(key, now());
+    const ok = s.type(key, now());
     if (ok === undefined) return;
-    window.clearTimeout(inactivityTimer.current);
-    if (!s.end && !s.paused && !result) {
-      inactivityTimer.current = window.setTimeout(() => {
-        if (s.paused || s.end || result) return;
-        s.pause(now());
-        setAutoPaused(true);
-        dirty.current = true;
-        persist(s);
-        refresh();
-      }, 9000);
-    }
+    auto.typed(physical);
+    scheduleIdle();
     if (ok === false) {
       errorSound(audible(p), p.volume);
       shake(document.querySelector(".pg-reader"));
@@ -330,29 +270,33 @@ export function PagesMode({
     else refresh();
     return ok;
   }
-  const board = focus && r.focusKeyboard ? !!focusBoard : r.keyboard;
+  const board = p.keyboard;
   function toggleKeyboard() {
-    if (focus && r.focusKeyboard) overrideBoard(!board);
-    else change({ ...r, keyboard: !board });
+    set({ ...p, keyboard: !board });
     document.querySelector<HTMLElement>(".pg-reader")?.focus({ preventScroll: true });
   }
-  useKeyboardShortcut(!locked && !result, toggleKeyboard);
-  const virtualPress = useHandler(press);
+  const auto = useTypingFocus(
+    !locked && !result,
+    !!s.events.length && !s.paused && !s.end,
+    toggleKeyboard,
+  );
+  const virtualPress = useHandler((key: string) => press(key, false));
   const updateReading = useHandler(change);
-  const { pressed, clear } = usePracticeKeys({
+  const { pressed, clear, modifiers } = usePracticeKeys({
     active: active && !blocked && !result,
     pages: true,
     allowTab: s.expected === "\t",
-    blocked: locked || (s.paused && !autoPaused) || s.end || !!result,
+    blocked: locked || s.end || !!result,
+    paused: s.paused,
+    suspend: () => {
+      if (!s.paused && s.events.length) pause();
+    },
     done: false,
-    reactive: board && p.feedback !== "Learning",
+    preferences: p,
     press,
     escape: () => {
       if (locked || result) return;
-      window.clearTimeout(inactivityTimer.current);
-      setAutoPaused(false);
-      if (focus) toggleFocus(false);
-      else if (!s.paused && s.events.length) pause();
+      if (!s.paused && s.events.length) pause();
     },
     again: () => {},
   });
@@ -367,13 +311,11 @@ export function PagesMode({
   function start(passage: Passage, resume: boolean) {
     if (!s.finished) persist(s);
     const bookmark = shelf.current.bookmarks[passage.id];
-    if (
-      !resume &&
-      bookmark &&
-      (bookmark.events.length || bookmark.startAt) &&
-      !confirm("Restart this passage and discard its unfinished session?")
-    )
-      return;
+    if (!resume && bookmark && (bookmark.events.length || bookmark.startAt)) {
+      if (s.events.length && !s.paused) pause();
+      if (!confirm("Restart this passage and discard its unfinished session?"))
+        return;
+    }
     if (!normalize(passage.content, r) && (!resume || !bookmark)) {
       warn("This text is empty with the current typing options.");
       return;
@@ -381,7 +323,7 @@ export function PagesMode({
     try {
       const next =
         resume && bookmark
-          ? restorePassage(passage, bookmark)
+          ? PageSession.restore(passage, bookmark)
           : new PageSession(passage, r, s.limit);
       if (!resume) delete shelf.current.activity[passage.id];
       if (next.prefs !== r) set({ ...p, reading: next.prefs });
@@ -409,7 +351,10 @@ export function PagesMode({
       s.prefs = next;
       dirty.current = true;
     }
-    set({ ...p, reading: next });
+    const keyboardDefaults = next === readingDefaults
+      ? { keyboard: defaults.keyboard, feedback: defaults.feedback }
+      : {};
+    set({ ...p, reading: next, ...keyboardDefaults });
   }
   function another() {
     const next = randomPassage(
@@ -449,7 +394,7 @@ export function PagesMode({
     data.custom = [item, ...data.custom.filter((a) => a.id !== item.id)];
     const fresh =
       old && !changed && !different(old.prefs, next)
-        ? restorePassage(item, old)
+        ? PageSession.restore(item, old)
         : new PageSession(item, next, s.limit);
     fresh.prefs = next;
     set({ ...p, reading: next });
@@ -467,7 +412,7 @@ export function PagesMode({
       const previous = data.bookmarks[passages[0].id];
       install(
         previous
-          ? restorePassage(passages[0], previous)
+          ? PageSession.restore(passages[0], previous)
           : new PageSession(passages[0], r, s.limit),
       );
     } else {
@@ -475,7 +420,9 @@ export function PagesMode({
       refresh();
     }
   }
-  const reading = () => dialog("Reading settings");
+  const reading = () => {
+    dialog("Reading settings");
+  };
   function applyLimit(l: Limit) {
     if (l === s.limit) {
       dialog("");
@@ -492,31 +439,32 @@ export function PagesMode({
       ?.focus({ preventScroll: true });
   }
   function resume() {
-    if (!s.paused || s.finished) return;
+    if (!s.paused || s.finished || s.end) return;
     s.resume(now());
-    setAutoPaused(false);
-    window.clearTimeout(inactivityTimer.current);
-    if (!s.end && !result) {
-      inactivityTimer.current = window.setTimeout(() => {
-        if (s.paused || s.end || result) return;
-        s.pause(now());
-        setAutoPaused(true);
-        dirty.current = true;
-        persist(s);
-        refresh();
-      }, 9000);
-    }
+    scheduleIdle();
     refresh();
     document
       .querySelector<HTMLElement>(".pg-reader")
       ?.focus({ preventScroll: true });
   }
+  function scheduleIdle() {
+    window.clearTimeout(inactivityTimer.current);
+    if (!s.end && !result) {
+      inactivityTimer.current = window.setTimeout(() => {
+        if (s.paused || s.end || result) return;
+        s.pause(now());
+        dirty.current = true;
+        persist(s);
+        refresh();
+      }, 9000);
+    }
+  }
   const timerValues = [60, 180, 300];
   if (typeof s.limit === "number" && !timerValues.includes(s.limit))
     timerValues.push(s.limit);
   timerValues.sort((a, b) => a - b);
-  const hidden = focus && r.focusControls;
-  const hideStats = !r.stats || (focus && r.focusStats);
+  const hidden = auto.quiet;
+  const hideStats = !r.stats;
   const started = !!s.events.length;
   const muted = p.muted;
   function toggleSound() {
@@ -526,11 +474,11 @@ export function PagesMode({
   return (
     <main
       inert={blocked}
+      data-keycaps={p.keycaps}
       className={
         "pg " +
         p.theme.split(" ")[0] +
-        (focus ? " focused" : "") +
-        (focus && r.focusBackdrop ? " quiet" : "") +
+        (hidden ? " quiet" : "") + (auto.hidden ? " cursor-hidden" : "") +
         (started && !result ? " typing" : "") +
         (result ? " results-page" : board ? " with-keys" : "") +
         (panel === "Reading settings" ? " adjusting" : "")
@@ -548,7 +496,7 @@ export function PagesMode({
         }
       }}
     >
-      <Fold name="pg-nav" hidden={!result || (focus && r.focusNav)}>
+      <Fold name="pg-nav" hidden={!result}>
         <TrainingHeader
           p={p}
           current="Pages"
@@ -562,6 +510,7 @@ export function PagesMode({
                   .querySelector<HTMLElement>(".pg-reader")
                   ?.focus({ preventScroll: true })
           }
+          study={study}
           progress={progress}
           toggleSound={toggleSound}
           soundOpen={soundOpen}
@@ -588,7 +537,7 @@ export function PagesMode({
         />
       ) : (
         <>
-        <header className="pg-top" inert={blocked || !!panel}>
+        <header className="pg-top" inert={hidden || blocked || !!panel}>
           <button
             className="pg-back"
             title="Back to home"
@@ -639,7 +588,7 @@ export function PagesMode({
             </button>
           </div>
         </header>
-        <div className="pg-strip">
+        <div className="pg-strip" inert={hidden}>
           <div>
             <label className="pg-timer" title="Practice duration">
               <Timer aria-hidden="true" />
@@ -698,11 +647,6 @@ export function PagesMode({
               </button>
             )}
             {started && <FinishButton finish={finish} />}
-            {autoPaused && (
-              <span className="pg-auto-paused" role="status">
-                Paused · Type to resume
-              </span>
-            )}
             <div className="pg-live" hidden={!started} data-timer-only={hideStats}>
               <LiveMetrics
                 {...stats}
@@ -713,21 +657,10 @@ export function PagesMode({
         </div>
         <div
           className="pg-glass"
-          data-width={r.focusWidth}
           onPaste={(e) => e.preventDefault()}
         >
-          <div className="pg-head">
-            {focus && r.focusNav && (
-              <button
-                className="pg-exit"
-                aria-label="Exit focus mode"
-                title="Exit focus mode (Esc)"
-                onClick={() => toggleFocus(false)}
-              >
-                <Minimize /> Esc
-              </button>
-            )}
-            <Fold name="pg-title-slot" hidden={hidden}>
+          <div className="pg-head" inert={hidden}>
+            <Fold name="pg-title-slot" hidden={false}>
               <div className="pg-name">
                 <small>
                   <em>PAGES</em>　/　{s.passage.category}
@@ -735,7 +668,6 @@ export function PagesMode({
                 <h1 title={s.passage.title}>{s.passage.title}</h1>
               </div>
             </Fold>
-            {!focus && (
               <div className="pg-actions">
                 <button
                   title="Paste text"
@@ -754,9 +686,13 @@ export function PagesMode({
                   Reading settings
                 </button>
               </div>
-            )}
           </div>
-          <div className="pg-bar" aria-hidden="true">
+          <div
+            className="pg-bar"
+            role="progressbar"
+            aria-label="Passage completion"
+            aria-valuenow={s.percent}
+          >
             <span style={{ width: s.percent + "%" }} />
           </div>
           <Fold name="pg-progress-slot" hidden={false}>
@@ -770,23 +706,21 @@ export function PagesMode({
               <em>{s.percent}%</em>
             </div>
           </Fold>
+          {s.paused && !s.end && started && <PauseHint />}
           <Reader
             session={s}
             pos={s.position}
             r={r}
-            focus={focus}
             rejected={s.rejected}
           />
-          <Fold name="pg-keyboard" hidden={!board}>
-            <Board
-              extended
-              pressed={pressed}
-              press={virtualPress}
-              expected={
-                !board || p.feedback === "Reactive" ? undefined : s.expected
-              }
-            />
-          </Fold>
+          <KeyboardFold
+            pages
+            preferences={p}
+            pressed={pressed}
+            modifiers={modifiers}
+            expected={s.expected}
+            press={virtualPress}
+          />
           <Fold name="pg-toolbar" hidden={hidden}>
             <footer aria-label="Pages controls">
               {!hidden && (
@@ -829,9 +763,7 @@ export function PagesMode({
               ? "Start typing to begin."
               : s.end
                 ? "Passage complete. Continue or finish to view results."
-                : s.paused
-                  ? "Paused"
-                  : ""}
+                : ""}
           </div>
         </Fold>
       )}
@@ -844,16 +776,22 @@ export function PagesMode({
           <ReadingSettings
             r={r}
             change={updateReading}
-            focus={focus}
-            setFocus={(value) => {
-              dialog("");
-              if (value) {
-                s.resume(now());
-                setAutoPaused(false);
-                refresh();
-              }
-              toggleFocus(value);
-            }}
+            keyboard={panel === "Reading settings" && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={board}
+                    onChange={() => set({ ...p, keyboard: !board })}
+                  />
+                  Virtual keyboard
+                </label>
+                <FeedbackOptions
+                  value={p.feedback}
+                  change={(feedback) => set({ ...p, feedback })}
+                />
+              </>
+            )}
           />
         </Dialog>
       )}

@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import {
-  Maximize,
   Mountain,
   Palette,
   Volume1,
@@ -15,27 +14,27 @@ import type { defaults } from "../usePreferences";
 
 type Preferences = typeof defaults;
 
-export function TrainingHeader({
+export const TrainingHeader = memo(function TrainingHeader({
   p,
   current,
   inert,
   open,
   practice,
   pages,
+  study,
   progress,
   toggleSound,
-  focusMode,
   soundOpen = false,
 }: {
   p: Preferences;
-  current: "Practice" | "Pages";
+  current: "Practice" | "Pages" | "Study";
   inert: boolean;
   open: (name: string) => void;
   practice: () => void;
   pages: () => void;
+  study: () => void;
   progress: () => void;
   toggleSound: () => void;
-  focusMode?: () => void;
   soundOpen?: boolean;
 }) {
   const hint = (text: string) =>
@@ -60,14 +59,15 @@ export function TrainingHeader({
         >
           Pages
         </button>
+        <button
+          aria-current={current === "Study" ? "page" : undefined}
+          onClick={study}
+        >
+          Study
+        </button>
         <button onClick={progress}>Progress</button>
       </nav>
       <div className="tools">
-        {focusMode && (
-          <button aria-label="Enter Focus mode" onClick={focusMode}>
-            <Maximize />
-          </button>
-        )}
         <button
           aria-label="Theme"
           {...hint("Theme · " + p.theme)}
@@ -111,13 +111,15 @@ export function TrainingHeader({
       </div>
     </header>
   );
-}
+});
 
-export function FinishButton({ finish }: { finish: () => void }) {
+export function FinishButton({ finish, toolbar = false }: { finish: () => void; toolbar?: boolean }) {
+  const hint = "Finish and view results";
   return (
     <button
       className="finish"
-      title="Finish and view results"
+      title={toolbar ? undefined : hint}
+      data-tip={toolbar ? hint : undefined}
       onClick={finish}
       onKeyDown={(e) => {
         if (e.repeat && (e.key === "Enter" || e.key === " "))
@@ -128,6 +130,11 @@ export function FinishButton({ finish }: { finish: () => void }) {
       Finish
     </button>
   );
+}
+
+export function sessionClock(seconds: number | null, elapsed: number) {
+  const passed = Math.floor(elapsed / 1000);
+  return clock(seconds === null ? passed : Math.max(0, seconds - passed));
 }
 
 export function LiveMetrics({
@@ -147,14 +154,13 @@ export function LiveMetrics({
   errors: number;
   children?: ReactNode;
 }) {
-  const passed = Math.floor(elapsed / 1000);
   const remaining = seconds !== null;
   return (
     <div className={visibility ? "glass metrics" : "pg-stats"}>
       {visibility?.timer !== false &&
         (children || (
           <span className="time">
-            <b>{clock(remaining ? Math.max(0, seconds - passed) : passed)}</b>{" "}
+            <b>{sessionClock(seconds, elapsed)}</b>{" "}
             {remaining ? "Time left" : "Elapsed time"}
           </span>
         ))}
