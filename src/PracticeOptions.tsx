@@ -70,12 +70,12 @@ const cards = [
   ["Mixed Practice", Shuffle, "Combine words and other challenges."],
 ] as const;
 const descriptions = [
-  "Short lowercase words.",
-  "Longer words and simple phrases.",
-  "Capitals and everyday punctuation.",
+  "Short lowercase words without punctuation.",
+  "Simple sentences with capitals, commas and periods.",
+  "Natural sentences and everyday punctuation.",
   "Numbers, dates and complex punctuation.",
-  "Technical terms, symbols and operators.",
-  "Choose your characters and word length.",
+  "Technical vocabulary and complex symbols.",
+  "Choose your own typing rules.",
 ];
 function levelExample(setup: Setup, difficulty: Level, drill: KeyDrill) {
   const next = { ...setup, difficulty };

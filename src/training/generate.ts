@@ -1,5 +1,11 @@
-import { pangrams, sentences, twisters, vocabulary } from "./content";
+import { eligible, wordSelector } from "../engine/selection";
+import { DrawHistory } from "./history";
+export { wordPool } from "../engine/selection";
+import { pangrams, sentences, twisters } from "./content";
 import { quotes } from "./quotes";
+import {
+  conversations, easyEndings, easyScenes, findings, shortSnippets, snippets,
+} from "./passages";
 import {
   levels,
   formats,
@@ -13,7 +19,6 @@ import {
   type Setup,
 } from "./model";
 import {
-  bank,
   letterGroups,
   passage,
   validKeys,
@@ -26,88 +31,29 @@ const library = {
   "Tongue Twisters": twisters,
   Pangrams: pangrams,
 };
-const simple = vocabulary.filter((w) => w.length <= 5);
-// Common Words stays a continuous stream. Short phrases share the existing
-// shuffle bags and leave the count and round semantics to the session.
-const easyPhrases = [
-  "morning coffee makes everyone smile",
-  "fresh bread from the bakery",
-  "walking together after school",
-  "sunlight through the kitchen window",
-  "reading quietly before breakfast",
-  "a friendly voice answered",
-  "another evening with friends",
-  "remember to bring your jacket",
-];
-const everyday = [
-  "The lake is quiet, and I can't hear the wind.",
-  "It's getting late, but the sky is still bright outside.",
-  "We missed the bus, so we're walking home together today.",
-  "If you're free tonight, come over for dinner with us.",
-  "The rain has stopped, and there's a rainbow over town.",
-  "I packed lunch, but I didn't bring anything to drink.",
-  "After work, we'll meet at the cafe near the station.",
-  "When you're ready, we can take the long way home.",
-];
-const questions = [
-  "Did you hear the rain?",
-  "Where did you find it?",
-  "Can we try again tomorrow?",
-  "Have you seen my keys?",
-];
-const snippets = [
-  "const total = (price * quantity) + tax;",
-  "return cache[key] ?? fetchValue(key);",
-  "if (latency >= threshold) retry();",
-  "const average = samples.reduce(add, 0) / samples.length;",
-];
-const technical =
-  "algorithm archive bandwidth calibration circuit compiler configuration constraint database deployment efficiency encryption framework function geometry hypothesis interface inventory latency measurement network parameter precision protocol resolution sequence simulation spectrum storage template threshold variable workflow".split(
-    " ",
-  );
-const more = [...new Set([...vocabulary, ...technical])];
-const challenging =
-  "axis byte code core data disk echo edge flux grid hash heap host icon idle iris item java lens link load loop mass mode node path peak port rate risk scan slot task unit user view wave wire zone abstract analogy argument assess balance channel circuit command concept context control convert culture design develop digital dynamic economy element engine feature formula history improve inspect insight install logic method pattern process project quality science service signal system theory"
-    .split(" ")
-    .concat(technical);
-export function wordPool(r: Rules) {
-  return (r.vocabulary === "Challenging" ? challenging : vocabulary).filter(
-    (w) => {
-      const n = w.length;
-      return r.length === "Short"
-        ? n <= 4
-        : r.length === "Medium"
-          ? n >= 5 && n <= 7
-          : r.length === "Long"
-            ? n >= 8
-            : true;
-    },
-  );
-}
-const keyVocabulary = [
-  ...new Set([
-    ...more,
-    ...bank,
-    ..."dash flash flag glass half hall shall shake shade salad glad flask sad dad lad fad alas ask".split(
-      " ",
-    ),
-  ]),
-];
+const sentenceBanks = levels.slice(0, 5).map((_, i) =>
+  [...new Set(sentences.map(row => row[i]))],
+);
+const fixedBanks = Object.fromEntries(Object.entries(library).map(([name, texts]) => {
+  const ranked = texts.slice().sort((a, b) => a.length - b.length);
+  const size = Math.ceil(ranked.length * 0.5);
+  return [name, levels.map((_, i) => {
+    const start = Math.round(((ranked.length - size) * i) / 4);
+    return ranked.slice(start, start + size);
+  })];
+}));
 
-function matches(setup: Setup, keys: string) {
-  const custom = setup.difficulty === "Custom";
-  const pool = custom ? wordPool(setup.rules) : keyVocabulary;
-  return pool.filter(
-    (w) =>
-      [...w].every((letter) => keys.includes(letter)) &&
-      (custom || setup.difficulty !== "Beginner" || w.length <= 5),
-  );
+function pools(setup: Setup, keys?: string) {
+  return eligible(setup.difficulty, keys, setup.difficulty === "Custom" ? setup.rules : undefined);
 }
 
 export function keyError(setup: Setup, drill: KeyDrill) {
   if (setup.content !== "Selected Keys") return "";
   if (!validKeys(drill.keys)) return "Choose at least one letter.";
-  if (drill.strategy === "words" && matches(setup, drill.keys).length < 3)
+  if (
+    drill.strategy === "words" &&
+    pools(setup, drill.keys).reduce((n, pool) => n + pool.words.length, 0) < 3
+  )
     return "Fewer than three words match these letters and rules. Add letters or choose Key Drills.";
   return "";
 }
@@ -142,12 +88,13 @@ export function caseWord(word: string, r: Rules, random: () => number) {
   ].filter((s): s is string => !!s);
   return options[Math.floor(random() * options.length)] ?? word;
 }
-// Shuffle bags belong to a single exercise, including all its timed blocks.
+// The session supplies a copy of recent draws when continuing a configuration.
 export function generator(
   setup: Setup,
   drill?: KeyDrill,
   random: () => number = Math.random,
   previous = "",
+  history = new DrawHistory(),
 ) {
   const { content: c, difficulty: d, rules: r } = setup;
   const error = setupError(setup);
@@ -157,55 +104,43 @@ export function generator(
   const pick = <T>(items: readonly T[]) =>
     items[Math.floor(random() * items.length)];
   const chance = (rate: number) => random() * 100 < rate;
-  function bag(pool: string[]) {
-    let rest: string[] = [];
-    let last = previous.split(" ")[0];
-    return () => {
-      if (!rest.length) {
-        rest = pool.slice();
-        for (let i = rest.length - 1; i > 0; i--) {
-          const j = Math.floor(random() * (i + 1));
-          [rest[i], rest[j]] = [rest[j], rest[i]];
-        }
-        if (
-          rest.length > 1 &&
-          (last === rest.at(-1) || previous.startsWith(rest.at(-1)!))
-        )
-          rest.unshift(rest.pop()!);
-      }
-      return (last = rest.pop()!);
-    };
-  }
-  let wordList = custom
-    ? wordPool(r)
-    : level === 0
-      ? simple
-      : level === 1
-        ? vocabulary.filter((w) => w.length >= 4 && w.length <= 7)
-        : level === 2
-          ? vocabulary
-          : more.filter((w) => w.length >= 6);
+  const bag = (name: string, pool: readonly string[]) =>
+    history.bag(name, pool, random, previous);
   if (c === "Selected Keys") {
     if (!drill) throw Error("Choose some letters.");
     const issue = keyError(setup, drill);
     if (issue) throw Error(issue);
-    if (drill.strategy === "words") {
-      const allowed = matches(setup, drill.keys);
-      const longer = allowed.filter((w) => w.length >= level + 3);
-      wordList = !custom && level && longer.length >= 3 ? longer : allowed;
-    }
   }
-  const nextWord = bag(wordList);
-  const easy = bag(easyPhrases);
-  const line = bag(previous ? everyday : everyday.slice(1));
-  const question = bag(questions);
-  const shortLine = bag([
+
+  // Sentence-only and specialized exercises never allocate a word deck.
+  let select: (() => string) | undefined;
+  function word() {
+    select ??= wordSelector(
+      pools(setup, c === "Selected Keys" ? drill?.keys : undefined),
+      random, history.words, custom && r.repeat,
+      previous.split(" ", 1)[0].replace(/[^a-z]+$/i, ""),
+    );
+    return select();
+  }
+  const scene = bag("scene", level === 1 ? easyScenes : conversations);
+  const endings = new Map<number, () => string>();
+  function ending(size: number) {
+    let next = endings.get(size);
+    if (!next) {
+      next = bag("ending" + size, easyEndings[size - 1]);
+      endings.set(size, next);
+    }
+    return next();
+  }
+  const finding = bag("finding", findings);
+  const shortLine = bag("short", [
     "It's late, so let's go.",
     "Come in, we're almost ready.",
-    "Relax, there's plenty of time.",
+    "Relax, there's plenty of time!",
   ]);
-  const snippet = bag(snippets);
-  const token = bag([
+  const snippet = bag("snippet", Object.keys(snippets));
+  const shortSnippet = bag("shortSnippet", shortSnippets);
+  const token = bag("token", [
     "C++",
     "user_id",
     "UTF-8",
@@ -215,7 +150,6 @@ export function generator(
     "#include",
   ]);
 
-  const word = () => (custom && r.repeat ? pick(wordList) : nextWord());
   const number = () =>
     numberValue(
       pick(custom ? r.formats : formats.slice(0, [1, 1, 3, 5, 6][level])),
@@ -233,25 +167,17 @@ export function generator(
       ][level];
   const symbolGroup = () =>
     Array.from({ length: level + 2 }, () => pick([...symbolSet])).join("");
-  const sentence = bag(sentences.map((row) => row[level]));
-  let source: string[] = [];
-  if (fixed(c)) {
-    source = library[c as keyof typeof library];
-    if (!custom) {
-      const ranked = source.slice().sort((a, b) => a.length - b.length);
-      const size = Math.ceil(ranked.length * 0.5);
-      const start = Math.round(((ranked.length - size) * level) / 4);
-      source = ranked.slice(start, start + size);
-    }
-  }
-  const fixedText = bag(source);
+  const sentence = bag("sentence", sentenceBanks[level]);
+  const fixedText = fixed(c)
+    ? bag("fixed", custom ? library[c as keyof typeof library] : fixedBanks[c][level])
+    : undefined;
   let index = 0;
   function phrase() {
     if (c === "Pangrams" && setup.pangram >= 0)
       return pangrams[
         (setup.pangram + (setup.sequence ? index++ : 0)) % pangrams.length
       ];
-    if (fixed(c)) return fixedText();
+    if (fixedText) return fixedText();
     if (!custom) return sentence();
     // Short sign and label descriptions make arbitrary numeric and special
     // characters meaningful without attaching them to an unrelated sentence.
@@ -288,9 +214,10 @@ export function generator(
       ? line.replace(/^\w+/, (w) => caseWord(w, r, random))
       : line;
   }
-  function customGroup(base: string, i: number) {
+  function customGroup(i: number) {
     if (i % 4 === 1 && chance(r.numberRate)) return number();
     if (i % 4 === 3 && chance(r.symbolRate)) return pick([...r.symbols]);
+    const base = word();
     return (
       (chance(r.capsRate) ? caseWord(base, r, random) : base) +
       (chance(r.markRate) ? pick([...r.marks]) : "")
@@ -302,29 +229,43 @@ export function generator(
     if (level === 0) return Array.from({ length: count }, word).join(" ");
     const words: string[] = [];
     const add = (text: string) => words.push(...text.split(" "));
-    if (level === 1) {
-      add(easy());
-      while (words.length < count) add(sentence().slice(0, -1).toLowerCase());
-    } else if (level === 2) {
-      // Ten-word lines and short questions fit the standard count presets.
-      if (!last && count >= 10) add(everyday[0]);
-      while (words.length < count) {
-        if (words.length % 25 === 10) add(question());
-        else if (count - words.length <= 5) add(shortLine());
-        else add(line());
+    if (level === 1 || level === 2) {
+      while (count - words.length >= 25) add(scene());
+      const remaining = count - words.length;
+      if (level === 1) {
+        // Split 16–24 words into two complete sentences, never a clipped one.
+        // Prefer different banks so two-entry banks can shuffle independently.
+        if (remaining > 15) add(ending(Math.max(8, Math.floor((remaining - 1) / 2))));
+        if (words.length < count) add(ending(count - words.length));
+      } else if (remaining) {
+        add(remaining <= 5 ? shortLine() : scene());
       }
-    } else {
+    } else if (level === 3) {
       const date = numberValue("Dates", level, random);
       const time = numberValue("Times", level, random);
-      if (level === 3) {
-        if (count === 1) return date;
-        const city = pick(["Paris", "London", "Berlin", "Delhi", "Tokyo"]);
-        add(`On ${date} in ${city}, the ${time} train arrived; we boarded.`);
-      } else {
-        add(snippet());
+      if (count === 1) return date;
+      const city = pick(["Paris", "London", "Berlin", "Delhi", "Tokyo"]);
+      add(pick([
+        `On ${date} in ${city}, the ${time} meeting ended; negotiations resumed.`,
+        `On ${date} in ${city}, the ${time} review concluded; funding doubled.`,
+        `On ${date} in ${city}, our ${time} inspection began; conditions improved.`,
+        `On ${date} in ${city}, the ${time} flight departed; operations resumed.`,
+      ]));
+      // Pair ten-word reports with fifteen-word findings for full blocks.
+      while (words.length < count) {
+        if (count - words.length >= 15) add(finding());
+        if (words.length < count) add(sentence());
+      }
+    } else {
+      if (count === 10) return shortSnippet();
+      while (words.length < count) {
+        const date = numberValue("Dates", level, random);
+        const time = numberValue("Times", level, random);
+        const code = snippet();
+        add(code);
+        add(snippets[code]);
         add(`[build log] ${date} UTC, ${time} status=OK; token: ${token()}`);
       }
-      while (words.length < count) add(sentence());
     }
     return words.slice(0, count).join(" ");
   }
@@ -372,7 +313,7 @@ export function generator(
           ? number()
           : c === "Symbols"
             ? symbolGroup()
-            : customGroup(word(), i),
+            : customGroup(i),
       ).join(" ");
     };
     let next = make();

@@ -1,6 +1,7 @@
 import { passage, timeBlock, type KeyDrill } from "./practice";
 import type { Hit } from "./Report";
 import { collectRhythm, speed } from "./results/metrics";
+import { DrawHistory } from "./training/history";
 import { generator, quoteSource } from "./training/generate";
 import { rounds, standard, type Setup } from "./training/model";
 
@@ -59,6 +60,7 @@ export class Session {
   readonly missed = new Set<string>();
   readonly capitals = { total: 0, bad: 0 };
   readonly setup: Setup;
+  private readonly draws: DrawHistory;
   private readonly stream: (count: number) => string;
   private readonly roundLimit: number;
   get round() {
@@ -104,11 +106,15 @@ export class Session {
         : rounds(this.setup.content)
           ? config.count
           : 1;
+    const continuing = previous && previous.setup.content === this.setup.content &&
+      previous.setup.difficulty === this.setup.difficulty;
+    this.draws = new DrawHistory(continuing ? previous.draws : undefined);
     this.stream = generator(
       this.setup,
       config.mode === "Keys" ? config.drill : undefined,
       Math.random,
-      previous?.blocks[0],
+      restart ? "" : previous?.blocks[0]?.slice(0, 200),
+      this.draws,
     );
     this.durationMs =
       "seconds" in config && config.seconds !== null
@@ -118,7 +124,7 @@ export class Session {
       restart && previous
         ? previous.blocks.slice()
         : [this.generate(previous?.blocks[0])];
-    if (restart && previous && rounds(this.setup.content))
+    if (restart && previous && this.setup.content === "Pangrams" && this.setup.pangram >= 0)
       for (const _ of this.blocks) this.stream(1);
     if (this.blocks.length === 1 && this.roundLimit > 1) this.extend();
   }
@@ -131,18 +137,6 @@ export class Session {
       : "count" in this.config
         ? this.config.count
         : 50;
-    if (
-      !previous &&
-      this.config.mode === "Time" &&
-      this.setup.content === "Common Words" &&
-      this.setup.difficulty === "Beginner"
-    ) {
-      // Keep the familiar opening, then draw unique short words.
-      const words = this.stream(count)
-        .split(" ")
-        .filter((w) => w !== "the" && w !== "lake");
-      return ["the", "lake", ...words].slice(0, count).join(" ");
-    }
     return this.stream(count);
   }
   private extend() {

@@ -8,6 +8,7 @@ import {
   vocabulary,
 } from "../src/training/content";
 import { quotes } from "../src/training/quotes";
+import { conversations, easyEndings, easyScenes } from "../src/training/passages";
 import {
   categories,
   levels,
@@ -105,7 +106,7 @@ it("does not mutate quotations or remove pangram letters under restrictive rules
 it("generates meaningful sentence variants at each level", () => {
   for (const [i, pattern] of [
     /^[a-z ]+$/,
-    /^(?:[A-Z])[a-z ]+\.$/,
+    /^[A-Z][a-z ,]+\.$/,
     /[,?]/,
     /\d/,
     /[\[()%#]/,
@@ -266,8 +267,8 @@ it("finishes a sequence on its last character and repeats a pinned prompt in unl
 });
 it("records compatible completions and preserves legacy comparisons and JSON data", () => {
   const s = new Session({ mode: "Time", seconds: 30, setup: standard });
-  s.press("T", 0);
-  expect(s.press("h", 30000)).toBeUndefined();
+  s.press(s.blocks[0][0], 0);
+  expect(s.press(s.blocks[0][1], 30000)).toBeUndefined();
   const info = practiceInfo(s, 30000);
   const r: Result = {
     ...report(s.events, 30000, 20, 100, "30 sec"),
@@ -307,11 +308,13 @@ it("keeps common vocabulary separate from sentences and uses real technical toke
       );
     } else if (difficulty === "Intermediate") {
       const opening = groups.slice(0, 15).join(" ");
-      expect(opening).toMatch(/^[A-Z].*,.*[a-z]'[a-z].*\. [A-Z].*\?$/);
+      expect(opening).toMatch(/^[A-Z].*,.*\. [A-Z].*\?$/);
+      expect(opening.split(".")[0]).toMatch(/[a-z]'[a-z]/i);
       expect(groups.join(" ")).not.toMatch(/[0-9@#$%]/);
-    } else expect(groups.every((w) => !/[.,?!;:]$/.test(w))).toBe(true);
-    if (difficulty === "Easy" || difficulty === "Beginner")
-      expect(groups.join(" ")).toMatch(/^[a-z ]+$/);
+    } else if (difficulty === "Easy") {
+      expect(groups.join(" ")).toMatch(/^[A-Z][a-zA-Z ,.]+\.$/);
+    } else expect(groups.join(" ")).toMatch(/^[a-z]{1,5}( [a-z]{1,5})+$/);
+    if (difficulty === "Advanced") expect(groups.join(" ")).toMatch(/\d+%/);
     if (difficulty === "Expert")
       expect(
         groups.some((w) =>
@@ -358,9 +361,18 @@ it.each(levels)("keeps home-row practice strictly within the selected keys at %s
 });
 
 it("keeps Intermediate openings punctuated across shuffled and timed blocks", () => {
-  const draw = generator(standard, undefined, seeded());
+  for (const dialogue of conversations) {
+    const words = dialogue.split(" ");
+    expect(words).toHaveLength(25);
+    expect(words[9]).toMatch(/\.$/);
+    expect(words[14]).toMatch(/\?$/);
+    expect(words[24]).toMatch(/[.!]$/);
+  }
+  const draw = generator({ ...standard, difficulty: "Intermediate" }, undefined, seeded());
   const blocks = Array.from({ length: 12 }, () => draw(50));
   expect(new Set(blocks).size).toBe(blocks.length);
+  expect(blocks.join(" ")).toMatch(/^[A-Za-z ,.'?!]+$/);
+  expect(blocks.join(" ")).toContain("!");
   for (const block of blocks) {
     const opening = block.split(" ").slice(0, 10).join(" ");
     expect(opening).toMatch(/^[A-Z].*\.$/);
@@ -369,6 +381,67 @@ it("keeps Intermediate openings punctuated across shuffled and timed blocks", ()
     expect(block).toMatch(/\? [A-Z]/);
     expect(block.split(" ")).toHaveLength(50);
   }
+});
+
+it("keeps professional reports and code samples intact at preset counts", () => {
+  const advanced = generator({ ...standard, difficulty: "Advanced" }, undefined, seeded());
+  const expert = generator({ ...standard, difficulty: "Expert" }, undefined, seeded());
+  for (const count of [10, 25, 50, 100, 250, 500]) {
+    const report = advanced(count);
+    const code = expert(count);
+    expect(report.split(" ")).toHaveLength(count);
+    expect(code.split(" ")).toHaveLength(count);
+    expect(report).toMatch(/\d{4}-\d\d-\d\d .*?\d\d:\d\d .*?;.*\.$/);
+    expect(code).toMatch(/[=<>?]/);
+    if (count > 10) {
+      expect(report).toMatch(/\d+%/);
+      expect(code.match(/\[build log\]/g)).toHaveLength(count / 25);
+      expect(code).toMatch(/token: \S+$/);
+    }
+  }
+});
+
+it("uses whole Easy sentences with natural case and the intended punctuation density", () => {
+  expect(standard.difficulty).toBe("Easy");
+  for (const scene of easyScenes) {
+    expect(scene.split(" ")).toHaveLength(25);
+    expect(scene.match(/,/g)).toHaveLength(1);
+    expect(scene.match(/\./g)).toHaveLength(2);
+    const words = scene.replace(/[.,]/g, "").split(" ");
+    expect(words.filter(w => w.length >= 3 && w.length <= 8).length).toBeGreaterThan(12);
+    for (const line of scene.slice(0, -1).split(". ")) {
+      expect(line.split(" ").length).toBeGreaterThanOrEqual(8);
+      expect(line.split(" ").length).toBeLessThanOrEqual(15);
+      expect(line).toMatch(/^[A-Z][a-z]*,?( (?:I|[a-z]+),?)+$/);
+      expect(line).not.toMatch(/\bi\b/);
+    }
+  }
+  expect(new Set(easyScenes.map(scene => scene.split(" ")[0])).size).toBeGreaterThan(16);
+  easyEndings.forEach((row, i) => {
+    for (const line of row) expect(line.split(" ")).toHaveLength(i + 1);
+  });
+  const draw = generator(standard, undefined, seeded());
+  for (const count of [...Array.from({ length: 75 }, (_, i) => i + 1), 100, 250, 500, 10000]) {
+    const text = draw(count);
+    expect(text.split(" ")).toHaveLength(count);
+    expect(text).toMatch(/^[A-Z][a-zA-Z ,.]*\.$/);
+    expect(text).not.toMatch(/\bi\b|[a-z][A-Z]|\. [a-z]|  /);
+  }
+});
+
+it.each([30, null])("replays and shuffles Easy blocks with duration %s", seconds => {
+  const config = { mode: "Time", seconds, setup: standard } as const;
+  const session = new Session(config);
+  for (let i = 0; i < 4; i++) {
+    const block = session.blocks[i];
+    expect(block.split(" ")).toHaveLength(50);
+    expect(block.match(/,/g)).toHaveLength(2);
+    expect(block.match(/\./g)).toHaveLength(4);
+    for (const key of block + " ") session.press(key, 1);
+  }
+  expect(session.stats(2).errors).toBe(0);
+  expect(new Session(config, session, true).blocks).toEqual(session.blocks);
+  expect(new Session(config, session).blocks[0]).not.toBe(session.blocks[0]);
 });
 
 it("preserves random pangrams and saved sentence selections", () => {
