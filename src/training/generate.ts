@@ -1,10 +1,11 @@
 import { eligible, wordSelector } from "../engine/selection";
+import { proseStream } from "../engine/prose";
 import { DrawHistory } from "./history";
 export { wordPool } from "../engine/selection";
 import { pangrams, sentences, twisters } from "./content";
 import { quotes } from "./quotes";
 import {
-  conversations, easyEndings, easyScenes, findings, shortSnippets, snippets,
+  findings, shortSnippets, snippets,
 } from "./passages";
 import {
   levels,
@@ -122,22 +123,11 @@ export function generator(
     );
     return select();
   }
-  const scene = bag("scene", level === 1 ? easyScenes : conversations);
-  const endings = new Map<number, () => string>();
-  function ending(size: number) {
-    let next = endings.get(size);
-    if (!next) {
-      next = bag("ending" + size, easyEndings[size - 1]);
-      endings.set(size, next);
-    }
-    return next();
+  if ((d === "Easy" || d === "Intermediate") && (c === "Common Words" || c === "Sentences")) {
+    const prose = proseStream(d, history, random, previous);
+    return (count: number) => prose(count, c === "Sentences");
   }
   const finding = bag("finding", findings);
-  const shortLine = bag("short", [
-    "It's late, so let's go.",
-    "Come in, we're almost ready.",
-    "Relax, there's plenty of time!",
-  ]);
   const snippet = bag("snippet", Object.keys(snippets));
   const shortSnippet = bag("shortSnippet", shortSnippets);
   const token = bag("token", [
@@ -229,18 +219,7 @@ export function generator(
     if (level === 0) return Array.from({ length: count }, word).join(" ");
     const words: string[] = [];
     const add = (text: string) => words.push(...text.split(" "));
-    if (level === 1 || level === 2) {
-      while (count - words.length >= 25) add(scene());
-      const remaining = count - words.length;
-      if (level === 1) {
-        // Split 16–24 words into two complete sentences, never a clipped one.
-        // Prefer different banks so two-entry banks can shuffle independently.
-        if (remaining > 15) add(ending(Math.max(8, Math.floor((remaining - 1) / 2))));
-        if (words.length < count) add(ending(count - words.length));
-      } else if (remaining) {
-        add(remaining <= 5 ? shortLine() : scene());
-      }
-    } else if (level === 3) {
+    if (level === 3) {
       const date = numberValue("Dates", level, random);
       const time = numberValue("Times", level, random);
       if (count === 1) return date;

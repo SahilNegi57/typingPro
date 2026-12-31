@@ -120,15 +120,19 @@ it("keeps Easy shuffles fresh even for two short sentences", ({ onTestFinished }
 it.each(["Easy", "Intermediate"] as const)("exhausts %s passages in long streams and repeated session shuffles", difficulty => {
   const setup = { ...standard, difficulty };
   const stream = generator(setup, undefined, seeded());
-  const result = { unique: 24, openings: 0, adjacent: 0, repeats: 0, cycles: 20 };
-  expect(measureScenes(() => stream(50), 240)).toEqual(result);
+  const result = { openings: 0, adjacent: 0, repeats: 0, cycles: 20 };
+  const continuous = measureScenes(() => stream(50), 240);
+  expect(continuous).toMatchObject(result);
+  expect(continuous.unique).toBeGreaterThan(90);
   const random = vi.spyOn(Math, "random").mockImplementation(seeded());
   try {
     let session: PracticeSession | undefined;
-    expect(measureScenes(() => {
+    const shuffled = measureScenes(() => {
       session = new Session({ mode: "Words", count: 25, setup }, session);
       return session.blocks[0];
-    }, 480)).toEqual(result);
+    }, 480);
+    expect(shuffled).toMatchObject(result);
+    expect(shuffled.unique).toBeGreaterThan(90);
   } finally {
     random.mockRestore();
   }

@@ -4,10 +4,12 @@ type Deck = { remaining: string[]; recent: string[] };
 // cancelled setup previews never consume the active exercise's next draws.
 export class DrawHistory {
   readonly words: string[];
+  readonly scenes: string[];
   private readonly decks = new Map<string, Deck>();
 
   constructor(previous?: DrawHistory) {
     this.words = previous?.words.slice() ?? [];
+    this.scenes = previous?.scenes.slice() ?? [];
     previous?.decks.forEach(({ remaining, recent }, name) => {
       this.decks.set(name, { remaining: remaining.slice(), recent: recent.slice() });
     });
