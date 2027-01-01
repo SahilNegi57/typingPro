@@ -1,7 +1,63 @@
-# W1 Practice content foundation
+# Offline Practice engine
 
-For current production integration, see the [W2-B implementation and verification report](W2-B.md).
-The W1 measurements and architecture below describe the original foundation.
+See the [W3-C through W6 report](W6.md) for measurements, samples, known
+limitations and verification. The [audit output](W6-audit.json) is development
+data and is excluded from the single-file application.
+
+## Generation pipeline
+
+1. `training/model.ts` defines formats and settings. `training/generate.ts`
+   validates a setup and builds a reusable stream with injectable randomness.
+   Fixed rounds return a whole item. Counted draws use space-delimited groups.
+2. `selection.ts` filters the [W1 banks](SOURCES.md) for words and drills,
+   with W2 weights and a 16-entry pool cache. `drills.ts` handles explicit
+   key sets. They take precedence over ordinary difficulty formatting.
+   The generator checks each final character against the selected keys.
+3. `prose/clauses.ts` applies [reviewed forms and relationships](grammar/README.md).
+   `prose/threads.ts` and `prose/situations.ts` keep compatible events together.
+   `prose/index.ts` builds one lazy length index per prose level, assembles
+   complete scenes and validates the result. `reports.ts` pairs professional
+   or technical examples with related details. Specialized rounds use
+   `training/content.ts`, `training/passages.ts` and `training/quotes.ts`.
+4. `training/history.ts` owns per-configuration bags and recent draws.
+   Prose checks up to 16 candidates, considering the last 23 scenes, six
+   scenes of sentences and openings, four recent topics, and adjacent word
+   and punctuation patterns. A small pool can relax these preferences.
+5. `session.ts` requests content at setup and block boundaries. A timed
+   prose draw of 50 words uses two 25-word scenes. Longer counts can mix
+   lengths. Restart, scoring and backtracking use retained prompts and hits.
+   The generator has no React, audio, storage or network dependency.
+
+## Common Words
+
+| Level | Policy |
+| --- | --- |
+| Beginner | Shuffled familiar lowercase words of up to five letters. Sentence rounds use simple lowercase lines. |
+| Easy (default) | Everyday scenes with capitals, commas and periods. No apostrophes, digits or questions. |
+| Intermediate | Conversational scenes with contractions and occasional questions and exclamations. |
+| Advanced | Fictional professional and academic reports with dates, quantities, prices and punctuation. |
+| Expert | JavaScript fragments, explanations and sample logs with related identifiers. |
+| Custom | Existing vocabulary, length, case, repeat, number, mark and symbol controls. |
+
+## Extending and checking content
+
+- Keep word provenance in [SOURCES.md](SOURCES.md) and preserve the bundled
+  credit. Keep quotation wording and attribution together. Existing Shakespeare
+  excerpts cite the public-domain Hurst edition in `training/quotes.ts`.
+- Check every crossing of clauses in a situation for tense, reference and
+  sequence. Keep a scene within 30 words. Preserve the topic order for
+  earlier scenes in `legacyTopics`. Add an explicit grammar row for new
+  inflections or compatible actions. Review rendered samples as well as tests.
+- Check report arithmetic, group counts and code syntax. Use reserved example
+  domains. The application never evaluates practice text.
+- Run `npx vitest run`, `npx tsc --noEmit`, `npm run build` and
+  `git diff --check`. After building, run `node scripts/audit-engine.mjs`
+  for seeded checks and examples. See [W6](W6.md) for individual benchmarks.
+
+## Historical W1 foundation
+
+The following sections describe the original implementation. See also
+[W2-B](W2-B.md) and [W3-B](prose/W3-B.md) for intermediate baselines.
 
 ## Existing pipeline at v0.4.0
 

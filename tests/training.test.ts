@@ -3,7 +3,7 @@ import {
   alphabet,
   isPangram,
   pangrams,
-  sentences,
+  buildSentenceBank,
   twisters,
   vocabulary,
 } from "../src/training/content";
@@ -63,7 +63,7 @@ it("validates the offline collections and every alphabet prompt", () => {
   ).toBe(true);
   expect(new Set(vocabulary).size).toBeGreaterThanOrEqual(1000);
   expect(new Set(twisters).size).toBeGreaterThanOrEqual(30);
-  expect(new Set(sentences.map((row) => row[1])).size).toBeGreaterThanOrEqual(
+  expect(new Set(buildSentenceBank(1)).size).toBeGreaterThanOrEqual(
     300,
   );
 });
@@ -106,8 +106,8 @@ it("does not mutate quotations or remove pangram letters under restrictive rules
 it("generates meaningful sentence variants at each level", () => {
   for (const [i, pattern] of [
     /^[a-z ]+$/,
-    /^[A-Z][a-z ,]+\.$/,
-    /[,?]/,
+    /^[A-Z][a-zA-Z ,]+\.$/,
+    /^[A-Z][a-zA-Z ,']+[.!?]$/,
     /\d/,
     /[\[()%#]/,
   ].entries()) {
@@ -307,9 +307,8 @@ it("keeps common vocabulary separate from sentences and uses real technical toke
         /\d{4}-\d\d-\d\d .*?, .*?\d\d:\d\d .*?;/,
       );
     } else if (difficulty === "Intermediate") {
-      const opening = groups.slice(0, 15).join(" ");
-      expect(opening).toMatch(/^[A-Z].*,.*\. [A-Z].*\?$/);
-      expect(opening.split(".")[0]).toMatch(/[a-z]'[a-z]/i);
+      expect(groups.join(" ")).toMatch(/^[A-Z].*[.!?] [A-Z].*[.!?]$/);
+      expect(groups.join(" ")).toMatch(/[a-z]'[a-z]/i);
       expect(groups.join(" ")).not.toMatch(/[0-9@#$%]/);
     } else if (difficulty === "Easy") {
       expect(groups.join(" ")).toMatch(/^[A-Z][a-zA-Z ,.]+\.$/);
@@ -360,7 +359,7 @@ it.each(levels)("keeps home-row practice strictly within the selected keys at %s
   }
 });
 
-it("keeps Intermediate openings punctuated across shuffled and timed blocks", () => {
+it("varies Intermediate questions and keeps declarative scenes across timed blocks", () => {
   for (const dialogue of conversations) {
     const words = dialogue.split(" ");
     expect(words).toHaveLength(25);
@@ -369,16 +368,18 @@ it("keeps Intermediate openings punctuated across shuffled and timed blocks", ()
     expect(words[24]).toMatch(/[.!]$/);
   }
   const draw = generator({ ...standard, difficulty: "Intermediate" }, undefined, seeded());
-  const blocks = Array.from({ length: 12 }, () => draw(50));
-  expect(new Set(blocks).size).toBe(blocks.length);
+  const blocks = Array.from({ length: 250 }, () => draw(50));
+  expect(new Set(blocks).size).toBeGreaterThan(240);
   expect(blocks.join(" ")).toMatch(/^[A-Za-z ,.'?!]+$/);
   expect(blocks.join(" ")).toContain("!");
+  const rate = blocks.join(" ").split("?").length / blocks.join(" ").split(/[.!?]/).length;
+  expect(rate).toBeGreaterThan(0.09);
+  expect(rate).toBeLessThan(0.21);
+  expect(blocks.some(b => !b.includes("?"))).toBe(true);
+  expect(blocks.some(b => /^[^.!]+\? /.test(b))).toBe(true);
+  expect(blocks.some(b => /\. [^.!?]+\?/.test(b))).toBe(true);
   for (const block of blocks) {
-    const opening = block.split(" ").slice(0, 10).join(" ");
-    expect(opening).toMatch(/^[A-Z].*\.$/);
-    expect(opening).toContain(",");
-    expect(opening).toContain("'");
-    expect(block).toMatch(/\? [A-Z]/);
+    expect(block).toMatch(/^[A-Z].*[.!?]$/);
     expect(block.split(" ")).toHaveLength(50);
   }
 });
@@ -436,7 +437,8 @@ it.each([30, null])("replays and shuffles Easy blocks with duration %s", seconds
     const block = session.blocks[i];
     expect(block.split(" ")).toHaveLength(50);
     expect(block.match(/,/g)).toHaveLength(2);
-    expect(block.match(/\./g)).toHaveLength(4);
+    expect(block.match(/\./g)?.length).toBeGreaterThanOrEqual(4);
+    expect(block.match(/\./g)?.length).toBeLessThanOrEqual(6);
     for (const key of block + " ") session.press(key, 1);
   }
   expect(session.stats(2).errors).toBe(0);

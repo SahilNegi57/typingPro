@@ -129,27 +129,49 @@ export const conversations = [
 ];
 
 export const shortSnippets = [
-  "const total = (price * quantity) + tax; // invoice",
+  "const total = price * quantity + tax; return total;",
   "const size = data.length > 0 ? data.length : 0;",
-  "const delta = Math.abs(current - previous); // measure absolute change",
-  "const width = Math.min(available, limit); // constrain the viewport width",
-  "const ids = users.map(user => user.id); // extract user identifiers",
+  "const delta = Math.abs(current - previous); return delta < tolerance;",
+  "const width = Math.min(available, limit); draw(width); return width * scale;",
+  "const ids = users.map(user => user.id); ids.sort(); return new Set(ids);",
 ];
 
 // Code and explanation leave eight words for the matching build log.
 export const snippets: Record<string, string> = {
+  "const config = { mode: \"local\", retries: 3 };":
+    "This object stores the mode and retry limit.",
+  "const user_id = session.user.id;":
+    "The account identifier links each saved preference to the user who selected it.",
+  "const host = new URL(\"https://example.org/docs\").hostname;":
+    "The hostname excludes the protocol, directory path and any optional query parameters.",
+  "const contact = \"support@example.com\";":
+    "Preview the form in index.html with this reserved address without sending any mail.",
+  "const path = \"./data/samples.csv\";":
+    "The relative path identifies a UTF-8 file containing the measurements for this experiment.",
+  "const ready = tasks.every(task => task.done);":
+    "An empty list of tasks also satisfies this condition by default.",
+  "const mean = sum / samples.length;":
+    "Check that the sample array contains observations before computing the mean.",
+  "const scale = 2 ** exponent;":
+    "Each increment in the exponent doubles the resulting numerical scale factor.",
+  "const range = values.slice(0, 8);":
+    "The copy contains at most eight values and leaves the original unchanged.",
+  "const valid = x >= 0 && x < width;":
+    "This condition excludes the upper boundary itself.",
+  "const unique = [...new Set(tags)];":
+    "This removes duplicate tags and preserves the order of their first appearance.",
   "const total = (price * quantity) + tax;":
     "The invoice records each adjustment before rounding the total.",
   "return cache[key] ?? fetchValue(key);":
-    "A missing entry triggers a new request without changing the original cache key.",
+    "A cache miss may require input/output if the requested value must be retrieved.",
   "if (latency >= threshold) retry();":
-    "The client waits for a response before starting the next network request.",
+    "The client retries whenever the measured latency reaches or exceeds the threshold.",
   "const average = samples.reduce(add, 0) / samples.length;":
     "Check the array length before calculating the mean sample value.",
   "const active = users.filter(user => user.enabled);":
-    "This filter returns only accounts that have completed the verification process.",
+    "This filter keeps enabled accounts in their original order without sorting.",
   "buffer[index] = (value >> shift) & mask;":
-    "The output buffer stores the selected bits at this offset.",
+    "Compare the resulting bit pattern with its equivalent C++ expression.",
 };
 
 export const findings = [

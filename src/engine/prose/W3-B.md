@@ -1,5 +1,8 @@
 # W3-B offline Practice prose
 
+Historical baseline. See the [current pipeline](../README.md) and
+[W6 measurements](../W6.md) for subsequent changes.
+
 Easy and Intermediate Common Words and Sentences enter `proseStream` in
 `training/generate.ts`. The other content paths keep their existing generators.
 Selected Keys still uses W2 pools. There is no keyboard subset in ordinary

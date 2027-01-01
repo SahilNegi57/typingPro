@@ -2,11 +2,9 @@ import { eligible, wordSelector } from "../engine/selection";
 import { proseStream } from "../engine/prose";
 import { DrawHistory } from "./history";
 export { wordPool } from "../engine/selection";
-import { pangrams, sentences, twisters } from "./content";
+import { pangrams, buildSentenceBank, twisters } from "./content";
 import { quotes } from "./quotes";
-import {
-  findings, shortSnippets, snippets,
-} from "./passages";
+import { reportStream } from "../engine/reports";
 import {
   levels,
   formats,
@@ -24,7 +22,7 @@ import {
   passage,
   validKeys,
   type KeyDrill,
-} from "../practice";
+} from "../engine/drills";
 
 export const quoteSource = new Map(quotes.map((q) => [q.text, q.source]));
 const library = {
@@ -32,9 +30,15 @@ const library = {
   "Tongue Twisters": twisters,
   Pangrams: pangrams,
 };
-const sentenceBanks = levels.slice(0, 5).map((_, i) =>
-  [...new Set(sentences.map(row => row[i]))],
-);
+const sentenceBanks = new Map<number, string[]>();
+function sentenceBank(level: number) {
+  let bank = sentenceBanks.get(level);
+  if (!bank) {
+    bank = [...new Set(buildSentenceBank(level))];
+    sentenceBanks.set(level, bank);
+  }
+  return bank;
+}
 const fixedBanks = Object.fromEntries(Object.entries(library).map(([name, texts]) => {
   const ranked = texts.slice().sort((a, b) => a.length - b.length);
   const size = Math.ceil(ranked.length * 0.5);
@@ -97,6 +101,25 @@ export function generator(
   previous = "",
   history = new DrawHistory(),
 ) {
+  const draw = createStream(setup, drill, random, previous, history);
+  const keys = setup.content === "Selected Keys" && drill ? new Set(drill.keys + " ") : null;
+  return (count: number) => {
+    if (!Number.isSafeInteger(count) || count < 1) throw new RangeError("Invalid exercise length");
+    const text = draw(count);
+    if (keys) {
+      for (const char of text) if (!keys.has(char)) throw new Error("Unsupported drill character");
+    }
+    return text;
+  };
+}
+
+function createStream(
+  setup: Setup,
+  drill: KeyDrill | undefined,
+  random: () => number,
+  previous: string,
+  history: DrawHistory,
+) {
   const { content: c, difficulty: d, rules: r } = setup;
   const error = setupError(setup);
   if (error) throw Error(error);
@@ -127,22 +150,14 @@ export function generator(
     const prose = proseStream(d, history, random, previous);
     return (count: number) => prose(count, c === "Sentences");
   }
-  const finding = bag("finding", findings);
-  const snippet = bag("snippet", Object.keys(snippets));
-  const shortSnippet = bag("shortSnippet", shortSnippets);
-  const token = bag("token", [
-    "C++",
-    "user_id",
-    "UTF-8",
-    "index.html",
-    "x86_64",
-    "input/output",
-    "#include",
-  ]);
-
+  const report = c === "Common Words" && (d === "Advanced" || d === "Expert")
+    ? reportStream(d === "Expert", history, random, previous, () => [
+        numberValue("Dates", level, random), numberValue("Times", level, random),
+      ])
+    : undefined;
   const number = () =>
     numberValue(
-      pick(custom ? r.formats : formats.slice(0, [1, 1, 3, 5, 6][level])),
+      pick(custom ? r.formats : formats.slice(0, [1, 1, 3, 6, 6][level])),
       level,
       random,
     );
@@ -157,7 +172,11 @@ export function generator(
       ][level];
   const symbolGroup = () =>
     Array.from({ length: level + 2 }, () => pick([...symbolSet])).join("");
-  const sentence = bag("sentence", sentenceBanks[level]);
+  let nextSentence: (() => string) | undefined;
+  function sentence() {
+    nextSentence ??= bag("sentence", sentenceBank(level));
+    return nextSentence();
+  }
   const fixedText = fixed(c)
     ? bag("fixed", custom ? library[c as keyof typeof library] : fixedBanks[c][level])
     : undefined;
@@ -215,45 +234,12 @@ export function generator(
   }
 
   let last = previous;
-  function common(count: number) {
-    if (level === 0) return Array.from({ length: count }, word).join(" ");
-    const words: string[] = [];
-    const add = (text: string) => words.push(...text.split(" "));
-    if (level === 3) {
-      const date = numberValue("Dates", level, random);
-      const time = numberValue("Times", level, random);
-      if (count === 1) return date;
-      const city = pick(["Paris", "London", "Berlin", "Delhi", "Tokyo"]);
-      add(pick([
-        `On ${date} in ${city}, the ${time} meeting ended; negotiations resumed.`,
-        `On ${date} in ${city}, the ${time} review concluded; funding doubled.`,
-        `On ${date} in ${city}, our ${time} inspection began; conditions improved.`,
-        `On ${date} in ${city}, the ${time} flight departed; operations resumed.`,
-      ]));
-      // Pair ten-word reports with fifteen-word findings for full blocks.
-      while (words.length < count) {
-        if (count - words.length >= 15) add(finding());
-        if (words.length < count) add(sentence());
-      }
-    } else {
-      if (count === 10) return shortSnippet();
-      while (words.length < count) {
-        const date = numberValue("Dates", level, random);
-        const time = numberValue("Times", level, random);
-        const code = snippet();
-        add(code);
-        add(snippets[code]);
-        add(`[build log] ${date} UTC, ${time} status=OK; token: ${token()}`);
-      }
-    }
-    return words.slice(0, count).join(" ");
-  }
   return (count: number) => {
     if (rounds(c)) return phrase();
     const make = () => {
       if (c === "Selected Keys" && drill) {
         if (drill.strategy === "spacing" || drill.strategy === "weak")
-          return passage("Keys", count, drill.keys, drill.strategy);
+          return passage("Keys", count, drill.keys, drill.strategy, random);
         const width = custom
           ? r.length === "Long"
             ? 8
@@ -264,10 +250,11 @@ export function generator(
         const groups =
           drill.strategy === "words"
             ? undefined
-            : letterGroups([...drill.keys], count, new Set(), width);
+            : letterGroups([...new Set(drill.keys)], count, new Set(), width, random);
         return groups?.join(" ") ?? Array.from({ length: count }, word).join(" ");
       }
-      if (c === "Common Words" && !custom) return common(count);
+      if (report) return report(count);
+      if (c === "Common Words" && !custom) return Array.from({ length: count }, word).join(" ");
       if (c === "Mixed Practice" && !custom) {
         const groups: string[] = [];
         while (groups.length < count) {

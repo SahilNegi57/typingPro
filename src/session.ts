@@ -1,4 +1,4 @@
-import { passage, timeBlock, type KeyDrill } from "./practice";
+import { passage, timeBlock, type KeyDrill } from "./engine/drills";
 import type { Hit } from "./Report";
 import { collectRhythm, speed } from "./results/metrics";
 import { DrawHistory } from "./training/history";
@@ -53,6 +53,37 @@ export type PassageView = {
   offset: number;
 };
 
+// Older input is needed for arbitrary Backspace. Pack completed pages into
+// strings instead of retaining one array slot per character for the session.
+const pageSize = 512;
+class TypedHistory {
+  private readonly pages: string[] = [];
+  private active: string[] = [];
+
+  get length() { return this.pages.length * pageSize + this.active.length; }
+  get last() { return this.active.at(-1) ?? this.pages.at(-1)?.at(-1); }
+
+  push(key: string) {
+    if (this.active.length === pageSize) {
+      this.pages.push(this.active.join(""));
+      this.active.length = 0;
+    }
+    this.active.push(key);
+  }
+
+  pop() {
+    if (!this.active.length) this.active = this.pages.pop()?.split("") ?? [];
+    return this.active.pop();
+  }
+
+  from(offset: number) {
+    const local = offset - this.pages.length * pageSize;
+    if (local >= 0) return this.active.slice(local).join("");
+    const start = Math.floor(offset / pageSize);
+    return this.pages.slice(start).join("").slice(offset % pageSize) + this.active.join("");
+  }
+}
+
 // Keep generated blocks for exact restart and backtracking. Only inspect the
 // current block and its neighbours while typing, regardless of session length.
 export class Session {
@@ -82,7 +113,7 @@ export class Session {
   private readonly durationMs: number | null;
   private block = 0;
   private position = 0;
-  private typed: string[] = [];
+  private readonly typed = new TypedHistory();
   private last = 0;
   private correct = 0;
   private errors = 0;
@@ -163,7 +194,7 @@ export class Session {
     const offset = this.typed.length - cursor + cut;
     return {
       text: context.slice(cut, cursor + 240),
-      typed: this.typed.slice(offset).join(""),
+      typed: this.typed.from(offset),
       offset,
     };
   }
@@ -236,7 +267,7 @@ export class Session {
         }
         if (
           removed !== " " &&
-          (!this.typed.length || this.typed.at(-1) === " ")
+          (!this.typed.length || this.typed.last === " ")
         )
           this.groups--;
       }
@@ -264,7 +295,7 @@ export class Session {
       this.errors++;
       return false;
     }
-    if (key !== " " && (!this.typed.length || this.typed.at(-1) === " "))
+    if (key !== " " && (!this.typed.length || this.typed.last === " "))
       this.groups++;
     this.typed.push(key);
     if (ok) this.correct++;

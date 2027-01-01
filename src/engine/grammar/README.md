@@ -1,7 +1,8 @@
 # W3-A offline grammar resources
 
-Import from `src/engine/grammar` at exercise setup. The production generator
-does not import this module. W1 metadata remains sparse and independent.
+Import from `src/engine/grammar` at exercise setup. Production prose uses
+the forms and semantics modules directly when building its length index.
+W1 metadata remains sparse and independent.
 
 - `lookup` returns reviewed senses for a spelling, including inflections.
   A sense has a base word, role, minimum difficulty and zero or more topics.

@@ -27,7 +27,11 @@ Zoe watched six playful otters jump over a broken log beside the quiet fox.
 My jazz band quickly drove past the quiet fox watching five sleepy ducks.
 When Julia packed five extra bags, the sleepy zebra quit moving.
 Zara quickly fixed the broken violin while James played a gentle song.
-A quiet zebra watched six hungry foxes jump over a pile of dark logs.`.split(
+A quiet zebra watched six hungry foxes jump over a pile of dark logs.
+Just beyond the quay, six zookeepers waved from a large fishing craft.
+Zoe quickly packed five boxes of jam while the bright sun rose.
+A jazz quartet played by the docks while six fishing boats moved upriver.
+When Jack fixed the squeaky gate, Zoe brought a simple wooden lever.`.split(
   "\n",
 );
 export const alphabet = "abcdefghijklmnopqrstuvwxyz";
@@ -72,7 +76,15 @@ Zoe zipped the zigzag zipper twice.
 Larry left a little lemon loaf by the lake.
 While Wendy wound the watch, Wallace washed the windows.
 Did the quick cricket click before the clock could tick?
-A small snail slid silently across six smooth stones.`.split("\n");
+A small snail slid silently across six smooth stones.
+Twelve tall tulips tilted toward the terrace.
+Slowly rolling rollers rolled along the narrow rail.
+Four fresh fig cakes fell from a folding table.
+Quick cooks keep clean copper cups on kitchen counters.
+Three thirsty thrushes threaded through the thicket.
+Rory wrote the wrong route round the river.
+Glenn gladly glued green glass to grey gloves.
+Seven smart swimmers swapped striped swim shirts.`.split("\n");
 
 // Each subject can perform each activity. Keep modifiers next to the
 // verb they describe and avoid random word substitutions inside quotations.
@@ -127,8 +139,9 @@ const departments = [
   "engineering", "policy", "safety", "design", "operations", "development",
 ];
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
-export const sentences = people.flatMap((person, i) =>
-  tasks.map((task, j) => {
+// Only build the requested sentence column. The common prose path needs none.
+export function buildSentenceBank(level: number) {
+  return people.flatMap((person, i) => tasks.map((task, j) => {
     const n = i * tasks.length + j;
     const subject = title(person);
     const department = departments[i];
@@ -178,9 +191,17 @@ export const sentences = people.flatMap((person, i) =>
       "build a hut",
       "swim in the pool",
     ][j];
-    return [
-      short + " can " + tail,
-      [
+    if (level === 0) {
+      // Modal verbs work for singular and plural subjects alike.
+      return [
+        short + " can " + tail,
+        "on a nice day " + short + " can " + tail,
+        short + " will " + tail + " soon",
+        "now " + short + " can " + tail,
+        short + " may " + tail + " later",
+      ][n % 5];
+    }
+    if (level === 1) return [
         `Before breakfast, ${person} ${task} and smiled at me.`,
         `${subject} ${task} before the sun went down.`,
         `While we were talking, ${person} ${task}.`,
@@ -188,24 +209,23 @@ export const sentences = people.flatMap((person, i) =>
         `Just after lunch, ${person} ${task} and took a break.`,
         `${subject} ${task} while the children played outside.`,
         `${subject} ${task} before the rest of us arrived.`,
-      ][n % 7],
-      [
+    ][n % 7];
+    if (level === 2) return [
         `${subject} ${task}, didn't they?`,
         `After lunch, ${person} ${task}.`,
         `It's sunny today, so ${person} ${task}.`,
         `Who knows why ${person} ${task}?`,
-      ][n % 4],
-      [
+    ][n % 4];
+    if (level === 3) return [
         `The ${department} team evaluated ${j + 3} proposals; ${j + 1} met all requirements.`,
         `At ${8 + i}:30, ${department} analysts presented results from ${j + 2} independent studies.`,
         `On May ${j + 1}, the ${department} department approved a ${i + 2}% increase.`,
-      ][n % 3],
-      [
+    ][n % 3];
+    return [
         `The final price ($${n + 19}.99) includes a ${i + 2}.5% discount on the annual subscription.`,
         `After ${j + 2} iterations, the CPU load fell by ${i + 3}.7% [see Appendix ${i + 1}].`,
         `The API returned "OK" for batch #${n + 1}, but the latency exceeded ${i + 1}.2 ms.`,
         `Set the tolerance to +/-${i + 1}.5% before testing module B-${j + 1} (version 2.0).`,
-      ][n % 4],
-    ];
-  }),
-);
+    ][n % 4];
+  }));
+}

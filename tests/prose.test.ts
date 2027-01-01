@@ -2,10 +2,12 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { seeded } from "../scripts/selection-metrics";
 import { topics } from "../src/engine/grammar/topics";
 import { catalog, validProse } from "../src/engine/prose";
+import { situationsFor } from "../src/engine/prose/situations";
 import { clause } from "../src/engine/prose/clauses";
 import { easyThreads, intermediateThreads } from "../src/engine/prose/threads";
 import { DrawHistory } from "../src/training/history";
 import { standard } from "../src/training/model";
+import { conversations, easyScenes } from "../src/training/passages";
 
 let generator: typeof import("../src/training/generate").generator;
 beforeAll(async () => {
@@ -48,9 +50,11 @@ for (const difficulty of ["Easy", "Intermediate"] as const) {
   const easy = difficulty === "Easy";
   it(`indexes only intact ${difficulty} scenes from an approved thread`, () => {
     const threads = easy ? easyThreads() : intermediateThreads();
+    threads.push(...situationsFor(difficulty));
     expect(new Set(threads.map(t => t.topic))).toEqual(new Set(topics));
     const { pools, contexts, rounds } = catalog(difficulty);
     const approved = new Set(threads.flatMap(t => t.leads.flatMap(a => t.ends.map(b => a + " " + b))));
+    for (const legacy of easy ? easyScenes : conversations) approved.add(legacy);
     for (const [size, pool] of pools.entries()) {
       if (!size) continue;
       expect(pool.length).toBeGreaterThan(1);
@@ -60,11 +64,15 @@ for (const difficulty of ["Easy", "Intermediate"] as const) {
         if (size >= 13) {
           expect(text.split(/(?<=[.!?]) /).length).toBeGreaterThanOrEqual(2);
           expect(text.split(/(?<=[.!?]) /).length).toBeLessThanOrEqual(5);
-          if (contexts.get(text) !== text.split(". ")[0] + ".") expect(approved.has(text), text).toBe(true);
+          expect(topics.some(t => t === contexts.get(text))).toBe(true);
+          if (size < 30) expect(approved.has(text), text).toBe(true);
         }
       }
     }
     expect(rounds.every(s => validProse(s, difficulty) && !/[.!?] /.test(s))).toBe(true);
+    expect(pools[25].length).toBeGreaterThanOrEqual(250);
+    const lines = pools.flat().flatMap(p => p.split(/(?<=[.!?]) /));
+    expect(new Set(lines.map(s => s.toLowerCase().replace(/[^a-z ]/g, ""))).size).toBeGreaterThanOrEqual(1000);
   });
 
   it(`ends every ${difficulty} count on a complete sentence`, () => {
@@ -88,7 +96,9 @@ for (const difficulty of ["Easy", "Intermediate"] as const) {
     const all = blocks.join(" ");
     if (easy) {
       expect(all.match(/,/g)).toHaveLength(400);
-      expect(all.match(/\./g)).toHaveLength(800);
+      const periods = all.match(/\./g)?.length ?? 0;
+      expect(periods).toBeGreaterThan(800);
+      expect(periods).toBeLessThanOrEqual(1200);
     } else {
       expect(all).toMatch(/\?/);
       expect(all).toMatch(/!/);

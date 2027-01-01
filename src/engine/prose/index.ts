@@ -1,9 +1,32 @@
 import { easyScenes, easyEndings, conversations } from "../../training/passages";
 import type { DrawHistory } from "../../training/history";
+import { situationsFor } from "./situations";
 import { clause } from "./clauses";
 import { easyThreads, intermediateThreads } from "./threads";
+import type { Topic } from "../grammar/topics";
 
 type Level = "Easy" | "Intermediate";
+
+// W2 scenes in their original order. Keep these tags aligned when editing
+// the source passages. They share the same cooldown as the newer threads.
+const legacyTopics: Record<Level, Topic[]> = {
+  Easy: [
+    "nature", "food", "sports", "home", "nature", "family", "morning", "travel",
+    "education", "travel", "nature", "shopping", "family", "sports", "hobbies", "shopping",
+    "nature", "morning", "hobbies", "travel", "shopping", "travel", "reading", "hobbies",
+  ],
+  Intermediate: [
+    "nature", "everyday", "travel", "food", "nature", "shopping", "work", "travel",
+    "home", "hobbies", "travel", "hobbies", "food", "reading", "hobbies", "travel",
+    "morning", "technology", "education", "nature", "food", "travel", "sports", "shopping",
+  ],
+};
+
+const relatedTopics: Topic[][] = [
+  ["travel", "nature", "sports", "hobbies"], ["home", "family", "morning", "everyday"],
+  ["food", "shopping", "family", "home"], ["work", "education", "technology", "communication"],
+  ["reading", "hobbies", "education", "communication"],
+];
 
 export function validProse(text: string, level: Level, keys?: string) {
   const pattern = level === "Easy" ? /^[A-Z][a-zA-Z ,.]*\.$/ : /^[A-Z][a-zA-Z ,.'?!]*[.!?]$/;
@@ -20,19 +43,20 @@ const firstSentence = (text: string) => text.split(/(?<=[.?!]) /, 1)[0];
 function compile(level: Level) {
   const easy = level === "Easy";
   const threads = easy ? easyThreads() : intermediateThreads();
-  const sizes = Array.from({ length: 26 }, () => new Set<string>());
+  threads.push(...situationsFor(level));
+  const sizes = Array.from({ length: 31 }, () => new Set<string>());
   const contexts = new Map<string, string>();
   function add(text: string, context: string) {
     const n = lengthOf(text);
-    if (n > 25) return;
+    if (n >= sizes.length) throw new RangeError("Scene too long for the index");
     sizes[n].add(text);
     contexts.set(text, context);
   }
   const scenes = easy ? easyScenes : conversations;
   const singles = scenes.map(firstSentence);
-  for (const scene of scenes) add(scene, firstSentence(scene));
+  scenes.forEach((scene, i) => add(scene, legacyTopics[level][i]));
   for (const { topic, leads, ends } of threads) {
-    singles.push(...leads);
+    singles.push(...leads.filter(line => !/[.!?] /.test(line)));
     for (const lead of leads) {
       for (const end of ends) add(lead + " " + end, topic);
     }
@@ -49,17 +73,15 @@ function compile(level: Level) {
     for (const line of lines) add(line, line);
   }
   for (const line of singles) if (lengthOf(line) <= 12) add(line, line);
+  // At 30 words include two alternative scenes for a fresh shuffle.
+  if (easy) {
+    add("We found a quiet spot for lunch beside a stream. By the time we opened the picnic basket, a family of ducks had come to see what we had brought.", "nature");
+  } else {
+    add("I thought we'd have the whole beach to ourselves this morning. Then I noticed a row of shoes on the sand. A local swim club was already in the water!", "sports");
+  }
   const pools = sizes.map(set => [...set]);
-  // Retain W2's conversational opening rhythm. Later scenes can also
-  // contain statements, a different question position or an exclamation.
-  const openings = easy ? pools[25] : pools[25].filter(text => {
-    const words = text.split(" ");
-    return words[9].endsWith(".") && words[14].endsWith("?")
-      && firstSentence(text).includes(",") && firstSentence(text).includes("'");
-  });
-  const otherRhythms = easy ? [] : pools[25].filter(text => !text.split(" ")[14].endsWith("?"));
-  const rounds = singles.filter(line => easy ? !/\bI\b/.test(line) : /[,?]/.test(line));
-  return { pools, contexts, openings, otherRhythms, rounds };
+  const rounds = [...new Set(singles)];
+  return { pools, contexts, rounds };
 }
 
 // At most two small indexes. No parsing or agreement work on keystrokes.
@@ -74,33 +96,43 @@ export function catalog(level: Level) {
 }
 
 export function proseStream(level: Level, history: DrawHistory, random: () => number, previous: string) {
-  const { pools, contexts, openings, otherRhythms, rounds } = catalog(level);
-  type Bucket = number | "round" | "opening" | "variation";
-  const draws = new Map<Bucket, () => string>();
+  const { pools, contexts, rounds } = catalog(level);
+  const draws = new Map<number, () => string>();
   let prior = firstSentence(previous);
-  function choose(size: Bucket): string {
-    const pool = size === "round" ? rounds : size === "opening" ? openings
-      : size === "variation" ? otherRhythms : pools[size];
+  function choose(size: number): string {
+    const pool = size === 0 ? rounds : pools[size];
     let draw = draws.get(size);
     if (!draw) {
       draw = history.bag("prose" + size, pool, random, previous);
       draws.set(size, draw);
     }
     const recent = history.scenes;
-    const topics = new Set(recent.slice(-5).map(s => contexts.get(s) ?? s));
+    const topics = recent.slice(-4).map(s => contexts.get(s));
+    const nearby = recent.slice(-6).flatMap(sentencesOf);
+    const openings = new Set(nearby.map(opening));
+    const last = recent.at(-1) ?? "";
+    const adjacent = relatedTopics.filter(group => group.some(t => t === contexts.get(last))).flat();
+    const words = new Set(contentWords(last));
+    const lastShape = shape(last);
     let best = "", score = Infinity;
-    // A small length bucket may have fewer contexts than the cooldown.
-    // Two deck traversals guarantee a different opening when one exists.
-    for (let i = 0; i < pool.length * 2; i++) {
+    // Every eligible text has already met the hard length/keyboard rules.
+    // Relax topic and opening preferences before replaying a sentence.
+    for (let i = 0; i < Math.min(16, pool.length * 2); i++) {
       const text = draw();
-      const lead = firstSentence(text);
-      const cost = (lead === prior ? 100 : 0) + (recent.includes(text) ? 10 : 0)
-        + (topics.has(contexts.get(text) ?? text) ? 2 : 0)
-        + (lead.split(" ", 1)[0] === prior.split(" ", 1)[0] ? 1 : 0);
+      const lines = sentencesOf(text);
+      const lead = lines[0];
+      const cost = (lead === prior ? 1000 : 0) + (recent.includes(text) ? 100 : 0)
+        + (lines.some(line => nearby.includes(line)) ? 32 : 0)
+        + (topics.includes(contexts.get(text)) ? 12 : 0)
+        + (lines.some(line => openings.has(opening(line))) ? 6 : 0)
+        + (lead.split(" ", 1)[0] === prior.split(" ", 1)[0] ? 4 : 0)
+        + (contentWords(text).some(word => words.has(word)) ? 2 : 0)
+        + (last.includes("?") && text.includes("?") ? 5 : 0)
+        + (shape(text) === lastShape ? 1 : 0)
+        + (i < 2 && adjacent.length && !adjacent.some(t => t === contexts.get(text)) ? 1 : 0);
       if (cost < score) { best = text; score = cost; }
       if (!score) break;
     }
-    if (size === "variation" && score >= 10) return choose(25);
     prior = firstSentence(best);
     recent.push(best);
     if (recent.length > 23) recent.shift();
@@ -108,22 +140,14 @@ export function proseStream(level: Level, history: DrawHistory, random: () => nu
   }
   return (count: number, round = false) => {
     const parts: string[] = [];
-    if (round) parts.push(choose("round"));
+    if (round) parts.push(choose(0));
     else {
-      // Split 26–37 into two complete short scenes. Never leave a
-      // one-word tail or slice a sentence to meet a requested count.
       while (count > 0) {
-        // Vary the pace inside longer exercises without disturbing the
-        // opening or the usual two-scene timed block.
-        const varied = parts.length > 0 && count >= 75 && random() < 0.35;
-        const n = varied ? 18 + Math.floor(random() * 7)
-          : count > 25 && count < 38 ? Math.floor(count / 2) : Math.min(25, count);
-        let bucket: Bucket = n;
-        if (n === 25 && level === "Intermediate") {
-          if (!parts.length && count > 25) bucket = "opening";
-          else if (parts.length && random() < 0.45) bucket = "variation";
-        }
-        parts.push(choose(bucket));
+        // Keep 50-word timed blocks divisible into complete passages.
+        // The shortest two-sentence pool is 13 words.
+        const n = count <= 30 ? count : count < 38 ? Math.floor(count / 2)
+          : count > 50 && random() < 0.6 ? 19 + Math.floor(random() * 10) : 25;
+        parts.push(choose(n));
         count -= n;
       }
     }
@@ -132,3 +156,8 @@ export function proseStream(level: Level, history: DrawHistory, random: () => nu
     return text;
   };
 }
+
+const sentencesOf = (text: string) => text.split(/(?<=[.!?]) /);
+const opening = (line: string) => line.split(" ", 2).join(" ").toLowerCase();
+const contentWords = (text: string) => text.toLowerCase().match(/[a-z]{5,}/g) ?? [];
+const shape = (text: string) => text.replace(/[^,.?!]/g, "");
