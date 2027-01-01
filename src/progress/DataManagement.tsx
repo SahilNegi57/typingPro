@@ -11,7 +11,7 @@ function download(content: string, type: "json" | "csv") {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = "TypingPRo-history." + type;
+  a.download = "hillType-history." + type;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

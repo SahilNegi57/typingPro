@@ -1,7 +1,28 @@
-# TypingPRo · Alpine Focus
+# hillType · Alpine Focus
 Open dist/index.html in Chrome for offline desktop practice. Start by typing the displayed text. Opening settings or exercise options pauses the clock. After closing the panel, start typing or choose Resume to continue.
 
-For development install Node 22 and run npm ci followed by npm run dev. Run npm run build to regenerate the standalone HTML.
+## Development and release builds
+
+Install Node 22 and run `npm ci`. Both production outputs are standalone HTML files.
+
+| Command | Study | Output |
+| --- | --- | --- |
+| `npm run dev` | Full workspace | Local Vite server |
+| `npm run build` | Coming Soon | `dist/index.html` |
+| `npm run build:study` | Full workspace | `dist-study/index.html` (internal only) |
+
+`studyEnabled` in `vite.config.js` selects the `#study-mode` module, navigation
+badge and PDF worker handling at build time. Only the dev server and explicit
+`study` mode enable the workspace. The public `#study` link opens the notice.
+Saved settings and URL parameters cannot enable the editor.
+
+For a future public Study release, set `studyEnabled` to `true` in the Vite
+config, update the release tests and verify both offline outputs. Keep the
+output directory selection separate. The [Pages workflow](.github/workflows/deploy.yml)
+runs on pushes to `main` and manual dispatch. It builds with `npm run build`
+and uploads only `dist/`. Keep `dist-study/` private.
+
+## Application structure
 
 - src/main.tsx connects the practice screens, settings and history.
 - src/Keyboard.tsx handles physical input and virtual key feedback.

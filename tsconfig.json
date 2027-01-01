@@ -3,6 +3,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": { "#study-mode": ["./src/study/StudyMode.tsx"] },
     "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true

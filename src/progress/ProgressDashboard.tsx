@@ -106,7 +106,7 @@ export function ProgressDashboard({
         <div className="dash-nav">
           <div className="brand">
             <MountainSnow />
-            TypingPRo
+            <span>hill<span>Type</span></span>
           </div>
           <button onClick={back}>
             <ArrowLeft />

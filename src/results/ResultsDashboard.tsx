@@ -366,7 +366,7 @@ export function ResultsDashboard({
         <ResultHint
           text={
             r.pages && restart
-              ? "Choose another passage"
+              ? "Choose another passage (Enter)"
               : "New exercise with the same settings (Enter)"
           }
         >

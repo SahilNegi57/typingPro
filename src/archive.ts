@@ -11,7 +11,7 @@ export function openArchive(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
     req.onblocked = () =>
-      reject(Error("Close other TypingPRo tabs to upgrade history."));
+      reject(Error("Close other hillType tabs to upgrade history."));
   });
 }
 

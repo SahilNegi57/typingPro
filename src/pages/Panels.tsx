@@ -20,7 +20,7 @@ import {
   type Passage,
   type Reading,
 } from "./model";
-import { fonts } from "./Reader";
+import { fonts } from "../typography";
 import { uid, type Limit } from "./engine";
 import { customSeconds } from "../PracticeOptions";
 import { duration } from "../session";
@@ -91,7 +91,7 @@ export function Library({
   shelf: Shelf;
   prefs: Reading;
   favourite: (id: string) => void;
-  select: (p: Passage, resume: boolean) => void;
+  select: (p: Passage, resume: boolean, matches?: Set<string>) => void;
   edit: (p: Passage) => void;
   remove: (p: Passage) => void;
 }) {
@@ -128,6 +128,10 @@ export function Library({
       const key = sort === "Progress" ? "percent" : "last";
       return (activity[b.id]?.[key] ?? 0) - (activity[a.id]?.[key] ?? 0);
     });
+  function choose(passage: Passage, resume: boolean) {
+    const filtered = q.trim() || cat || level || view !== "All passages";
+    select(passage, resume, filtered ? new Set(matches.map(p => p.id)) : undefined);
+  }
   return (
     <>
       <div className="pg-tools pg-filters">
@@ -183,7 +187,7 @@ export function Library({
         </label>
         <button
           disabled={!matches.length}
-          onClick={() => select(randomPassage(matches, shelf.recent), true)}
+          onClick={() => choose(randomPassage(matches, shelf.recent), true)}
         >
           <Shuffle /> Random
         </button>
@@ -255,9 +259,9 @@ export function Library({
               </>
             )}
             {bookmark && (
-              <button onClick={() => select(p, false)}>Restart</button>
+              <button onClick={() => choose(p, false)}>Restart</button>
             )}
-            <button className="on" onClick={() => select(p, true)}>
+            <button className="on" onClick={() => choose(p, true)}>
               {bookmark
                 ? bookmark.events.length
                   ? "Resume"
@@ -535,8 +539,9 @@ export function Settings({ r, change: apply, keyboard }: SettingProps & { keyboa
           "Current space only",
           "All spaces",
         ])}
-        {range("size", "Font size", 16, 42)}
-        {range("line", "Line height", 1.2, 2.5, 0.05)}
+        {checks({ responsive: "Auto Adjust" })}
+        {!r.responsive && range("size", "Font size", 16, 52)}
+        {range("line", "Line height", 1.2, 2.5, 0.01)}
         {range("letter", "Letter spacing", 0, 5, 0.25)}
         {range("word", "Word spacing", 0, 16)}
         {range("gap", "Paragraph spacing", 0, 54)}

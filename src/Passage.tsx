@@ -1,3 +1,4 @@
+import { typographyStyle } from "./typography";
 import {
   memo,
   useLayoutEffect,
@@ -10,16 +11,46 @@ import type { PassageView, Session } from "./session";
 import { rounds } from "./training/model";
 import type { defaults } from "./usePreferences";
 
+// Keep the fixed-column fast path for the original monospace layout.
+type Columns = number | ((text: string, start: number) => number);
+function capacity(text: string, start: number, columns: Columns) {
+  return typeof columns === "number" ? columns : columns(text, start);
+}
+
+function measuredColumns(box: HTMLElement, width: number): Columns {
+  const style = getComputedStyle(box);
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  ctx.font = style.fontSize + " " + style.fontFamily;
+  const letter = parseFloat(style.letterSpacing) || 0;
+  const word = parseFloat(style.wordSpacing) || 0;
+  const widths = new Map<string, number>();
+  return (text, start) => {
+    let remaining = width;
+    let i = start;
+    for (; i < text.length; i++) {
+      const char = text[i];
+      let advance = widths.get(char);
+      if (advance === undefined) {
+        advance = ctx.measureText(char).width + letter + (char === " " ? word : 0);
+        widths.set(char, advance);
+      }
+      remaining -= advance;
+      if (remaining < 0) break;
+    }
+    return Math.max(1, i - start);
+  };
+}
+
 // Keep the separating space on its own word's line, including its error mark.
-function nextLine(text: string, start: number, columns: number) {
-  const space = text.lastIndexOf(" ", start + columns - 1);
-  return space < start ? start + columns : space + 1;
+function nextLine(text: string, start: number, end: number) {
+  const space = text.lastIndexOf(" ", end - 1);
+  return space < start ? end : space + 1;
 }
 
 // Session.view() trims its prefix at word boundaries, which need not be
 // line boundaries. Index whole lines in the append-only stream so the same
 // character always wraps at the same column, even on reverse traversal.
-export function lineIndex(session: Session, columns: number) {
+export function lineIndex(session: Session, columns: Columns) {
   const starts = [0];
   let row = 0,
     block = 0,
@@ -31,14 +62,15 @@ export function lineIndex(session: Session, columns: number) {
     while (starts[row] < offset) {
       if (row === starts.length - 1) {
         // Only join a short trailing fragment to the next block.
-        while (
-          starts[row] - base + columns >= text.length &&
-          block + 1 < session.blocks.length
-        ) {
-          text = text.slice(starts[row] - base) + " " + session.blocks[++block];
+        let start = starts[row] - base;
+        let end = start + capacity(text, start, columns);
+        while (end >= text.length && block + 1 < session.blocks.length) {
+          text = text.slice(start) + " " + session.blocks[++block];
           base = starts[row];
+          start = 0;
+          end = capacity(text, start, columns);
         }
-        starts.push(base + nextLine(text, starts[row] - base, columns));
+        starts.push(base + nextLine(text, start, end));
       }
       row++;
     }
@@ -46,12 +78,13 @@ export function lineIndex(session: Session, columns: number) {
   };
 }
 
-export function wrap(text: string, start: number, columns: number) {
+export function wrap(text: string, start: number, columns: Columns) {
   const rows: number[] = [];
   while (start < text.length) {
     rows.push(start);
-    if (start + columns >= text.length) break;
-    start = nextLine(text, start, columns);
+    const end = start + capacity(text, start, columns);
+    if (end >= text.length) break;
+    start = nextLine(text, start, end);
   }
   return rows;
 }
@@ -130,14 +163,18 @@ export const Passage = memo(function Passage({
   const box = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
-  const [columns, resize] = useState(60);
+  const [columns, resize] = useState<Columns>(60);
   useLayoutEffect(() => {
     function fit() {
       const width = measure.current!.getBoundingClientRect().width;
-      if (width)
-        resize(
-          Math.max(1, Math.floor((box.current!.clientWidth * 100) / width)),
-        );
+      const available = box.current!.clientWidth;
+      if (!width || !available) return;
+      if (p.letter || p.word || !["Consolas", "Courier New", "monospace"].includes(p.font)) {
+        const measureLine = measuredColumns(box.current!, available);
+        resize(() => measureLine);
+      } else {
+        resize(Math.max(1, Math.floor((available * 100) / width)));
+      }
     }
     fit();
     const observer =
@@ -145,7 +182,7 @@ export const Passage = memo(function Passage({
     observer?.observe(box.current!);
     observer?.observe(measure.current!);
     return () => observer?.disconnect();
-  }, [p.font, p.size, p.responsiveSize]);
+  }, [p.font, p.size, p.responsiveSize, p.letter, p.word]);
 
   const { text, typed, offset } = view;
   const firstLine = useMemo(
@@ -259,9 +296,7 @@ export const Passage = memo(function Passage({
       data-caret={p.caret}
       style={
         {
-          fontSize: p.responsiveSize ? undefined : p.size,
-          fontFamily: p.font + ", 'Liberation Mono', monospace",
-          lineHeight: p.line / 100,
+          ...typographyStyle(p),
           "--upcoming": p.upcoming,
           "--correct": p.correct,
           "--wrong": p.wrong,

@@ -9,6 +9,17 @@ vi.mock("react-dom/client", async (importOriginal) => {
   return { createRoot: (el: HTMLElement) => (root = dom.createRoot(el)) };
 });
 
+// Scoring and missed-key assertions use "The lake" as a fixed typing target.
+// The production landing shuffles all scenes. Exercise that separately below.
+async function mountLakeFixture() {
+  const random = vi.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    await act(async () => { await import("../src/main"); });
+  } finally {
+    random.mockRestore();
+  }
+}
+
 beforeEach(async () => {
   vi.resetModules();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -21,9 +32,7 @@ beforeEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
   document.body.innerHTML = '<div id="root"></div>';
-  await act(async () => {
-    await import("../src/main");
-  });
+  await mountLakeFixture();
 });
 
 afterEach(() => {
@@ -383,9 +392,7 @@ it("retains the passage and keeps input working when the keyboard is hidden, inc
   expect(JSON.parse(localStorage.getItem("tp:settings")!).keyboard).toBe(false);
   act(() => root.unmount());
   vi.resetModules();
-  await act(async () => {
-    await import("../src/main");
-  });
+  await mountLakeFixture();
   expect(document.querySelector(".keyboard-slot[inert] .board")).toBeTruthy();
   toggleKeyboard();
   expect(
@@ -650,9 +657,7 @@ it("loads existing settings and older profiles without losing progress or histor
   );
   localStorage.setItem("tp:history", JSON.stringify(["Previous score"]));
   vi.resetModules();
-  await act(async () => {
-    await import("../src/main");
-  });
+  await mountLakeFixture();
   expect(document.querySelector(".keyboard-slot[inert] .board")).toBeTruthy();
   type(["t"]);
   click("Profiles");
@@ -692,22 +697,55 @@ it("scores a batch of keydowns without dropping input and restores controls on t
 async function reload() {
   act(() => root.unmount());
   vi.resetModules();
-  await act(async () => {
-    await import("../src/main");
-  });
+  await mountLakeFixture();
 }
 
-it.each(["Beginner", "Expert"])("lands on Intermediate despite saved %s practice", async difficulty => {
+it("starts fresh on Easy with immediate input and the new-user preferences", () => {
+  expect(button("Difficulty").textContent).toBe("Easy");
+  expect(button("Content").textContent).toBe("Common Words");
+  expect(button("Keys").textContent).toBe("All Keys");
+  expect(button("30 seconds").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector(".keyboard-slot[inert] .board")).toBeTruthy();
+  expect(text()).toMatch(/^The lake .*\. After breakfast, /);
+  type(["T"]);
+  expect(cursor()).toBe(1);
+  expect(liveErrors()).toBe(0);
+  toggleKeyboard();
+  expect(JSON.parse(localStorage.getItem("tp:settings")!).feedback).toBe("Both");
+});
+
+it("loads a different natural Easy opening on another fresh visit", async () => {
+  const first = text();
+  act(() => root.unmount());
+  vi.resetModules();
+  const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+  try {
+    await act(async () => { await import("../src/main"); });
+  } finally {
+    random.mockRestore();
+  }
+  expect(button("Difficulty").textContent).toBe("Easy");
+  expect(text().split(".")[0]).not.toBe(first.split(".")[0]);
+  expect(text()).toMatch(/^[A-Z][A-Za-z ,.]+/);
+  type([text()[0]]);
+  expect(cursor()).toBe(1);
+  expect(liveErrors()).toBe(0);
+});
+
+it.each(["Beginner", "Intermediate", "Expert"])("lands on Easy despite saved %s practice", async difficulty => {
   const saved = JSON.stringify({
     mode: "Time", seconds: 137, keys: "asdf", setup: { difficulty, content: "Numbers" },
   });
   localStorage.setItem("tp:practice", saved);
-  localStorage.setItem("tp:settings", JSON.stringify({
+  const preferences = JSON.stringify({
     keyboard: true, feedback: "Learning", theme: "Dusk", font: "Courier New",
-  }));
+    muted: true, volume: 35, contrast: "High", caret: "Block", size: 36,
+  });
+  localStorage.setItem("tp:settings", preferences);
   await reload();
   expect(localStorage.getItem("tp:practice")).toBe(saved);
-  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(localStorage.getItem("tp:settings")).toBe(preferences);
+  expect(button("Difficulty").textContent).toBe("Easy");
   expect(button("Content").textContent).toBe("Common Words");
   expect(button("Keys").textContent).toBe("All Keys");
   expect(metrics()).toContain("02:17");
@@ -719,14 +757,21 @@ it.each(["Beginner", "Expert"])("lands on Intermediate despite saved %s practice
   expect(liveErrors()).toBe(0);
   expect(cap("t").matches(".pressed")).toBe(false);
   expect(cap("h").matches(".expected")).toBe(true);
+  toggleKeyboard();
+  expect(JSON.parse(localStorage.getItem("tp:settings")!)).toMatchObject({
+    ...JSON.parse(preferences), keyboard: false,
+  });
 });
 
 it("previews levels without changing the passage and keeps the chosen level for the visit", async () => {
   const original = text();
-  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(button("Difficulty").textContent).toBe("Easy");
   expect(button("30 seconds").getAttribute("aria-pressed")).toBe("true");
   click("Difficulty");
-  expect(button("Intermediate").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Easy").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Easy").textContent).toContain("Simple sentences with capitals, commas and periods.");
+  act(() => button("Beginner").dispatchEvent(new MouseEvent("pointerover", { bubbles: true })));
+  expect(document.querySelector(".level-example span")?.textContent).toMatch(/^[a-z ]+$/);
   act(() => button("Expert").focus());
   expect(document.querySelector(".level-example")?.textContent).toContain("Expert");
   expect(text()).toBe(original);
@@ -747,6 +792,11 @@ it("previews levels without changing the passage and keeps the chosen level for 
   expect(text()).toBe(shuffled);
   expect(button("Difficulty").textContent).toBe("Expert");
   type([shuffled[0]]);
+  pointer();
+  click("Pause");
+  click("Resume");
+  expect(button("Difficulty").textContent).toBe("Expert");
+  expect(cursor()).toBe(1);
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   click("Difficulty");
   click("Beginner");
@@ -756,7 +806,7 @@ it("previews levels without changing the passage and keeps the chosen level for 
   expect(cursor()).toBe(1);
   expect(button("Difficulty").textContent).toBe("Expert");
   await reload();
-  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(button("Difficulty").textContent).toBe("Easy");
   expect(cursor()).toBe(0);
 });
 
@@ -769,7 +819,7 @@ async function reloadSavedExercise() {
   click("Save current settings");
   click("Close");
   await reload();
-  expect(button("Difficulty").textContent).toBe("Intermediate");
+  expect(button("Difficulty").textContent).toBe("Easy");
   expect(button("Content").textContent).toBe("Common Words");
   expect(button("Keys").textContent).toBe("All Keys");
   expect(localStorage.getItem("tp:practice")).toBe(stored);
@@ -847,6 +897,117 @@ function checkAppearanceDefaults() {
   expect(copy.dataset.caret).toBe("Bar");
   expect(document.querySelector<HTMLElement>("main")!.style.getPropertyValue("--dim")).toBe("0");
 }
+
+const oldBook = {
+  font: "Serif", size: 25, line: 1.85, letter: 0, word: 0,
+  width: "Comfortable", gap: 18, weight: 400,
+};
+
+it.each([
+  { reading: oldBook },
+  { font: "Consolas", size: 30, responsiveSize: true, line: 172, reading: oldBook },
+  { font: "Consolas", size: 30, responsiveSize: true, line: 172,
+    reading: { ...oldBook, preset: "Reading", responsive: false } },
+  { font: "Serif", size: 25, responsiveSize: false, line: 185, letter: 0, word: 0,
+    reading: { preset: "Custom", width: "Comfortable", custom: oldBook } },
+])("keeps the Practice defaults when loading old Pages settings %#", async (legacy) => {
+  const stored = JSON.stringify({ ...legacy, volume: 23 });
+  localStorage.setItem("tp:settings", stored);
+  await reload();
+  checkAppearanceDefaults();
+  expect(localStorage.getItem("tp:settings")).toBe(stored);
+  await openPages();
+  const reader = document.querySelector<HTMLElement>(".pg-reader")!;
+  expect(reader.style.fontFamily).toContain("Consolas");
+  expect(reader.style.fontSize).toBe("");
+  expect(reader.style.lineHeight).toBe("1.72");
+  click("Toggle keyboard");
+  expect(JSON.parse(localStorage.getItem("tp:settings")!)).toMatchObject({
+    font: "Consolas", responsiveSize: true, line: 172, volume: 23,
+  });
+  await reload();
+  checkAppearanceDefaults();
+});
+
+it("preserves an explicit Reading preset across reloads and Auto Adjust changes", async () => {
+  await openPages();
+  click("Reading settings");
+  click("Reading");
+  click("Close");
+  await reload();
+  const copy = document.querySelector<HTMLElement>(".copy")!;
+  expect(copy.style.fontFamily).toContain("Georgia");
+  expect(copy.style.fontSize).toBe("25px");
+  click("Settings");
+  click("Appearance");
+  act(() => preference("Automatic text size").click());
+  expect(copy.style.fontFamily).toContain("Georgia");
+  expect(copy.style.fontSize).toBe("");
+  click("Advanced");
+  click("Reset practice settings");
+  click("Close");
+  checkAppearanceDefaults();
+  await reload();
+  checkAppearanceDefaults();
+});
+
+it("shares manual typography in both directions and restores Auto Adjust from Pages", async () => {
+  click("Settings");
+  click("Appearance");
+  act(() => preference("Automatic text size").click());
+  for (const [label, value] of Object.entries({
+    "Text size": 35, "Line spacing": 168, "Letter spacing": 1.25, "Word spacing": 7,
+  })) {
+    const input = preference(label);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  click("Close");
+  await openPages();
+  const reader = document.querySelector<HTMLElement>(".pg-reader")!;
+  expect(reader.style.fontSize).toBe("35px");
+  expect(reader.style.lineHeight).toBe("1.68");
+  expect(reader.style.letterSpacing).toBe("1.25px");
+  expect(reader.style.wordSpacing).toBe("7px");
+  click("Reading settings");
+  const select = (value: string) => selectValue(
+    [...document.querySelectorAll("dialog select")].find((s) => s.textContent?.includes(value))!,
+    value,
+  );
+  const auto = [...document.querySelectorAll("dialog label")].find(
+    (label) => label.textContent?.includes("Auto Adjust"),
+  )!.querySelector("input")!;
+  expect(auto.checked).toBe(false);
+  act(() => auto.click());
+  expect(reader.style.fontSize).toBe("");
+  act(() => auto.click());
+  expect(reader.style.fontSize).toBe("35px");
+  select("Verdana");
+  select("Underline");
+  click("Close");
+  click("Practice");
+  const check = () => {
+    const copy = document.querySelector<HTMLElement>(".training .copy")!;
+    expect(copy.style.fontFamily).toContain("Verdana");
+    expect(copy.dataset.caret).toBe("Underline");
+    expect(copy.style.fontSize).toBe("35px");
+    expect(copy.style.wordSpacing).toBe("7px");
+  };
+  check();
+  await reload();
+  check();
+  await openPages();
+  click("Reading settings");
+  click("Reset to Defaults");
+  click("Close");
+  expect(document.querySelector<HTMLElement>(".pg-reader")!.style.fontSize).toBe("");
+  click("Practice");
+  checkAppearanceDefaults();
+  await reload();
+  checkAppearanceDefaults();
+});
 
 it("uses automatic sizing and the appearance defaults on first load, refresh and practice reset", async () => {
   checkAppearanceDefaults();
@@ -2381,7 +2542,7 @@ it("keeps the active Pages clock and position when a saved profile contains lega
 it("shares navigation, theme, sound and volume across sections and reloads without resetting progress", async () => {
   function checkHeader(section: string) {
     const nav = document.querySelector(".top-nav")!;
-    expect(nav.querySelector("strong")?.textContent).toBe("TypingPRo");
+    expect(nav.querySelector("strong")?.textContent).toBe("hillType");
     expect(
       [...nav.querySelectorAll("button")].map((b) => {
         const name = b.getAttribute("aria-label") ?? b.textContent;

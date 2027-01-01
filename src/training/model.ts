@@ -60,7 +60,7 @@ export type Setup = {
 };
 export const standard: Setup = {
   content: "Common Words",
-  difficulty: "Intermediate",
+  difficulty: "Easy",
   rules: defaultRules,
   pangram: 0,
   sequence: true,

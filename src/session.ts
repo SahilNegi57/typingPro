@@ -1,6 +1,7 @@
-import { passage, timeBlock, type KeyDrill } from "./practice";
+import { passage, timeBlock, type KeyDrill } from "./engine/drills";
 import type { Hit } from "./Report";
 import { collectRhythm, speed } from "./results/metrics";
+import { DrawHistory } from "./training/history";
 import { generator, quoteSource } from "./training/generate";
 import { rounds, standard, type Setup } from "./training/model";
 
@@ -52,6 +53,37 @@ export type PassageView = {
   offset: number;
 };
 
+// Older input is needed for arbitrary Backspace. Pack completed pages into
+// strings instead of retaining one array slot per character for the session.
+const pageSize = 512;
+class TypedHistory {
+  private readonly pages: string[] = [];
+  private active: string[] = [];
+
+  get length() { return this.pages.length * pageSize + this.active.length; }
+  get last() { return this.active.at(-1) ?? this.pages.at(-1)?.at(-1); }
+
+  push(key: string) {
+    if (this.active.length === pageSize) {
+      this.pages.push(this.active.join(""));
+      this.active.length = 0;
+    }
+    this.active.push(key);
+  }
+
+  pop() {
+    if (!this.active.length) this.active = this.pages.pop()?.split("") ?? [];
+    return this.active.pop();
+  }
+
+  from(offset: number) {
+    const local = offset - this.pages.length * pageSize;
+    if (local >= 0) return this.active.slice(local).join("");
+    const start = Math.floor(offset / pageSize);
+    return this.pages.slice(start).join("").slice(offset % pageSize) + this.active.join("");
+  }
+}
+
 // Keep generated blocks for exact restart and backtracking. Only inspect the
 // current block and its neighbours while typing, regardless of session length.
 export class Session {
@@ -59,6 +91,7 @@ export class Session {
   readonly missed = new Set<string>();
   readonly capitals = { total: 0, bad: 0 };
   readonly setup: Setup;
+  private readonly draws: DrawHistory;
   private readonly stream: (count: number) => string;
   private readonly roundLimit: number;
   get round() {
@@ -80,7 +113,7 @@ export class Session {
   private readonly durationMs: number | null;
   private block = 0;
   private position = 0;
-  private typed: string[] = [];
+  private readonly typed = new TypedHistory();
   private last = 0;
   private correct = 0;
   private errors = 0;
@@ -104,11 +137,15 @@ export class Session {
         : rounds(this.setup.content)
           ? config.count
           : 1;
+    const continuing = previous && previous.setup.content === this.setup.content &&
+      previous.setup.difficulty === this.setup.difficulty;
+    this.draws = new DrawHistory(continuing ? previous.draws : undefined);
     this.stream = generator(
       this.setup,
       config.mode === "Keys" ? config.drill : undefined,
       Math.random,
-      previous?.blocks[0],
+      restart ? "" : previous?.blocks[0]?.slice(0, 200),
+      this.draws,
     );
     this.durationMs =
       "seconds" in config && config.seconds !== null
@@ -118,7 +155,7 @@ export class Session {
       restart && previous
         ? previous.blocks.slice()
         : [this.generate(previous?.blocks[0])];
-    if (restart && previous && rounds(this.setup.content))
+    if (restart && previous && this.setup.content === "Pangrams" && this.setup.pangram >= 0)
       for (const _ of this.blocks) this.stream(1);
     if (this.blocks.length === 1 && this.roundLimit > 1) this.extend();
   }
@@ -131,18 +168,6 @@ export class Session {
       : "count" in this.config
         ? this.config.count
         : 50;
-    if (
-      !previous &&
-      this.config.mode === "Time" &&
-      this.setup.content === "Common Words" &&
-      this.setup.difficulty === "Beginner"
-    ) {
-      // Keep the familiar opening, then draw unique short words.
-      const words = this.stream(count)
-        .split(" ")
-        .filter((w) => w !== "the" && w !== "lake");
-      return ["the", "lake", ...words].slice(0, count).join(" ");
-    }
     return this.stream(count);
   }
   private extend() {
@@ -169,7 +194,7 @@ export class Session {
     const offset = this.typed.length - cursor + cut;
     return {
       text: context.slice(cut, cursor + 240),
-      typed: this.typed.slice(offset).join(""),
+      typed: this.typed.from(offset),
       offset,
     };
   }
@@ -242,7 +267,7 @@ export class Session {
         }
         if (
           removed !== " " &&
-          (!this.typed.length || this.typed.at(-1) === " ")
+          (!this.typed.length || this.typed.last === " ")
         )
           this.groups--;
       }
@@ -270,7 +295,7 @@ export class Session {
       this.errors++;
       return false;
     }
-    if (key !== " " && (!this.typed.length || this.typed.at(-1) === " "))
+    if (key !== " " && (!this.typed.length || this.typed.last === " "))
       this.groups++;
     this.typed.push(key);
     if (ok) this.correct++;
