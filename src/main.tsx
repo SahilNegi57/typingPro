@@ -59,6 +59,9 @@ function useAction<Args extends unknown[]>(action: (...args: Args) => void) {
   return state(() => (...args: Args) => latest.current(...args))[0];
 }
 
+// Restore the static homepage title when leaving a workspace.
+const homepageTitle = document.title;
+
 function App() {
   const [modeTab, setTab] = state<"Practice" | "Pages" | "Study">(
     () => !__STUDY_ENABLED__ && isStudyLink() ? "Study" : "Practice",
@@ -68,7 +71,8 @@ function App() {
   const [visited, visit] = state(false);
   const [progress, navigate] = state(false);
   useLayoutEffect(() => {
-    document.title = "hillType — " + (progress ? "Progress" : modeTab);
+    const workspace = progress ? "Progress" : modeTab;
+    document.title = workspace === "Practice" ? homepageTitle : "hillType — " + workspace;
   }, [modeTab, progress]);
   const {
     p,

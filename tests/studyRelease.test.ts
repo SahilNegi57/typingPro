@@ -14,6 +14,7 @@ beforeAll(async () => {
   localStorage.setItem("study", "existing data");
   sessionStorage.setItem("studyDocument", "original");
   history.replaceState({ document: "old" }, "", "/?mode=study#/study/document/1");
+  document.title = "hillType – Free Typing Test & Typing Practice";
   document.body.innerHTML = '<div id="root"></div>';
   await act(async () => { await import("../src/main"); });
 });
@@ -21,6 +22,7 @@ afterAll(() => vi.unstubAllGlobals());
 
 it("routes public document links to a keyboard-accessible notice without touching saved data", async () => {
   const notice = () => {
+    expect(document.title).toBe("hillType — Study");
     expect(document.querySelector(".top-nav [aria-current] .soon-badge")?.textContent).toBe("Soon");
     expect(document.activeElement?.textContent).toBe("Study Mode");
     expect(document.querySelector(".study-notice")?.textContent).toContain("Coming Soon");
@@ -29,6 +31,7 @@ it("routes public document links to a keyboard-accessible notice without touchin
   notice();
   await act(async () => document.querySelector<HTMLButtonElement>(".study-notice button")!.click());
   expect(isStudyLink()).toBe(false);
+  expect(document.title).toBe("hillType – Free Typing Test & Typing Practice");
   expect(document.querySelector(".training .copy")).toBeTruthy();
   await act(async () => document.querySelector(".soon-badge")!.closest("button")!.click());
   notice();

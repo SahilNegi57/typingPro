@@ -260,6 +260,7 @@ export const Passage = memo(function Passage({
       data-rejected={view.rejected || undefined}
       tabIndex={0}
       className={"copy" + (centered ? " centered-lines" : "")}
+      role="region"
       aria-label="Typing passage"
       aria-description="Press Escape to leave the typing area. Shift+Tab moves to the previous control."
       aria-keyshortcuts={
