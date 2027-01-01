@@ -898,6 +898,117 @@ function checkAppearanceDefaults() {
   expect(document.querySelector<HTMLElement>("main")!.style.getPropertyValue("--dim")).toBe("0");
 }
 
+const oldBook = {
+  font: "Serif", size: 25, line: 1.85, letter: 0, word: 0,
+  width: "Comfortable", gap: 18, weight: 400,
+};
+
+it.each([
+  { reading: oldBook },
+  { font: "Consolas", size: 30, responsiveSize: true, line: 172, reading: oldBook },
+  { font: "Consolas", size: 30, responsiveSize: true, line: 172,
+    reading: { ...oldBook, preset: "Reading", responsive: false } },
+  { font: "Serif", size: 25, responsiveSize: false, line: 185, letter: 0, word: 0,
+    reading: { preset: "Custom", width: "Comfortable", custom: oldBook } },
+])("keeps the Practice defaults when loading old Pages settings %#", async (legacy) => {
+  const stored = JSON.stringify({ ...legacy, volume: 23 });
+  localStorage.setItem("tp:settings", stored);
+  await reload();
+  checkAppearanceDefaults();
+  expect(localStorage.getItem("tp:settings")).toBe(stored);
+  await openPages();
+  const reader = document.querySelector<HTMLElement>(".pg-reader")!;
+  expect(reader.style.fontFamily).toContain("Consolas");
+  expect(reader.style.fontSize).toBe("");
+  expect(reader.style.lineHeight).toBe("1.72");
+  click("Toggle keyboard");
+  expect(JSON.parse(localStorage.getItem("tp:settings")!)).toMatchObject({
+    font: "Consolas", responsiveSize: true, line: 172, volume: 23,
+  });
+  await reload();
+  checkAppearanceDefaults();
+});
+
+it("preserves an explicit Reading preset across reloads and Auto Adjust changes", async () => {
+  await openPages();
+  click("Reading settings");
+  click("Reading");
+  click("Close");
+  await reload();
+  const copy = document.querySelector<HTMLElement>(".copy")!;
+  expect(copy.style.fontFamily).toContain("Georgia");
+  expect(copy.style.fontSize).toBe("25px");
+  click("Settings");
+  click("Appearance");
+  act(() => preference("Automatic text size").click());
+  expect(copy.style.fontFamily).toContain("Georgia");
+  expect(copy.style.fontSize).toBe("");
+  click("Advanced");
+  click("Reset practice settings");
+  click("Close");
+  checkAppearanceDefaults();
+  await reload();
+  checkAppearanceDefaults();
+});
+
+it("shares manual typography in both directions and restores Auto Adjust from Pages", async () => {
+  click("Settings");
+  click("Appearance");
+  act(() => preference("Automatic text size").click());
+  for (const [label, value] of Object.entries({
+    "Text size": 35, "Line spacing": 168, "Letter spacing": 1.25, "Word spacing": 7,
+  })) {
+    const input = preference(label);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  click("Close");
+  await openPages();
+  const reader = document.querySelector<HTMLElement>(".pg-reader")!;
+  expect(reader.style.fontSize).toBe("35px");
+  expect(reader.style.lineHeight).toBe("1.68");
+  expect(reader.style.letterSpacing).toBe("1.25px");
+  expect(reader.style.wordSpacing).toBe("7px");
+  click("Reading settings");
+  const select = (value: string) => selectValue(
+    [...document.querySelectorAll("dialog select")].find((s) => s.textContent?.includes(value))!,
+    value,
+  );
+  const auto = [...document.querySelectorAll("dialog label")].find(
+    (label) => label.textContent?.includes("Auto Adjust"),
+  )!.querySelector("input")!;
+  expect(auto.checked).toBe(false);
+  act(() => auto.click());
+  expect(reader.style.fontSize).toBe("");
+  act(() => auto.click());
+  expect(reader.style.fontSize).toBe("35px");
+  select("Verdana");
+  select("Underline");
+  click("Close");
+  click("Practice");
+  const check = () => {
+    const copy = document.querySelector<HTMLElement>(".training .copy")!;
+    expect(copy.style.fontFamily).toContain("Verdana");
+    expect(copy.dataset.caret).toBe("Underline");
+    expect(copy.style.fontSize).toBe("35px");
+    expect(copy.style.wordSpacing).toBe("7px");
+  };
+  check();
+  await reload();
+  check();
+  await openPages();
+  click("Reading settings");
+  click("Reset to Defaults");
+  click("Close");
+  expect(document.querySelector<HTMLElement>(".pg-reader")!.style.fontSize).toBe("");
+  click("Practice");
+  checkAppearanceDefaults();
+  await reload();
+  checkAppearanceDefaults();
+});
+
 it("uses automatic sizing and the appearance defaults on first load, refresh and practice reset", async () => {
   checkAppearanceDefaults();
   await reload();
@@ -2431,7 +2542,7 @@ it("keeps the active Pages clock and position when a saved profile contains lega
 it("shares navigation, theme, sound and volume across sections and reloads without resetting progress", async () => {
   function checkHeader(section: string) {
     const nav = document.querySelector(".top-nav")!;
-    expect(nav.querySelector("strong")?.textContent).toBe("TypingPRo");
+    expect(nav.querySelector("strong")?.textContent).toBe("hillType");
     expect(
       [...nav.querySelectorAll("button")].map((b) => {
         const name = b.getAttribute("aria-label") ?? b.textContent;

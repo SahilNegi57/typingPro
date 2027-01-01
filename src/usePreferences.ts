@@ -1,3 +1,4 @@
+import { fonts, typographyDefaults } from "./typography";
 import { readingDefaults, settings as readingSettings } from "./pages/model";
 import { useState } from "react";
 import { alphabet, validKeys, type KeyDrill } from "./practice";
@@ -33,14 +34,10 @@ export const defaults = {
   errors: true,
   guidance: false,
   keycaps: "Classic",
-  font: "Consolas",
-  size: 30,
-  responsiveSize: true,
-  line: 172,
+  ...typographyDefaults,
   upcoming: "#d2e3eb",
   correct: "#7af6d2",
   wrong: "#ff9898",
-  caret: "Bar",
   background: "Theme",
   dim: 0,
   contrast: "Automatic",
@@ -64,8 +61,31 @@ function settings(value: unknown) {
     typeof x === "string" && /^#[\da-f]{6}$/i.test(x) ? x : fallback;
   // Old builds used a Silent profile. Keep the other stored values intact.
   const legacySilent = v.sound === "Silent";
-  // Profiles from before automatic sizing stored only a fixed pixel size.
-  const savedSize = number(v.size, 22, 52, 0);
+  // Practice owns all shared fields, including values equal to its defaults.
+  // Only a Pages-only profile can supply missing manual preferences.
+  const reading = record(v.reading) ? v.reading : {};
+  const pagesOnly = !("font" in v || "size" in v || "responsiveSize" in v ||
+    "line" in v || "letter" in v || "word" in v);
+  const old = pagesOnly && reading.preset !== "Typing" ? reading : {};
+
+  // Early Pages saved the book preset even without a user selection.
+  // The previous loader also copied it into shared settings on the next
+  // unrelated edit. Repair that exact signature once, leaving manual fonts
+  // and the user's saved Pages presets intact.
+  const book = old.font === "Serif" && (old.size == null || old.size === 25) &&
+    (old.line == null || old.line === 1.85) && !old.letter && !old.word;
+  const promoted = !v.sharedTypography && v.font === "Serif" &&
+    v.size === 25 && v.line === 185 && v.letter === 0 && v.word === 0 &&
+    (reading.preset === "Reading" || reading.preset === "Custom" ||
+      reading.width === "Comfortable");
+  const page = book ? {} : old;
+  const pageFont = page.font === "App font" ? "Courier New" :
+    page.font === "Monospace" ? "monospace" : page.font;
+  const pageLine = typeof page.line === "number" ? Math.round(page.line * 100) : 0;
+  const savedSize = number(v.size ?? page.size, 16, 52, 0);
+  const responsive = v.responsiveSize ?? page.responsive;
+  const spacing = (x: unknown, max: number) =>
+    typeof x === "number" && x >= 0 && x <= max ? x : 0;
   return {
     instructions: v.instructions !== false,
     confirmRestart: v.confirmRestart === true,
@@ -86,20 +106,20 @@ function settings(value: unknown) {
     errors: v.errors !== false,
     guidance: v.guidance === true,
     keycaps: choice(v.keycaps, ["Classic", "Slate", "Frost"], defaults.keycaps),
-    font: choice(
-      v.font,
-      ["Consolas", "Courier New", "monospace"],
-      defaults.font,
-    ),
-    responsiveSize:
-      typeof v.responsiveSize === "boolean"
-        ? v.responsiveSize
-        : !savedSize && defaults.responsiveSize,
-    line: number(v.line, 145, 210, defaults.line),
+    font: promoted ? defaults.font : choice(v.font ?? pageFont, Object.keys(fonts), defaults.font),
+    responsiveSize: promoted || (typeof responsive === "boolean" ? responsive : !savedSize),
+    size: promoted ? defaults.size : savedSize || defaults.size,
+    line: promoted ? defaults.line : number(v.line ?? pageLine, 120, 250, defaults.line),
+    letter: spacing(v.letter ?? page.letter, 5),
+    word: spacing(v.word ?? page.word, 16),
     upcoming: color(v.upcoming, defaults.upcoming),
     correct: color(v.correct, defaults.correct),
     wrong: color(v.wrong, defaults.wrong),
-    caret: choice(v.caret, ["Bar", "Underline", "Block"], defaults.caret),
+    caret: choice(
+      v.caret ?? old.caret,
+      ["Bar", "Underline", "Block"],
+      defaults.caret,
+    ),
     background: choice(
       v.background,
       ["Theme", "Lake", "Plain"],
@@ -117,7 +137,6 @@ function settings(value: unknown) {
     muted: typeof v.muted === "boolean" ? v.muted : legacySilent,
     feedback: choice(v.feedback, feedbackModes, defaults.feedback),
     volume: number(v.volume, 0, 100, 70),
-    size: savedSize || defaults.size,
     dim: number(v.dim, 0, 90, defaults.dim),
     contrast: choice(v.contrast, contrastLevels, defaults.contrast),
     keyboard: typeof v.keyboard === "boolean"
@@ -214,6 +233,13 @@ function landingPractice(): Practice {
   };
 }
 
+// Keep Pages layout and saved preset snapshots, without a second active
+// set of typography fields in settings or named profiles.
+function storedPreferences(p: typeof defaults) {
+  const { font, size, responsive, letter, word, line, caret, ...reading } = p.reading;
+  return { ...p, reading, sharedTypography: true };
+}
+
 // Hydration is read-only. Only explicit edits write settings, never cursor, hits or elapsed time.
 export function usePreferences() {
   const [p, update] = useState(() => settings(read("settings")));
@@ -236,7 +262,7 @@ export function usePreferences() {
   const [warning, warn] = useState(false);
   function set(next: typeof defaults) {
     update(next);
-    if (!save("settings", next)) warn(true);
+    if (!save("settings", storedPreferences(next))) warn(true);
   }
   function persist(next: Practice) {
     change(next);
@@ -274,7 +300,8 @@ export function usePreferences() {
       ...profiles.filter((v) => v.name !== name),
     ];
     setProfiles(next);
-    if (!save("profiles", next)) warn(true);
+    const saved = next.map((profile) => ({ ...profile, p: storedPreferences(profile.p) }));
+    if (!save("profiles", saved)) warn(true);
   }
   return {
     p,

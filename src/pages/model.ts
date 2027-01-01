@@ -1,3 +1,5 @@
+import { presetTypography, typographyDefaults } from "../typography";
+
 export const categories = [
   "General English",
   "Short Stories",
@@ -33,12 +35,7 @@ const book = {
 };
 const typing = {
   ...book,
-  responsive: true,
-  font: "Consolas",
-  size: 28,
-  letter: 0,
-  word: 5,
-  line: 1.9,
+  ...presetTypography(typographyDefaults),
   gap: 28,
   width: "Wide",
   spacesShown: "Current space only",
@@ -47,7 +44,6 @@ export const readingDefaults = {
   ...typing,
   preset: "Typing",
   custom: undefined as typeof book | undefined,
-  caret: "Bar",
   blink: true,
   opacity: 100,
   upcoming: 76,
@@ -73,7 +69,7 @@ export type Reading = typeof readingDefaults;
 export function selectPreset(r: Reading, preset: string): Reading {
   const values =
     preset === "Reading" ? book : preset === "Typing" ? typing : r.custom;
-  return { ...r, ...values, preset };
+  return { ...r, ...values, caret: r.caret, preset };
 }
 
 export function editReading(r: Reading, next: Reading): Reading {
@@ -122,7 +118,7 @@ export function settings(value: unknown): Reading {
     value && typeof value === "object" && "custom" in value
       ? value.custom
       : null;
-  const source = out.preset === "Custom" ? out : saved;
+  const source = out.preset === "Custom" && !saved ? out : saved;
   if (source && typeof source === "object") {
     const custom = { ...book };
     for (const k of Object.keys(book) as (keyof typeof book)[]) {
@@ -133,6 +129,8 @@ export function settings(value: unknown): Reading {
       )
         Object.assign(custom, { [k]: v });
     }
+    if (custom.font === "App font") custom.font = "Courier New";
+    if (custom.font === "Monospace") custom.font = "monospace";
     out.custom = custom;
   }
   return out;

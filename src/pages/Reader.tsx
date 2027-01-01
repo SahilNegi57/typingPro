@@ -7,15 +7,8 @@ import {
 } from "react";
 import type { PageSession } from "./engine";
 import type { Reading } from "./model";
-export const fonts: Record<string, string> = {
-  "App font": "Courier New, monospace",
-  Serif: "Georgia, serif",
-  "Sans-serif": "system-ui",
-  Monospace: "monospace",
-  Cambria: "Cambria,serif",
-  Verdana: "Verdana,sans-serif",
-  Consolas: "Consolas,monospace",
-};
+import { typographyStyle } from "../typography";
+import type { defaults } from "../usePreferences";
 const widths: Record<string, string> = {
   Narrow: "44ch",
   Comfortable: "55ch",
@@ -177,6 +170,7 @@ export function fadeDepth(
 
 export const Reader = memo(function Reader({
   rejected,
+  preferences,
   session,
   pos,
   r,
@@ -185,6 +179,7 @@ export const Reader = memo(function Reader({
   pos: number;
   rejected: boolean;
   r: Reading;
+  preferences: typeof defaults;
 }) {
   const all = r.spacesShown === "All spaces";
   const list = useMemo(() => chunks(session.chars), [session]);
@@ -264,7 +259,7 @@ export const Reader = memo(function Reader({
       cursor.style.transform = `translate(${x}px, ${offsetTop}px)`;
       cursor.style.width = offsetWidth + "px";
       cursor.style.height = offsetHeight + "px";
-      if (tip.current) {
+      if (tip.current && session.position === 0) {
         tip.current.style.left = x + "px";
         tip.current.style.top = offsetTop + "px";
       }
@@ -325,7 +320,7 @@ export const Reader = memo(function Reader({
   }, [session]);
   useLayoutEffect(() => {
     update.current();
-  }, [pos, r, session]);
+  }, [pos, r, session, preferences]);
   const fresh =
     !session.end && !session.finished && pos === 0 && !session.events.length;
   return (
@@ -339,7 +334,7 @@ export const Reader = memo(function Reader({
         r.blink ? "blink" : "",
         r.errors ? "errors" : "",
         r.breaks ? "breaks" : "",
-        r.caret,
+        preferences.caret,
         all
           ? "all-spaces"
           : r.spacesShown === "Current space only"
@@ -350,12 +345,8 @@ export const Reader = memo(function Reader({
       ].join(" ")}
       style={
         {
-          fontFamily: fonts[r.font],
-          fontSize: r.responsive ? `clamp(19px, 3.4vw, ${r.size}px)` : r.size,
+          ...typographyStyle(preferences),
           fontWeight: r.weight,
-          letterSpacing: r.responsive ? r.letter / r.size + "em" : r.letter,
-          wordSpacing: r.responsive ? r.word / r.size + "em" : r.word,
-          lineHeight: r.line,
           opacity: r.opacity / 100,
           "--spacing": r.gap + "px",
           "--upcoming": r.upcoming / 100,
@@ -383,7 +374,7 @@ export const Reader = memo(function Reader({
       <span
         ref={pointer}
         className="pg-pointer"
-        hidden={session.end || r.caret === "Block"}
+        hidden={session.end || preferences.caret === "Block"}
         aria-hidden
       />
       <span

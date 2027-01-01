@@ -1,4 +1,5 @@
-import { StudyMode } from "./study/StudyMode";
+import { StudyMode } from "#study-mode";
+import { isStudyLink, recordStudyVisit } from "./studyLinks";
 import { PagesMode } from "./pages/PagesMode";
 import { dismiss, usePanel } from "./modal";
 import { createRoot } from "react-dom/client";
@@ -59,11 +60,16 @@ function useAction<Args extends unknown[]>(action: (...args: Args) => void) {
 }
 
 function App() {
-  const [modeTab, setTab] = state<"Practice" | "Pages" | "Study">("Practice");
+  const [modeTab, setTab] = state<"Practice" | "Pages" | "Study">(
+    () => !__STUDY_ENABLED__ && isStudyLink() ? "Study" : "Practice",
+  );
   const pages = modeTab === "Pages";
   const study = modeTab === "Study";
   const [visited, visit] = state(false);
   const [progress, navigate] = state(false);
+  useLayoutEffect(() => {
+    document.title = "hillType — " + (progress ? "Progress" : modeTab);
+  }, [modeTab, progress]);
   const {
     p,
     set,
@@ -218,7 +224,7 @@ function App() {
   function reset(next: Exercise = config, restart = false) {
     if (next.mode === "Keys" && !validKeys(next.drill.keys)) return;
     if (next !== config) remember(next);
-    setTab("Practice");
+    switchTab("Practice");
     navigate(false);
     replaceSession(new Session(next, session, restart));
   }
@@ -236,8 +242,10 @@ function App() {
     window.scrollTo(0, 0);
   }
 
-  function switchTab(next: typeof modeTab) {
+  function switchTab(next: typeof modeTab, fromHistory = false) {
     if (next === modeTab) return;
+    if (!__STUDY_ENABLED__ && !fromHistory && (study || next === "Study"))
+      recordStudyVisit(modeTab, next);
     if (next !== "Practice") {
       if (session.events.length) setPaused(true);
       session.pause(performance.now());
@@ -246,6 +254,20 @@ function App() {
     setTab(next);
     window.scrollTo(0, 0);
   }
+
+  const followStudyLink = useAction(() => {
+    const requested = isStudyLink();
+    if (!requested && !study) return;
+    open("");
+    navigate(false);
+    const previous = history.state?.studyReturn === "Pages" ? "Pages" : "Practice";
+    switchTab(requested ? "Study" : previous, true);
+  });
+  useEffect(() => {
+    if (__STUDY_ENABLED__) return;
+    window.addEventListener("popstate", followStudyLink);
+    return () => window.removeEventListener("popstate", followStudyLink);
+  }, [followStudyLink]);
 
   function showProgress(show: boolean) {
     if (show) {
@@ -529,7 +551,7 @@ function App() {
                 >
                   <Mountain />
                   <span>
-                    Typing<span>PRo</span>
+                    hill<span>Type</span>
                   </span>
                 </button>
               </ResultHint>
@@ -719,7 +741,7 @@ function App() {
                     if (panel === "Difficulty")
                       trigger.current = document.querySelector<HTMLElement>(".training .copy");
                     remember(preview.config);
-                    setTab("Practice");
+                    switchTab("Practice");
                     navigate(false);
                     replaceSession(preview);
                   }

@@ -1,3 +1,20 @@
+@media (pointer: fine) {
+  .training.cursor-hidden .st-typing-input {
+    cursor: none;
+  }
+}
+.training.study.quiet .top-nav {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .training.study .typing-pointer {
+    transition: transform 55ms ease-out;
+  }
+  .training.study .passage-track.moving {
+    transition: transform 155ms ease-out;
+  }
+}
 main.training.study {
   grid-template-rows: auto 1fr;
   padding-bottom: max(4dvh, 32px);

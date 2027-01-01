@@ -44,7 +44,7 @@ export const TrainingHeader = memo(function TrainingHeader({
     <header className="top-nav" inert={inert}>
       <strong>
         <Mountain />
-        Typing<span>PRo</span>
+        hill<span>Type</span>
       </strong>
       <nav aria-label="Main navigation">
         <button
@@ -64,6 +64,7 @@ export const TrainingHeader = memo(function TrainingHeader({
           onClick={study}
         >
           Study
+          {!__STUDY_ENABLED__ && <span className="soon-badge">Soon</span>}
         </button>
         <button onClick={progress}>Progress</button>
       </nav>

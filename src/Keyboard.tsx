@@ -83,7 +83,7 @@ export function usePracticeKeys({
   preferences: { keyboard: boolean; feedback: Feedback };
   press: (key: string, physical?: boolean, repeat?: boolean) => boolean | undefined;
   escape: () => void;
-  again: () => void;
+  again: (event: KeyboardEvent) => void;
 }) {
   const reactive = preferences.keyboard && preferences.feedback !== "Learning";
   const [pressed, setPressed] = useState<Pressed>(empty);
@@ -158,7 +158,7 @@ export function usePracticeKeys({
         !event.repeat &&
         !(target instanceof HTMLButtonElement)
       )
-        again();
+        again(event);
       return;
     }
     if (

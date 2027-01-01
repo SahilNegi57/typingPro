@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
 // The inline PDF worker contains binary tables in a JS string. Represent
@@ -17,7 +18,28 @@ const inlineWorkerEscapes = {
     },
 };
 
-export default {
-    plugins: [inlineWorkerEscapes, viteSingleFile()],
-    base: '/typingPro/',
+// Fail the public build if a future import bypasses the Study entry point.
+const publicIsolation = {
+    name: 'public-study-isolation',
+    moduleParsed({ id }) {
+        if (/\/(src\/study|node_modules\/(pdfjs-dist|fflate))\//.test(id.replaceAll('\\', '/')))
+            this.error('Study dependency in public build: ' + id);
+    },
 };
+
+export default function config({ command, mode }) {
+    const internal = mode === 'study';
+    const studyEnabled = command === 'serve' || internal;
+    const entry = studyEnabled ? './src/study/StudyMode.tsx' : './src/StudyPreview.tsx';
+    return {
+        define: { __STUDY_ENABLED__: studyEnabled },
+        resolve: { alias: { '#study-mode': fileURLToPath(new URL(entry, import.meta.url)) } },
+        // Avoid a dev-server reload on the first PDF upload.
+        optimizeDeps: command === 'serve' ? {
+            include: ['react/jsx-dev-runtime', 'pdfjs-dist/build/pdf.worker.min.mjs'],
+        } : undefined,
+        plugins: [studyEnabled ? inlineWorkerEscapes : publicIsolation, viteSingleFile()],
+        build: { outDir: internal ? 'dist-study' : 'dist' },
+        base: '/typingPro/',
+    };
+}

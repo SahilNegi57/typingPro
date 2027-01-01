@@ -1,3 +1,4 @@
+import { fonts } from "../typography";
 import { useState } from "react";
 import { Keyboard, Play } from "lucide-react";
 import { Choice } from "./Choice";
@@ -49,6 +50,7 @@ export function PracticeSettings({
     min: number,
     max: number,
     suffix = "%",
+    step = 1,
   ) {
     return (
       <label>
@@ -57,6 +59,7 @@ export function PracticeSettings({
         <input
           type="range"
           aria-label={title}
+          step={step}
           min={min}
           max={max}
           value={p[key]}
@@ -167,14 +170,12 @@ export function PracticeSettings({
               </div>
             )}
             {!pages && menu("contrast", "Typing area contrast", contrastLevels)}
-            {menu("font", "Font family", [
-              "Consolas",
-              "Courier New",
-              "monospace",
-            ])}
+            {menu("font", "Font family", Object.keys(fonts))}
             {check("responsiveSize", "Automatic text size")}
-            {!p.responsiveSize && range("size", "Text size", 22, 52, "px")}
-            {range("line", "Line spacing", 145, 210)}
+            {!p.responsiveSize && range("size", "Text size", 16, 52, "px")}
+            {range("line", "Line spacing", 120, 250)}
+            {range("letter", "Letter spacing", 0, 5, "px", 0.25)}
+            {range("word", "Word spacing", 0, 16, "px")}
             {menu("caret", "Caret", ["Bar", "Underline", "Block"])}
             {(["upcoming", "correct", "wrong"] as const).map((key) => (
               <label key={key}>

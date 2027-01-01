@@ -1,7 +1,9 @@
+import { presetTypography, sharedTypography } from "../typography";
 import { Fold, KeyboardFold } from "../training/KeyboardFold";
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useReducer,
@@ -94,6 +96,8 @@ export function PagesMode({
   train,
 }: Props) {
   const shelf = useRef(empty());
+  const selection = useRef<ReadonlySet<string> | undefined>(undefined);
+  const advancedFrom = useRef<string | undefined>(undefined);
   const [s, replace] = useState(
     () => new PageSession(passages[0], p.reading, 60),
   );
@@ -106,6 +110,7 @@ export function PagesMode({
   useEffect(() => () => window.clearTimeout(inactivityTimer.current), []);
   const [, refresh] = useReducer((n) => n + 1, 0);
   const r = s.prefs;
+  const appearance = useMemo(() => ({ ...r, ...presetTypography(p) }), [r, p]);
   const locked = blocked || !!panel || !active || !ready;
   useLayoutEffect(() => {
     if (!locked && !result && document.activeElement === document.body)
@@ -142,6 +147,8 @@ export function PagesMode({
   }
   function install(next: PageSession) {
     window.clearTimeout(inactivityTimer.current);
+    // A second keydown can arrive before React commits the reader.
+    if (result) advancedFrom.current = s.id;
     replace(next);
     show(undefined);
     dialog("");
@@ -283,22 +290,33 @@ export function PagesMode({
   const virtualPress = useHandler((key: string) => press(key, false));
   const updateReading = useHandler(change);
   const { pressed, clear, modifiers } = usePracticeKeys({
-    active: active && !blocked && !result,
+    active: active && !blocked,
     pages: true,
     allowTab: s.expected === "\t",
-    blocked: locked || s.end || !!result,
+    blocked: locked || (s.end && !result),
     paused: s.paused,
     suspend: () => {
       if (!s.paused && s.events.length) pause();
     },
-    done: false,
+    done: !!result,
     preferences: p,
     press,
     escape: () => {
       if (locked || result) return;
       if (!s.paused && s.events.length) pause();
     },
-    again: () => {},
+    again: (event) => {
+      if (!result || event.shiftKey) return;
+      const control = "button, input, textarea, select, [contenteditable], " +
+        "[role=button], [role=combobox], [role=listbox], [role=menu]";
+      if (
+        document.querySelector('dialog[open], [aria-modal="true"]') ||
+        document.activeElement?.closest(control) ||
+        (event.target instanceof Element && event.target.closest(control))
+      ) return;
+      event.preventDefault();
+      another();
+    },
   });
   if (!active) return null;
   if (!ready)
@@ -308,7 +326,7 @@ export function PagesMode({
       </main>
     );
   const stats = s.stats(now());
-  function start(passage: Passage, resume: boolean) {
+  function start(passage: Passage, resume: boolean, matches?: ReadonlySet<string>) {
     if (!s.finished) persist(s);
     const bookmark = shelf.current.bookmarks[passage.id];
     if (!resume && bookmark && (bookmark.events.length || bookmark.startAt)) {
@@ -327,6 +345,7 @@ export function PagesMode({
           : new PageSession(passage, r, s.limit);
       if (!resume) delete shelf.current.activity[passage.id];
       if (next.prefs !== r) set({ ...p, reading: next.prefs });
+      selection.current = matches;
       install(next);
     } catch {
       warn("Could not resume this passage. Choose Restart to begin again.");
@@ -354,13 +373,9 @@ export function PagesMode({
     const keyboardDefaults = next === readingDefaults
       ? { keyboard: defaults.keyboard, feedback: defaults.feedback }
       : {};
-    set({ ...p, reading: next, ...keyboardDefaults });
+    set({ ...p, ...sharedTypography(next), reading: next, ...keyboardDefaults });
   }
   function another() {
-    const next = randomPassage(
-      passages.filter((a) => a.id !== s.passage.id),
-      shelf.current.recent,
-    );
     if (s.limit === "Unlimited" && s.end && !s.finished) {
       const available = passages.filter(
         (a) => !shelf.current.bookmarks[a.id] && a.id !== s.passage.id,
@@ -371,7 +386,27 @@ export function PagesMode({
       }
       delete shelf.current.bookmarks[s.passage.id];
       install(s.next(randomPassage(available, shelf.current.recent), now()));
-    } else start(next, true);
+      return;
+    }
+    if (result && advancedFrom.current === s.id) return;
+    const matches = result ? selection.current : undefined;
+    const { bookmarks, recent } = shelf.current;
+    const eligible = (matches ? library : passages).filter(item => {
+      if (item.id === s.passage.id || (matches && !matches.has(item.id))) return false;
+      if (!result) return true;
+      // Leave unfinished attempts for explicit Resume. Only a compatible
+      // continuation position can be used with the current typing rules.
+      const saved = bookmarks[item.id];
+      if (saved && (saved.events.length || different(saved.prefs, r))) return false;
+      return !!normalize(item.content, r);
+    });
+    const next = eligible.length ? randomPassage(eligible, recent) : s.passage;
+    const continuation = bookmarks[next.id];
+    if (result && continuation) {
+      install(new PageSession(next, r, s.limit, continuation.startAt));
+      return;
+    }
+    start(next, true, matches);
   }
   function editText(original?: Passage) {
     edit(original);
@@ -397,6 +432,7 @@ export function PagesMode({
         ? PageSession.restore(item, old)
         : new PageSession(item, next, s.limit);
     fresh.prefs = next;
+    selection.current = undefined;
     set({ ...p, reading: next });
     install(fresh);
   }
@@ -527,7 +563,7 @@ export function PagesMode({
           targeted={train}
           train={() => train(result.weak)}
           again={another}
-          restart={() => start(s.passage, false)}
+          restart={() => start(s.passage, false, selection.current)}
           resume={
             !s.end
               ? () =>
@@ -557,7 +593,7 @@ export function PagesMode({
             <button
               title="Restart passage"
               aria-label="Restart"
-              onClick={() => start(s.passage, false)}
+              onClick={() => start(s.passage, false, selection.current)}
             >
               <RotateCcw />
             </button>
@@ -708,6 +744,7 @@ export function PagesMode({
           </Fold>
           {s.paused && !s.end && started && <PauseHint />}
           <Reader
+            preferences={p}
             session={s}
             pos={s.position}
             r={r}
@@ -744,7 +781,7 @@ export function PagesMode({
                   <button
                     className="restart"
                     title="Restart passage"
-                    onClick={() => start(s.passage, false)}
+                    onClick={() => start(s.passage, false, selection.current)}
                   >
                     <RotateCcw />
                     Restart
@@ -774,7 +811,7 @@ export function PagesMode({
           close={() => dialog("")}
         >
           <ReadingSettings
-            r={r}
+            r={appearance}
             change={updateReading}
             keyboard={panel === "Reading settings" && (
               <>

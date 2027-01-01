@@ -191,7 +191,7 @@ export function parseBackup(text: string): History {
     !Array.isArray(data.legacy) ||
     !data.legacy.every(label)
   )
-    throw Error("Select a valid TypingPRo history backup.");
+    throw Error("Select a valid hillType history backup.");
   const reports = entries(data.reports, true);
   if (
     reports.some(
