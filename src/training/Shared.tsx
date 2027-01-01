@@ -40,12 +40,15 @@ export const TrainingHeader = memo(function TrainingHeader({
   const hint = (text: string) =>
     current === "Practice" ? { "data-tip": text } : { title: text };
   const Icon = p.muted ? VolumeX : p.volume < 45 ? Volume1 : Volume2;
+  const brand = (
+    <strong>
+      <Mountain aria-hidden="true" />
+      hill<span>Type</span>
+    </strong>
+  );
   return (
     <header className="top-nav" inert={inert}>
-      <strong>
-        <Mountain />
-        hill<span>Type</span>
-      </strong>
+      {current === "Practice" ? <h1 aria-label="hillType typing practice">{brand}</h1> : brand}
       <nav aria-label="Main navigation">
         <button
           aria-current={current === "Practice" ? "page" : undefined}

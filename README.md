@@ -22,6 +22,18 @@ output directory selection separate. The [Pages workflow](.github/workflows/depl
 runs on pushes to `main` and manual dispatch. It builds with `npm run build`
 and uploads only `dist/`. Keep `dist-study/` private.
 
+## Public search and sharing
+
+The homepage is the only public document. Vite copies the sitemap, mountain
+favicon and social preview from `public/` into the build. Publish the entire
+`dist/` directory. For offline practice, the HTML file alone is sufficient.
+
+When moving to a custom domain, replace the absolute homepage URL (including
+the trailing slash) throughout `index.html` and `public/sitemap.xml`. Match the
+hosting path in Vite's `base` setting. The single-file plugin makes the built
+favicon link relative. Verify the new Search Console property and submit its
+sitemap after publishing. Keep existing verification tags for active owners.
+
 ## Application structure
 
 - src/main.tsx connects the practice screens, settings and history.

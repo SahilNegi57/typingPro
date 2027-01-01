@@ -78,6 +78,10 @@ main.training {
   gap: 8px;
   animation: none;
 }
+.top-nav > h1 {
+  margin: 0;
+  font: inherit;
+}
 .top-nav strong,
 .top-nav nav,
 .top-nav .tools,
@@ -219,7 +223,7 @@ main.training {
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.training, .pg) .top-nav,
-  .training:not(.study) .top-nav > :is(strong, nav, .tools),
+  .training:not(.study) .top-nav > :is(h1, strong, nav, .tools),
   .training :is(.practice-bar, .metrics, .minimal-progress, .type-hint),
   .pg .pg-head {
     transition: opacity 200ms ease;
@@ -1742,7 +1746,7 @@ input[role="switch"]:checked::before {
 }
 
 /* Practice keeps the same three grid tracks when controls fade. */
-.training.quiet:not(.study) .top-nav > strong {
+.training.quiet:not(.study) .top-nav > :is(h1, strong) {
   opacity: .35;
 }
 .training .practice-toolbar,
