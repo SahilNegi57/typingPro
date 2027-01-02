@@ -1304,3 +1304,58 @@ main.pg:not(.results-page) .pg-reader {
       transform 200ms ease;
   }
 }
+
+.pg-dialog[aria-label="Paste text"] {
+  --available: var(--visible-height, 100dvh);
+  top: var(--visible-top, 0px);
+  bottom: calc(100dvh - var(--available) - var(--visible-top, 0px));
+  max-height: min(94dvh, calc(var(--available) - 16px));
+  overflow: hidden;
+}
+.pg-dialog[aria-label="Paste text"] .pg-body,
+.pg-editor {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.pg-fields-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 14px clamp(12px, 3vw, 22px);
+}
+.pg-dialog .pg-editor textarea {
+  display: block;
+  height: clamp(120px, calc(var(--available) - 410px), 38dvh);
+  margin: 10px 0;
+  resize: vertical;
+}
+.pg-editor details {
+  margin-top: 10px;
+}
+.pg-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 6px;
+}
+.pg-editor p {
+  margin: 8px 0 4px;
+}
+.pg-editor .pg-end {
+  flex: none;
+  margin: 0;
+  padding: 10px clamp(12px, 3vw, 22px);
+  border-top: 1px solid var(--rule);
+}
+@media (max-width: 600px) {
+  .pg-dialog .pg-editor :is(input.pg-title, textarea) {
+    font-size: 16px;
+  }
+}
+.pg .result-actions [aria-keyshortcuts="Enter"]::after {
+  content: "Enter ↵";
+  font-size: 0.78em;
+  font-weight: 400;
+  opacity: 0.75;
+}

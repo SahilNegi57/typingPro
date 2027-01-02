@@ -296,3 +296,51 @@ it("limits the reader fade to the space below the active line and tapers at the 
   expect(fadeDepth(500, 40, 200, 500)).toBe(0);
   expect(fadeDepth(500, 40, 200, 220)).toBe(0);
 });
+
+it("keeps complete, distinct offline targets across the editorial lengths", () => {
+  const lengths = passages.map(p => words(p.content));
+  for (const [min, max] of [[150, 250], [300, 500], [600, 1000], [1200, 2000]]) {
+    expect(lengths.filter(n => n >= min && n <= max).length).toBeGreaterThanOrEqual(2);
+  }
+  expect(new Set(passages.map(p => normalize(p.content, prefs))).size).toBe(passages.length);
+  for (const p of passages.slice(35)) {
+    expect(categories).toContain(p.category);
+    expect(p.content).toMatch(/[.!?]"?$/);
+    expect(p.content).toBe(normalize(p.content, prefs));
+  }
+});
+
+it("exhausts a small pool before revisiting the least recent item", () => {
+  const pool = passages.slice(0, 3);
+  const [a, b, c] = pool.map(p => p.id);
+  expect(randomPassage(pool, [a, b]).id).toBe(c);
+  expect(randomPassage(pool, [c, a, b]).id).toBe(b);
+  expect(randomPassage(pool.slice(0, 1), [a]).id).toBe(a);
+});
+
+it("keeps a restored bookmark independent as the live session crosses a paragraph twice", () => {
+  const first = new PageSession(custom, prefs, 60);
+  first.type("A", 0);
+  first.type("!", 1);
+  first.type("Enter", 2);
+  const saved = first.snapshot(3);
+  const next = PageSession.restore(custom, saved);
+  next.type("Backspace", 10);
+  expect(next.expected).toBe("Enter");
+  next.type("Enter", 11);
+  next.type("B", 12);
+  expect(next.position).toBe(4);
+  expect(saved.events).toHaveLength(3);
+  expect(saved.deleted).toEqual([]);
+  expect(PageSession.restore(custom, saved).position).toBe(3);
+});
+
+it("preserves the last word and selected punctuation across a large paste", () => {
+  const raw = "“It's”\t—  one\r\n\r\n" + "two ".repeat(9996) + "z".repeat(600);
+  const target = normalize(raw, prefs);
+  expect(words(target)).toBe(10000);
+  expect(target.startsWith("\"It's\" - one\n")).toBe(true);
+  expect(target.endsWith("z".repeat(600))).toBe(true);
+  expect(normalize(raw, { ...prefs, quotes: false, dashes: false, lines: false,
+    spaces: false, whitespace: false })).toBe(raw.replaceAll("\r\n", "\n"));
+});

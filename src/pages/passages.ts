@@ -409,4 +409,208 @@ Six months later I returned to the entry. My estimate of travelling time was rem
 The additional bench, meanwhile, had acquired a purpose I had never considered. A neighbouring craft worker rented it on two mornings a week, bringing a useful collection of tools and a willingness to share the cost of deliveries. This arrangement accounted for much of the financial success of the move.
 Without the original record, I suspect I would have credited myself with anticipating the arrangement. Reading my own predictions made it possible to distinguish the parts of my reasoning that had proved dependable from the advantages that had emerged by chance. When the next opportunity to expand appeared, I asked several customers about their journeys before I even arranged to see the building.`,
   ),
+  page(
+    "red-bag",
+    "The Red Bag",
+    7,
+    0,
+    `My aunt travels with one red bag. It is small enough to fit under a seat, and the handles are long enough to go over her shoulder. She has carried it on every trip we have taken together.
+Last spring we went to see my cousins by the sea. I had a large case with wheels. At the foot of the station steps, my aunt offered to take one end. We climbed the stairs together, a step at a time.
+On the train I asked how she chose what to pack. She opened the bag and let me look inside. There was a clean shirt, a pair of dark trousers, a little box of soap and a book. I could see a row of socks along the bottom.
+"Where is your coat?" I asked.
+She pointed to the coat I was sitting on.
+I had a coat in my case and a jacket on my lap. I folded the jacket and put it away.
+At the end of the week I put all the clothes I had worn on one bed and the rest on the other. The second pile was much bigger. I could have left half my things at home.
+I still take a large case when we go to the coast. On the way out it holds two small bags and a lot of air. On the way back there is just enough room for the jars of plum jam my cousins make in their garden kitchen.`,
+  ),
+  page(
+    "paper-birds",
+    "A Lesson in Folding",
+    8,
+    0,
+    `On my first day at the club, I sat beside a boy who could make a bird from a square of paper. He made three while I was still trying to get the corners of my square to meet.
+"Slow down," I said. He put his hands under the table.
+That was even worse. Now I had no idea what to do next.
+Our teacher came over with a sheet of paper that was blue on one side and white on the other. She gave it to the boy and asked him to make another bird. Each time he made a fold, she asked him to stop and tell me which colour he could see.
+Soon I had a little white boat with a blue sail. So did he. We turned our boats over and pulled the ends apart. Two wide wings rose from the middle. I bent one end down to make a head.
+The next week a girl asked me to show her how to make a bird. I got two sheets of coloured paper from the box. Then I remembered the hard part.
+She sat opposite me. Her left hand was on the same side as my right.
+"Would you like to sit on this side of the table?" I asked.
+She came round and sat next to me. Now when I turned my paper to the left, she could turn hers the same way. We put our birds on the window sill to watch the rain.`,
+  ),
+  page(
+    "chair-round",
+    "One More Chair",
+    9,
+    0,
+    `There are six chairs in the yard behind our house. Five are green and one is yellow. They used to stand in a neat row against the wall, facing the afternoon sun.
+My father likes to sit out there after work. He reads the paper and drinks a cup of tea. Sometimes a friend comes by and sits down too. They can spend an hour together without saying much.
+When my sister came home with her new baby, we moved the chairs into a circle. That way we could all see the baby on the rug. We spent most of the summer out there, passing cups of tea and taking turns to hold him.
+In October my sister went back to her own house. The rug went with her. The chairs stayed in a circle.
+One evening I found my father in the yellow chair with his paper on his knee. Three boys from the street were sitting across from him. One had a football under his arm. They were talking about the empty lot at the end of the road.
+The boys wanted a place to play. My father knew the woman who owned the land. He went inside to call her.
+While we waited, the smallest boy drew a plan in the dust with his finger. He left a space for the old apple tree.
+"Is she coming over?" I asked when he came back.
+He handed me his cup and went to the kitchen for another chair.`,
+  ),
+  page(
+    "contour-walk",
+    "The Road Above the Road",
+    7,
+    1,
+    `From the balcony of our room we could see a white bus climb the opposite hillside. It went left until it disappeared behind a stand of trees, then came out of the trees a little higher up, travelling right. By the time we finished breakfast it had crossed the face of the hill four times.
+We were due to catch that bus on its return journey. Our host drew a line on the paper tablecloth to show us how to reach the stop. The line went straight up the hill.
+"How long will it take?" I asked.
+"About twenty minutes going up. Allow half an hour to come down."
+I thought he had mixed up his directions. Then we crossed the bridge and found the first flight of steps.
+A low wall ran along one side of the path. Every few metres there was a break in the wall and a narrow opening between two houses. Looking through the first opening, I could see a woman washing a blue car. Through the second I saw the roof of the car, already dry in the sun. A few steps later I could see right over the house to the river.
+The path crossed the road at a bend. Here we found a bench and a sign with a picture of a bus. We still had ten minutes to wait. I took out my map and traced the long curves of the road with a finger. Our path was a thin dotted line, hardly longer than my thumbnail.
+That afternoon we got off at the same bend. Going down, we faced the valley. At each opening in the wall we stopped to pick out some new detail in the view. There was the bridge, there was our balcony, and there, tucked under the arch of the bridge, was a little beach of smooth white stones.
+It took us forty minutes to get home. We spent the last ten trying to find the way down to the beach.`,
+  ),
+  page(
+    "margin",
+    "The Question in the Margin",
+    8,
+    1,
+    `At the end of our first drawing class, the tutor collected our sketches and handed them back in a different order. My drawing of a bicycle went to a tall man in a green shirt. I received a pencil study of a kitchen chair.
+"Write a question in the margin," said the tutor.
+I looked at the chair. It had a woven seat and four solid legs. Someone had spent a great deal of time on the pattern of the weaving. I wanted to ask how long it had taken, but the tutor had already ruled out questions about time and materials.
+I turned the page sideways. Now the chair seemed to be falling towards me. I noticed that one of its back legs ended well above the line of the floor. Was the chair standing on a step?
+Across the room the man in green was turning my bicycle upside down.
+When we got our drawings back, I found a small arrow pointing to the front wheel. Beside it was a question in neat block letters. "Could you turn left?"
+I had drawn the wheel so close to the frame that the two appeared to be welded together. I had also spent most of the afternoon getting the spokes right.
+On the way home I stopped beside a row of bicycles and looked at the space behind each front wheel. I tried to remember what I had seen when I first sat down to draw. I could picture the bright metal rim and the little brass cap on the valve. Of the space behind the wheel I had no memory at all.
+For our next class we had to draw a pair of scissors. I opened mine halfway and put them on a sheet of dark paper. The first shape I drew was a thin dark triangle. It took me a moment to realise that I had begun with the bit of the picture I would usually have left blank.`,
+  ),
+  page(
+    "handover",
+    "A Useful Handover",
+    9,
+    2,
+    `Consider a message left on the desk of a theatre manager at the end of a busy shift. "The chairs have been arranged, and the photographer has called." Both statements may be perfectly accurate. Yet the colleague who takes over the desk has almost as much work to do as if the message had never been written.
+The difficulty lies in deciding what counts as a finished task. For the person who moved the chairs, the work ended when the last chair was in position. For the person responsible for opening the doors, the important question is whether the arrangement corresponds to the seating plan used to sell tickets. An extra row at the front could be a considerable inconvenience.
+A useful handover makes the basis for that decision available to the incoming colleague. "The chairs match the plan dated 6 May. The revised plan is still awaiting approval." The colleague can now identify the relevant document and knows which development would justify a further inspection.
+The message about the photographer presents a different problem. A telephone call is an event, and an event can generate obligations on either side. Perhaps the photographer promised to send a price list. Perhaps the manager agreed to confirm a booking before noon. In the absence of that distinction, two conscientious people could spend the morning waiting for each other.
+There is a temptation to deal with such ambiguities by requiring a detailed account of every conversation. This introduces a cost of its own. The incoming colleague must then reconstruct the sequence of decisions from a collection of accounts written at different times, some of which may have been superseded.
+A more economical approach is to begin with the next decision. Who is expected to make it? What information will that person need, and when will it become available? If a short entry answers those questions, the full correspondence can remain in the project file, where it is available to anyone who needs to examine the reasoning in greater depth.`,
+  ),
+  page(
+    "missing-bend",
+    "Where the River Turns",
+    7,
+    1,
+    `The woman at the bicycle shop drew a large cross on our map. "This is where people get lost," she said. The cross covered a bend in the river and a section of the old railway line. On either side of it, a green path followed the water for miles.
+I asked if there was a sign.
+"There are seven," she said.
+For the first hour we rode along a wide bank of short grass. Down below us, two men in a flat boat were lifting baskets out of the water. A dog ran along the opposite bank, barking each time a basket came up. We could hear it long after the boat had vanished behind us.
+At the first village we stopped for bread. The baker sliced a round loaf into four thick pieces and wrapped them in a clean paper bag. He asked where we were going. When I told him, he leaned over the counter and marked a second cross on the map, directly over the first.
+"Keep the water on your right," he said.
+It seemed a simple instruction. The river was on our right when we left the village, and it was still there when we reached a narrow iron bridge. Six signs on a wooden post pointed across the bridge. The seventh, much older than the others, lay face down in the grass.
+A gravel track continued along our bank. We took it.
+Within a few minutes we were riding between two high fences. The river had grown strangely quiet. A long strip of green weed floated on the surface, keeping pace with us until a gust of wind blew it back towards the bridge. Ahead of us stood a pair of heavy wooden gates.
+We had followed a canal.
+From the top of the bank beside the gates we could see what had happened. The river turned sharply away just before the bridge. The canal went straight on, taking the eye with it. On our small map the two strips of blue were hidden under a heavy patch of black ink.
+We sat on the grass and ate our bread. My companion took a pencil from the pocket of his jacket and drew the junction on the back of the paper bag. He put in the bridge, the gates and the long fences. Then he added a little square for the place where we were sitting.
+To get back to the river we had to retrace our steps almost to the village. A path slipped behind a row of sheds and went down through a tunnel beneath the railway. Beyond the tunnel we found a woman hanging sheets on a line. She lifted a corner of a sheet so that we could ride under it.
+"Did you enjoy the locks?" she asked.
+We agreed that we had.
+The rest of the ride was easy. We reached the town in time to return the bicycles and catch the evening train home. While the woman at the shop checked the tyres, I showed her the drawing on the bag. She asked if she could keep it.
+A year later I went back with my brother. There was a new map on the wall behind the counter, drawn in bright colours on a large sheet of card. I recognised the line of the fences and the little square by the gates. Someone had added a bench beside it.
+The woman handed us a copy of the map. This time the route divided at the sheds. One line led through the tunnel and on towards the town. The other ended at the wooden gates, beside a small drawing of a loaf of bread.
+"Which way do you want to go?" she asked.
+My brother looked at his watch. We had the whole day ahead of us. He pointed to the bench.`,
+  ),
+  page(
+    "trial-index",
+    "Testing an Index",
+    8,
+    2,
+    `An index offers a curious problem for the teacher who wishes to assess it. Its most conspicuous features are easy to inspect. Entries should appear in alphabetical order, references should lead to the promised pages, and related terms should receive consistent treatment. A diligent student can satisfy each of these requirements and still produce an index that leaves a reader stranded.
+To see how this might happen, imagine a short handbook for the tenants of an apartment building. The handbook describes the responsibilities of the caretaker, explains how to arrange a repair and specifies which alterations require permission. It also contains a detailed account of the procedure for obtaining a replacement key.
+A student working directly from the handbook might place the last item under "replacement" and supply a second entry under "keys". A tenant standing outside the building with a bag of shopping might look under "lost", "locked out" or even "emergency". The difference is partly a matter of perspective. The writer knows the name of the service that will resolve the difficulty. The tenant knows the circumstances in which the difficulty arose.
+One way to bring these perspectives into the classroom is to divide the work between two groups. Give the first group the handbook and ask each member to compile an index. Give the second group a description of the building and a set of incidents that might occur there. Ask each member to write down the first few words they would look for in an index after each incident.
+Keep the groups apart until both have finished. A brief conversation about the task can easily supply the second group with precisely the vocabulary whose absence makes the exercise interesting. Even the wording of an incident deserves attention. A description that begins with the phrase "You need a replacement key" gives away much of the answer.
+When the groups meet, invite each reader to work through one incident using an unfamiliar index. A partner can record the sequence of entries consulted, including any unsuccessful attempts. The sequence matters because a reader who finds the answer on the third attempt may have followed a helpful cross reference or simply abandoned two unproductive lines of enquiry.
+At this stage an apparent solution often presents itself. Why not include every expression suggested by the readers? In a short exercise this may be quite feasible. In a substantial handbook, however, the resulting list can make it difficult to distinguish a promising entry from a collection of marginally relevant ones. An entry for emergencies that directs the reader to thirty separate pages offers little assistance in deciding which page to turn to first.
+Ask the students to revise their indexes within a fixed allowance of space. They may add a heading, subdivide an existing entry or replace a string of page numbers with a reference to a more informative heading elsewhere. Each addition carries a small cost. To make room for it, the student must identify an entry whose removal is unlikely to inconvenience a reader.
+A second trial requires fresh readers. Those who took part in the first round have already acquired some knowledge of the handbook, and their success may reflect that familiarity. If another class is available, the two classes can exchange materials. Otherwise, reserve several incidents for the final round and acknowledge the limits of the comparison.
+The most revealing part of the assessment may be a short account of a single revision. Ask the student to reproduce the original entry, describe the difficulty a reader encountered and explain the reasoning behind the change. A thoughtful account will also identify a circumstance in which the earlier version might have served someone better. That qualification gives the teacher a useful indication of the student's ability to weigh competing demands on a very small piece of printed space.`,
+  ),
+  page(
+    "voice-room",
+    "The Voice in the Back Room",
+    9,
+    1,
+    `When the woman from the museum came to collect my mother's sewing machine, she brought a sound recorder. She set it on the table between the two spools of black thread and asked if we could shut the window. Outside, a man was trying to start a van.
+"I thought you wanted the machine," I said.
+"We do. I'd like to hear it first."
+I pulled out the chair and sat down. The seat was so low that my knees came up against the underside of the table. Mother had always sat on a cushion, a hard round thing covered in green cloth. I found it in the cupboard with the spare parts and the little oil can.
+The woman introduced herself as June. She asked me to say my name and the date, then turned the recorder towards the wheel. I put my feet on the iron plate and gave it a push. The wheel made half a turn and stopped.
+"You have to start it by hand," said a voice behind us.
+My brother Daniel was standing in the doorway with a tray of tea. He put the tray down on a stack of old pattern books and reached across my shoulder. With a quick pull on the rim he set the wheel spinning. My feet picked up the movement and the familiar rattle filled the room.
+For a few seconds I was ten years old again, lying on the floor with a box of chalk, drawing houses on the underside of the table.
+June let the machine run for a minute. Then she asked if we had anything to sew. Daniel produced a pair of trousers from a bag behind the door.
+"I brought these over for Mum in March," he said. "She kept telling me she'd get round to them."
+Mother had moved into a small flat near the park in April. She had taken her radio, her books and an electric kettle that switched itself off halfway through a boil. Everything else was ours to sort out. We had been at it for six weekends.
+I turned up one leg of the trousers and pinned it in place. June moved the recorder closer. This time there was a soft, regular knock beneath the rattle, and every so often a sharp click as I lifted the foot to ease the cloth round a corner.
+"That's the bit I remember," Daniel said. "That little pause."
+He used to do his homework at the far end of the table. If he needed help with a sum, he would wait for the click before asking. Mother could carry on a conversation while she worked, but she drew the line at long division.
+June asked if she could record that story. Daniel looked at me as if I might know the answer. I took a pin out of my mouth and told him to ask for a share of the profits.
+He began again, this time in a deep, careful voice I had last heard at his wedding. He described the room, gave the dimensions of the table and explained the purpose of the iron plate. By the time he got to the homework he had forgotten the click.
+June thanked him and packed away the recorder. Two men came up the stairs with a wide strap and a roll of blankets. We stood on the landing while they took the machine down, one slow step at a time. At the bottom they had to take the front door off its hinges.
+That evening I called Mother to tell her how it had gone. She was pleased about the door. For years she had wanted someone to attend to the bottom hinge.
+"Did they take the drawer?" she asked.
+I looked at the empty space under the window. There had been a shallow wooden drawer on either side of the machine. I remembered seeing both of them wrapped in a blanket.
+"The little one," she said. "The one your father made."
+Under the lip of the table, just above the place where Daniel used to sit, my fingers found a small brass knob. I pulled it and a narrow tray slid out. Inside were a dozen coloured pencils, a school ruler and a folded sheet of paper.
+On the paper was a list of names. Beside each name Mother had written a number and a short description in pencil. "Mrs Bell, two inches, both sleeves. Mr Patel, one inch, left leg only." Halfway down the page I found my own name, followed by the words "leave room".
+I read the entry aloud. Mother laughed so hard that I had to wait for her to catch her breath.
+"You were growing like a bean," she said. "I used to put a whole winter's worth of hem in your skirts."
+The next morning I rang June. I wanted to know whether the museum would like the drawer as well. She explained that the table was staying with us. They had a photograph of it in the room and very little space in the exhibition. Then she asked if Mother would be willing to come in and listen to the recording.
+On Tuesday the three of us took the bus into town. Daniel had finished the second leg of his trousers by hand and was wearing them for the occasion. Mother noticed the difference between the two legs before we had even reached the bus stop.
+At the museum June led us into a back room with a long window overlooking a yard. She gave Mother a pair of headphones and showed her how to adjust the volume. Daniel and I sat opposite her, watching her face.
+After a minute she took the headphones off.
+"Play it for everyone," she said.
+June pressed a button. We heard the van outside the window, my voice giving the date, the first uncertain movement of the wheel. Then came Daniel's voice behind my shoulder, perfectly ordinary and very close.
+"You have to start it by hand."
+Mother put up a finger. June stopped the recording.
+"Can you go back a bit?"
+We listened again. Just before Daniel spoke there was a faint double note, almost lost in the noise of the van. I thought it might be a bird. Daniel thought it was the gate.
+"That's the tray," Mother said.
+She asked June to play it once more. This time I heard it clearly. A cup had slipped against the rim of a saucer as Daniel turned sideways to get through the door.
+"Your father used to bring me tea on that tray every afternoon. I could hear him coming all the way up the stairs. He always filled the cups too full."
+June reached for the recorder on her desk. She glanced at Mother, who nodded and went on talking. She told us about the afternoon my father had arrived with a tray of empty cups and a wet shirt, and about the time he had tried to carry a birthday cake upstairs with a candle already burning.
+An hour later we were still there. Someone had brought us sandwiches. Daniel had taken off his shoes and was sitting with one foot tucked under him, listening to a story about a customer who paid for her alterations in fresh eggs.
+On the bus home Mother asked what would happen to the recording. I told her that visitors would be able to sit beside the machine and listen to a few minutes of it. The rest would be kept in the museum for anyone who wanted to hear more.
+"I hope they keep the beginning," she said.
+That Saturday Daniel and I went back to finish clearing the house. We took the table apart and carried the pieces down to his car. Before we left, I put the little drawer on the front seat beside him.
+At home I found the green cushion in my bag. I set it on my kitchen chair and put the kettle on. Then I rang my brother to ask how much room he had in his kitchen for a very long table.`,
+  ),
+  page(
+    "shade-map",
+    "A Map for the Afternoon",
+    8,
+    2,
+    `A class studying the use of public space could begin with a question that appears to require very little investigation. Where, within a short walk of the school, can a group of people sit together in the shade? Give each student a street plan and a pencil. Before anyone leaves the room, ask for a prediction.
+The resulting maps are likely to contain a mixture of observations and assumptions. A student who waits for a bus beneath an awning has direct experience of one particular patch of shade. Another may have marked a public garden on the reasonable assumption that a place with mature trees will offer somewhere to sit. A third may have drawn a line along the sheltered side of a familiar street without considering whether it contains a single bench.
+These distinctions provide the beginnings of a field study. Collect the maps, keeping a record of the reasons given for each choice, and set them aside. The class will return to them once it has acquired some independent evidence. In the meantime, there is a considerable amount of work to be done on the question itself.
+Take the expression "a short walk". A circle drawn around the school on a street plan is a convenient way of setting a limit on the investigation. It can also be misleading. A garden just inside the circle may have its only entrance on the far side of a canal. A square beyond the boundary may be accessible by a direct path through the school grounds. A person setting out on foot experiences the distance along a route.
+One possible solution is to specify a starting point, such as the main gate, and agree on a maximum distance along public paths. Mark each route on a copy of the plan. Where two routes lead to the same destination, keep both for the time being. A flight of steps on the shorter route may make the longer one particularly important to some members of the group.
+Next consider what it means to sit together. Six individual seats distributed along a promenade could accommodate six people who wished to read quietly. The same seats would be of little use to six people who had come to discuss a book. A pair of benches facing one another across a narrow path might appear ideal until the first party of pedestrians passed between them.
+At this point the class has a choice. It can define a particular occasion for the proposed outing, or it can record enough detail to allow several different groups to make their own decisions. The second approach is more demanding. It requires a description of the arrangement of the seats, the space around them and any restrictions on their use. A small sketch may convey much of this information more efficiently than a paragraph of prose.
+Shade introduces a further difficulty. The edge of a shadow can move across a bench during the course of a single visit. A photograph taken when the observers arrive could give a very different impression from one taken as they leave. Even the most careful drawing of the position of the shadow is of limited value without a record of the time and date.
+Suppose the class decides to investigate places suitable for a reading group that meets for half an hour after lunch. Observers could visit each site at the beginning, middle and end of that period. On each occasion they could mark the shaded portion of each seat on a simple outline drawing. The three drawings would give a prospective visitor some idea of the direction and extent of the change.
+There will be afternoons when a passing cloud makes the boundary impossible to identify. Agree in advance on a way to record this circumstance. An empty drawing could otherwise mean that the seat was in full sunlight, that the observer had been unable to make a judgement or that the visit had never taken place. Each interpretation would lead to a different conclusion about the value of a return visit.
+Before sending teams to separate destinations, arrange a short exercise in the school grounds. Ask everyone to examine the same seat at the same time and to complete a record independently. Lay the records side by side. If one observer has included the back of the bench in the drawing and another has considered only the surface on which a person sits, the estimates of shade may differ substantially.
+Disagreement at this stage is useful. It exposes decisions that the authors of the recording form may have made without realising that a decision was necessary. Revise the form and repeat the exercise with another seat. Retain a copy of the first version so that the class can explain the reasons for the revision when it presents its findings.
+The distribution of visits deserves similar care. If each team examines only the sites suggested by its members, a popular square may receive several visits while an equally accessible street is overlooked. Divide the network of paths into sections and assign responsibility for each section. A record of a street on which the team found nowhere to sit is a valuable part of the survey.
+When the teams return, give them a large plan on which to assemble their observations. Use a simple symbol for each site and a number that leads to its detailed record. Ask the students to trace the limits of the area they actually examined. Leave any gaps in the coverage visible, even if a continuous band of colour would make a more attractive display.
+Now bring out the original predictions. Some differences will have straightforward explanations. The garden may contain ample shade and a splendid collection of benches, with every bench arranged along a sunny wall. Others may require a second look at the records. A student who remembers a sheltered seat on the way to school may be recalling a perfectly accurate observation made several hours before the period under investigation.
+A particularly interesting case arises when a prediction identifies a place that the survey missed entirely. Perhaps a covered courtyard is open to the public through an entrance that resembles the doorway of a private house. Check the terms of access before adding it to the plan. Then ask whether other sites with similarly inconspicuous entrances might have escaped attention. The answer may suggest a useful amendment to the instructions for the next survey.
+For the final exercise, invite another group to use the map to plan an outing. Give the visitors the same information about the size of the party and the proposed time of the meeting that the observers received. Resist the urge to explain the symbols or to recommend a favourite location. Watch where the visitors look first and note which questions send them back to the detailed records.
+Their enquiries may reveal an important omission. A group carrying books might want to know whether the seats have backs. Someone bringing a small child might be concerned about the distance between a bench and a busy road. The class must decide which of these details belong on a map intended for a reading group and which would require a separate investigation.
+The finished map should carry a modest statement of its scope. Give the dates of the visits, the hours covered and the conditions under which observations were possible. A visitor consulting the map in a different season can then judge how much confidence to place in a particular entry. A future class will have enough information to repeat the work and to identify changes in the use of the neighbourhood.
+There is one last reason to keep the original pencil maps. At the end of the project, ask each student to choose a single mark on the first map and describe what would now be required to justify putting it there. In the distance between that first quick stroke of the pencil and the considered answer lies much of the educational value of the exercise.`,
+  ),
 ];

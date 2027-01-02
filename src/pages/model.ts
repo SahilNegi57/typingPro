@@ -8,6 +8,9 @@ export const categories = [
   "History",
   "Nature",
   "Personal Development",
+  "Travel and Geography",
+  "Education",
+  "Society and Communication",
   "Custom Text",
 ];
 export const levels = ["Beginner", "Intermediate", "Advanced"];
