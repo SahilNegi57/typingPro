@@ -49,6 +49,9 @@ import { defaults, exercise, usePreferences, initial } from "./usePreferences";
 import { usePracticeHistory } from "./usePracticeHistory";
 import { ProgressDashboard } from "./progress/ProgressDashboard";
 
+import { DeviceContext, NativeTyping, useDeviceType } from "./NativeTyping";
+import "./mobile.css";
+
 // Keep memoized controls connected to the latest committed session without
 // changing their event handlers on every key or clock tick.
 function useAction<Args extends unknown[]>(action: (...args: Args) => void) {
@@ -63,6 +66,8 @@ function useAction<Args extends unknown[]>(action: (...args: Args) => void) {
 const homepageTitle = document.title;
 
 function App() {
+  const device = useDeviceType();
+  const phone = device === "phone";
   const [modeTab, setTab] = state<"Practice" | "Pages" | "Study">(
     () => !__STUDY_ENABLED__ && isStudyLink() ? "Study" : "Practice",
   );
@@ -179,9 +184,10 @@ function App() {
   const { speed, accuracy, hits, errors, elapsed } = stats;
   const practicing = !selected && !progress && !pages && !study;
   const running = hits > 0 && practicing && !paused;
-  const showKeyboard = p.keyboard;
+  const showKeyboard = !phone && p.keyboard;
   const showStats = p.stats && (p.timer || p.wpm || p.accuracy || p.errors);
   function toggleKeyboard() {
+    if (phone) return;
     set({ ...p, keyboard: !p.keyboard });
   }
   const restartTarget = useRef<HTMLButtonElement>(null);
@@ -440,7 +446,8 @@ function App() {
   });
 
   return (
-    <div
+    <DeviceContext value={device}>
+    <div data-phone={phone || undefined}
       className="app-shell"
       onClickCapture={(e) => {
         if (!panel && e.target instanceof Element) {
@@ -655,13 +662,16 @@ function App() {
                         : (session.source ?? "")}
                   </div>
                 </div>
-                <KeyboardFold
+                {device !== "desktop" && !showKeyboard && !panel && (
+                  <NativeTyping press={virtualPress} restore={auto.restore} />
+                )}
+                {!phone && <KeyboardFold
                   preferences={p}
                   pressed={pressed}
                   modifiers={modifiers}
                   expected={view.text[view.typed.length]}
                   press={virtualPress}
-                />
+                />}
               </>
             )}
           </section>
@@ -823,6 +833,7 @@ function App() {
         </aside>
       )}
     </div>
+    </DeviceContext>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

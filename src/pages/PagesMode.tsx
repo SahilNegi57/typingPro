@@ -51,6 +51,7 @@ import {
 } from "./storage";
 import { passages } from "./passages";
 import { PassageSwitcher } from "./PassageSwitcher";
+import { NativeTyping, useDevice } from "../NativeTyping";
 import { Reader } from "./Reader";
 import { Dialog, Editor, Limits, Library, Settings } from "./Panels";
 import "./pages.css";
@@ -277,8 +278,11 @@ export function PagesMode({
     else refresh();
     return ok;
   }
-  const board = p.keyboard;
+  const device = useDevice();
+  const phone = device === "phone";
+  const board = !phone && p.keyboard;
   function toggleKeyboard() {
+    if (phone) return;
     set({ ...p, keyboard: !board });
     document.querySelector<HTMLElement>(".pg-reader")?.focus({ preventScroll: true });
   }
@@ -748,14 +752,17 @@ export function PagesMode({
             r={r}
             rejected={s.rejected}
           />
-          <KeyboardFold
+          {device !== "desktop" && !board && !locked && !s.end && (
+            <NativeTyping pages press={virtualPress} restore={auto.restore} />
+          )}
+          {!phone && <KeyboardFold
             pages
             preferences={p}
             pressed={pressed}
             modifiers={modifiers}
             expected={s.expected}
             press={virtualPress}
-          />
+          />}
           <Fold name="pg-toolbar" hidden={hidden}>
             <footer aria-label="Pages controls">
               {!hidden && (
@@ -811,7 +818,7 @@ export function PagesMode({
           <ReadingSettings
             r={appearance}
             change={updateReading}
-            keyboard={panel === "Reading settings" && (
+            keyboard={!phone && panel === "Reading settings" && (
               <>
                 <label>
                   <input
