@@ -1,0 +1,126 @@
+.native-typing {
+  position: fixed;
+  top: calc(var(--visible-top, 0px) + 42px);
+  left: 50%;
+  width: 80px;
+  height: 26px;
+  padding: 0;
+  font: 22px/24px system-ui;
+  opacity: 0;
+  pointer-events: none;
+  caret-color: transparent;
+  resize: none;
+}
+[data-phone] :is(.copy, .pg-reader, .pg-start-tip) {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+[data-phone] .pg-start-tip:not(.hide) {
+  pointer-events: auto;
+}
+[data-phone] .training .practice-start-tip {
+  position: absolute;
+  top: var(--hint) !important;
+  left: var(--first-line, 0px) !important;
+}
+[data-phone] :is(.pg-keyboard-toggle, [aria-keyshortcuts="Alt+K"], .preferences-panel [aria-label$=" keyboard"]) {
+  display: none;
+}
+[data-phone] main.training:not(.study, .study-preview) {
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  overflow: clip;
+  padding: max(8px, env(safe-area-inset-top)) max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom));
+  gap: clamp(14px, 6dvh, 60px);
+}
+[data-phone] .training .practice-stage {
+  width: min(100%, 740px);
+  --hint: 44px;
+  padding-bottom: 26px;
+  flex: none;
+}
+[data-phone] .training .stat-slot { margin: 0; }
+[data-phone] .training .practice-toolbar {
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  padding: 6px;
+}
+[data-phone] .practice-toolbar > div {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+[data-phone] .training .practice-toolbar button { min-height: 39px; }
+[data-phone] .practice-toolbar [data-tip]::after { display: none; }
+[data-phone] .training .metrics span { font-size: max(11px, 1em); }
+[data-phone] .training .metrics b { font-size: clamp(15px, 4vw, 20px); }
+[data-phone] .top-nav nav button {
+  padding-inline: clamp(4px, 2vw, 12px);
+  gap: 4px;
+  min-height: 40px;
+}
+[data-phone] .top-nav nav { gap: 0; }
+[data-phone] .top-nav .soon-badge { padding-inline: 4px; }
+[data-phone] .pg-strip > div { justify-content: center; }
+@media (max-width: 500px) {
+  [data-phone] .pg-strip > div { display: grid; grid-template-columns: auto auto; justify-items: center; }
+  [data-phone] .pg-live { grid-column: 1 / -1; }
+}
+[data-phone] .pg-strip :is(button, .pg-timer) { min-height: 38px; }
+[data-phone] .pg-live { margin-inline: auto; }
+[data-phone] main.pg:not(.results-page) {
+  padding-inline: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+[data-phone] :is(dialog, aside) :is(input:not([type=range]), textarea) {
+  font-size: max(16px, 1em);
+}
+@media (max-width: 359px) {
+  [data-phone] .training .top-nav nav button { font-size: 12px; padding-inline: 4px; }
+  [data-phone] .training .practice-toolbar button { padding-inline: 4px; font-size: 12px; }
+}
+@media (orientation: landscape) and (min-width: 540px) {
+  [data-phone] main.training:not(.study, .study-preview) { gap: 4px; padding-block: 4px; }
+  [data-phone] .training .top-nav { display: flex; justify-content: space-between; }
+  [data-phone] .training .top-nav nav button { padding-inline: 5px; font-size: 13px; }
+  [data-phone] .training .top-nav strong { font-size: 18px; margin: 0; }
+  [data-phone] .training .top-nav .tools button { padding: 6px; }
+  [data-phone] .training .practice-stage { --hint: 30px; padding-bottom: 8px; }
+  [data-phone] .training .metrics { padding-block: 4px; }
+  [data-phone] .training .metrics span { font-size: 12px; }
+  [data-phone] .training .metrics b { font-size: 16px; }
+  [data-phone] .training .practice-toolbar button { padding-inline: 4px; font-size: 12px; }
+  [data-phone] .training .primary-controls svg { display: none; }
+  [data-phone] .training .practice-toolbar { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+}
+
+/* Only the active typing surface follows the unobscured viewport. */
+.app-shell main[data-compact]:is(.training, .pg):not(.results-page) {
+  position: fixed;
+  transition: none;
+  inset: var(--visible-top) 0 auto;
+  height: var(--visible-height);
+  min-height: 0;
+  padding-block: max(6px, env(safe-area-inset-top)) 10px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+.app-shell main[data-compact] :is(.top-nav, .practice-toolbar, .minimal-restart, .pg-top, .type-hint, .minimal-progress),
+main[data-compact] .pg-strip > div > :not(.pg-live) {
+  display: none;
+}
+.app-shell .training[data-compact] section { justify-content: center; }
+.app-shell .training[data-compact] .practice-stage { flex: none; --hint: 35px; padding-block: var(--hint); }
+.app-shell main[data-compact] :is(.metrics, .pg-strip) { opacity: 1; }
+.app-shell .pg[data-compact] .pg-reader { min-height: 0; }
+.app-shell .pg[data-compact] .pg-glass { padding-bottom: 0; }
+.app-shell .training[data-short] .stat-slot { display: none; }
+.app-shell .training[data-short] .practice-stage { --hint: 0px; }
+.app-shell .training[data-short] .copy { height: 2lh; }
+.app-shell main[data-short] .pg-start-tip { display: none; }
+.app-shell main.pg[data-short] .pg-reader { padding-top: 0; }

@@ -1,3 +1,4 @@
+import { useDevice } from "./NativeTyping";
 import { typographyStyle } from "./typography";
 import {
   memo,
@@ -162,6 +163,7 @@ export const Passage = memo(function Passage({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
+  const phone = useDevice() === "phone";
   const tip = useRef<HTMLSpanElement>(null);
   const [columns, resize] = useState<Columns>(60);
   useLayoutEffect(() => {
@@ -329,7 +331,7 @@ export const Passage = memo(function Passage({
       }
       aria-hidden
     >
-      Start Typing!
+      {phone ? "Tap to type" : "Start Typing!"}
     </span>
     </>
   );

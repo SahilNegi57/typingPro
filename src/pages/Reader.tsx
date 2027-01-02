@@ -7,6 +7,7 @@ import {
 } from "react";
 import type { PageSession } from "./engine";
 import type { Reading } from "./model";
+import { useDevice } from "../NativeTyping";
 import { typographyStyle } from "../typography";
 import type { defaults } from "../usePreferences";
 const widths: Record<string, string> = {
@@ -186,6 +187,7 @@ export const Reader = memo(function Reader({
   const viewport = useRef<HTMLDivElement>(null);
   const guide = useRef<HTMLSpanElement>(null);
   const pointer = useRef<HTMLSpanElement>(null);
+  const phone = useDevice() === "phone";
   const tip = useRef<HTMLSpanElement>(null);
   const update = useRef<() => void>(() => {});
   useLayoutEffect(() => {
@@ -285,6 +287,11 @@ export const Reader = memo(function Reader({
       const page = prefs.scroll === "Page by page";
       if (manual && !initial && (moved || !visible)) return;
       const bottom = Math.max(0, h - line - Math.min(h * 0.07, line / 2));
+      if (phone && !session.events.length && session.position === 0 && !manual) {
+        box.scrollTop = 0;
+        settle();
+        return;
+      }
       if (initial || resized || !moved) {
         const anchor =
           initial
@@ -335,7 +342,7 @@ export const Reader = memo(function Reader({
       box.removeEventListener("scrollend", settle);
       stop();
     };
-  }, [session]);
+  }, [session, phone]);
   useLayoutEffect(() => {
     update.current();
   }, [pos, r, session, preferences]);
@@ -400,7 +407,7 @@ export const Reader = memo(function Reader({
         className={"pg-start-tip" + (fresh ? "" : " hide")}
         aria-hidden
       >
-        Start Typing!
+        {phone ? "Tap to type" : "Start Typing!"}
       </span>
     </div>
   );

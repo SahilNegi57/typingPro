@@ -1,0 +1,877 @@
+[
+  [
+    [
+      "stat-slot",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 567.203125,
+        "y": 162.0625,
+        "width": 785.59375,
+        "height": 65.5,
+        "top": 162.0625,
+        "right": 1352.796875,
+        "bottom": 227.5625,
+        "left": 567.203125
+      },
+      "00:30 Time left0 WPM"
+    ],
+    [
+      "copy",
+      "Consolas, \"Liberation Mono\", monospace",
+      "34px",
+      "58.48px",
+      "normal",
+      "0px",
+      {
+        "x": 435,
+        "y": 509.03125,
+        "width": 1050,
+        "height": 175.40625,
+        "top": 509.03125,
+        "right": 1485,
+        "bottom": 684.4375,
+        "left": 435
+      },
+      "Before our trip, we "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 580,
+        "y": 729.921875,
+        "width": 760,
+        "height": 252,
+        "top": 729.921875,
+        "right": 1340,
+        "bottom": 981.921875,
+        "left": 580
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "practice-bar practice-toolbar",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 547.75,
+        "y": 994,
+        "width": 824.484375,
+        "height": 54,
+        "top": 994,
+        "right": 1372.234375,
+        "bottom": 1048,
+        "left": 547.75
+      },
+      "153060120Common Word"
+    ]
+  ],
+  [
+    [
+      "stat-slot",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 410.78125,
+        "y": 131.5,
+        "width": 714.421875,
+        "height": 63.515625,
+        "top": 131.5,
+        "right": 1125.203125,
+        "bottom": 195.015625,
+        "left": 410.78125
+      },
+      "00:30 Time left0 WPM"
+    ],
+    [
+      "copy",
+      "Consolas, \"Liberation Mono\", monospace",
+      "33.024px",
+      "56.8013px",
+      "normal",
+      "0px",
+      {
+        "x": 243,
+        "y": 394.015625,
+        "width": 1050,
+        "height": 170.34375,
+        "top": 394.015625,
+        "right": 1293,
+        "bottom": 564.359375,
+        "left": 243
+      },
+      "Before our trip, we "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 388,
+        "y": 560.25,
+        "width": 760,
+        "height": 219.109375,
+        "top": 560.25,
+        "right": 1148,
+        "bottom": 779.359375,
+        "left": 388
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "practice-bar practice-toolbar",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 355.75,
+        "y": 780.625,
+        "width": 824.484375,
+        "height": 54,
+        "top": 780.625,
+        "right": 1180.234375,
+        "bottom": 834.625,
+        "left": 355.75
+      },
+      "153060120Common Word"
+    ]
+  ],
+  [
+    [
+      "stat-slot",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 352.5,
+        "y": 117.53125,
+        "width": 661,
+        "height": 59.578125,
+        "top": 117.53125,
+        "right": 1013.5,
+        "bottom": 177.109375,
+        "left": 352.5
+      },
+      "00:30 Time left0 WPM"
+    ],
+    [
+      "copy",
+      "Consolas, \"Liberation Mono\", monospace",
+      "29.369px",
+      "50.5147px",
+      "normal",
+      "0px",
+      {
+        "x": 158,
+        "y": 349.09375,
+        "width": 1050,
+        "height": 151.453125,
+        "top": 349.09375,
+        "right": 1208,
+        "bottom": 500.546875,
+        "left": 158
+      },
+      "Before our trip, we "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 303,
+        "y": 489.109375,
+        "width": 760,
+        "height": 199.421875,
+        "top": 489.109375,
+        "right": 1063,
+        "bottom": 688.53125,
+        "left": 303
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "practice-bar practice-toolbar",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 270.75,
+        "y": 687.890625,
+        "width": 824.484375,
+        "height": 54,
+        "top": 687.890625,
+        "right": 1095.234375,
+        "bottom": 741.890625,
+        "left": 270.75
+      },
+      "153060120Common Word"
+    ]
+  ],
+  [
+    [
+      "stat-slot",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 323.046875,
+        "y": 64.265625,
+        "width": 633.90625,
+        "height": 49.609375,
+        "top": 64.265625,
+        "right": 956.953125,
+        "bottom": 113.875,
+        "left": 323.046875
+      },
+      "00:30 Time left0 WPM"
+    ],
+    [
+      "copy",
+      "Consolas, \"Liberation Mono\", monospace",
+      "27.52px",
+      "47.3344px",
+      "normal",
+      "0px",
+      {
+        "x": 128,
+        "y": 306.015625,
+        "width": 1024,
+        "height": 141.9375,
+        "top": 306.015625,
+        "right": 1152,
+        "bottom": 447.953125,
+        "left": 128
+      },
+      "Before our trip, we "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 260,
+        "y": 477.296875,
+        "width": 760,
+        "height": 178.796875,
+        "top": 477.296875,
+        "right": 1020,
+        "bottom": 656.09375,
+        "left": 260
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "practice-bar practice-toolbar",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 227.75,
+        "y": 651.609375,
+        "width": 824.484375,
+        "height": 54,
+        "top": 651.609375,
+        "right": 1052.234375,
+        "bottom": 705.609375,
+        "left": 227.75
+      },
+      "153060120Common Word"
+    ]
+  ],
+  [
+    [
+      "stat-slot",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 323.046875,
+        "y": 57.75,
+        "width": 633.90625,
+        "height": 49.609375,
+        "top": 57.75,
+        "right": 956.953125,
+        "bottom": 107.359375,
+        "left": 323.046875
+      },
+      "00:30 Time left0 WPM"
+    ],
+    [
+      "copy",
+      "Consolas, \"Liberation Mono\", monospace",
+      "27.52px",
+      "47.3344px",
+      "normal",
+      "0px",
+      {
+        "x": 128,
+        "y": 265.3125,
+        "width": 1024,
+        "height": 141.9375,
+        "top": 265.3125,
+        "right": 1152,
+        "bottom": 407.25,
+        "left": 128
+      },
+      "Before our trip, we "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 260,
+        "y": 427.640625,
+        "width": 760,
+        "height": 153.5625,
+        "top": 427.640625,
+        "right": 1020,
+        "bottom": 581.203125,
+        "left": 260
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "practice-bar practice-toolbar",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "22.4px",
+      "normal",
+      "0px",
+      {
+        "x": 227.75,
+        "y": 573.203125,
+        "width": 824.484375,
+        "height": 54,
+        "top": 573.203125,
+        "right": 1052.234375,
+        "bottom": 627.203125,
+        "left": 227.75
+      },
+      "153060120Common Word"
+    ]
+  ],
+  [
+    [
+      "pg-strip",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 400,
+        "y": 52,
+        "width": 1120,
+        "height": 43,
+        "top": 52,
+        "right": 1520,
+        "bottom": 95,
+        "left": 400
+      },
+      "1 min3 min5 minNo li"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "PAGES　/　Short Storie"
+    ],
+    [
+      "pg-reader highlight blink errors breaks Bar current-space  ",
+      "Consolas, \"Liberation Mono\", monospace",
+      "34px",
+      "58.48px",
+      "normal",
+      "0px",
+      {
+        "x": 400,
+        "y": 109,
+        "width": 1120,
+        "height": 959,
+        "top": 109,
+        "right": 1520,
+        "bottom": 1068,
+        "left": 400
+      },
+      "The last ferry left "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 620,
+        "y": 871,
+        "width": 680,
+        "height": 210,
+        "top": 871,
+        "right": 1300,
+        "bottom": 1081,
+        "left": 620
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "Reading settings"
+    ]
+  ],
+  [
+    [
+      "pg-strip",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 208,
+        "y": 52,
+        "width": 1120,
+        "height": 43,
+        "top": 52,
+        "right": 1328,
+        "bottom": 95,
+        "left": 208
+      },
+      "1 min3 min5 minNo li"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "PAGES　/　Short Storie"
+    ],
+    [
+      "pg-reader highlight blink errors breaks Bar current-space  ",
+      "Consolas, \"Liberation Mono\", monospace",
+      "33.024px",
+      "56.8013px",
+      "normal",
+      "0px",
+      {
+        "x": 208,
+        "y": 109,
+        "width": 1120,
+        "height": 743,
+        "top": 109,
+        "right": 1328,
+        "bottom": 852,
+        "left": 208
+      },
+      "The last ferry left "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 428,
+        "y": 679.53125,
+        "width": 680,
+        "height": 185.46875,
+        "top": 679.53125,
+        "right": 1108,
+        "bottom": 865,
+        "left": 428
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "Reading settings"
+    ]
+  ],
+  [
+    [
+      "pg-strip",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 123,
+        "y": 52,
+        "width": 1120,
+        "height": 43,
+        "top": 52,
+        "right": 1243,
+        "bottom": 95,
+        "left": 123
+      },
+      "1 min3 min5 minNo li"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "PAGES　/　Short Storie"
+    ],
+    [
+      "pg-reader highlight blink errors breaks Bar current-space  ",
+      "Consolas, \"Liberation Mono\", monospace",
+      "29.369px",
+      "50.5147px",
+      "normal",
+      "0px",
+      {
+        "x": 123,
+        "y": 109,
+        "width": 1120,
+        "height": 647,
+        "top": 109,
+        "right": 1243,
+        "bottom": 756,
+        "left": 123
+      },
+      "The last ferry left "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 343,
+        "y": 600.796875,
+        "width": 680,
+        "height": 168.203125,
+        "top": 600.796875,
+        "right": 1023,
+        "bottom": 769,
+        "left": 343
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "Reading settings"
+    ]
+  ],
+  [
+    [
+      "pg-strip",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 80,
+        "y": 52,
+        "width": 1120,
+        "height": 43,
+        "top": 52,
+        "right": 1200,
+        "bottom": 95,
+        "left": 80
+      },
+      "1 min3 min5 minNo li"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "PAGES　/　Short Storie"
+    ],
+    [
+      "pg-reader highlight blink errors breaks Bar current-space  ",
+      "Consolas, \"Liberation Mono\", monospace",
+      "27.52px",
+      "47.3344px",
+      "normal",
+      "0px",
+      {
+        "x": 80,
+        "y": 109,
+        "width": 1120,
+        "height": 599,
+        "top": 109,
+        "right": 1200,
+        "bottom": 708,
+        "left": 80
+      },
+      "The last ferry left "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 300,
+        "y": 561.46875,
+        "width": 680,
+        "height": 159.53125,
+        "top": 561.46875,
+        "right": 980,
+        "bottom": 721,
+        "left": 300
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "Reading settings"
+    ]
+  ],
+  [
+    [
+      "pg-strip",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 80,
+        "y": 52,
+        "width": 1120,
+        "height": 43,
+        "top": 52,
+        "right": 1200,
+        "bottom": 95,
+        "left": 80
+      },
+      "1 min3 min5 minNo li"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "PAGES　/　Short Storie"
+    ],
+    [
+      "pg-reader highlight blink errors breaks Bar current-space  ",
+      "Consolas, \"Liberation Mono\", monospace",
+      "27.52px",
+      "47.3344px",
+      "normal",
+      "0px",
+      {
+        "x": 80,
+        "y": 109,
+        "width": 1120,
+        "height": 519,
+        "top": 109,
+        "right": 1200,
+        "bottom": 628,
+        "left": 80
+      },
+      "The last ferry left "
+    ],
+    [
+      "board",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 300,
+        "y": 495.84375,
+        "width": 680,
+        "height": 145.15625,
+        "top": 495.84375,
+        "right": 980,
+        "bottom": 641,
+        "left": 300
+      },
+      "`1234567890-=qwertyu"
+    ],
+    [
+      "pg-head",
+      "\"Segoe UI\", Arial, sans-serif",
+      "16px",
+      "24px",
+      "normal",
+      "0px",
+      {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "Reading settings"
+    ]
+  ]
+]
