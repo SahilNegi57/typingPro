@@ -307,7 +307,7 @@ export function PagesMode({
     },
     again: (event) => {
       if (!result || event.shiftKey) return;
-      const control = "button, input, textarea, select, [contenteditable], " +
+      const control = "button, input, textarea, select, a[href], summary, [contenteditable], " +
         "[role=button], [role=combobox], [role=listbox], [role=menu]";
       if (
         document.querySelector('dialog[open], [aria-modal="true"]') ||
@@ -376,9 +376,12 @@ export function PagesMode({
     set({ ...p, ...sharedTypography(next), reading: next, ...keyboardDefaults });
   }
   function another() {
+    const matches = selection.current;
+    const pool = matches ? library.filter(item => matches.has(item.id)) : passages;
     if (s.limit === "Unlimited" && s.end && !s.finished) {
-      const available = passages.filter(
-        (a) => !shelf.current.bookmarks[a.id] && a.id !== s.passage.id,
+      const available = pool.filter(
+        (a) => !shelf.current.bookmarks[a.id] && a.id !== s.passage.id &&
+          (a.category !== "Custom Text" || normalize(a.content, r)),
       );
       if (!available.length) {
         warn("Finish this session before resuming another bookmarked passage.");
@@ -389,16 +392,14 @@ export function PagesMode({
       return;
     }
     if (result && advancedFrom.current === s.id) return;
-    const matches = result ? selection.current : undefined;
     const { bookmarks, recent } = shelf.current;
-    const eligible = (matches ? library : passages).filter(item => {
-      if (item.id === s.passage.id || (matches && !matches.has(item.id))) return false;
-      if (!result) return true;
+    const eligible = pool.filter(item => {
+      if (item.id === s.passage.id) return false;
       // Leave unfinished attempts for explicit Resume. Only a compatible
       // continuation position can be used with the current typing rules.
       const saved = bookmarks[item.id];
-      if (saved && (saved.events.length || different(saved.prefs, r))) return false;
-      return !!normalize(item.content, r);
+      if (saved) return !result || (!saved.events.length && !different(saved.prefs, r));
+      return item.category !== "Custom Text" || !!normalize(item.content, r);
     });
     const next = eligible.length ? randomPassage(eligible, recent) : s.passage;
     const continuation = bookmarks[next.id];
@@ -488,10 +489,7 @@ export function PagesMode({
     if (!s.end && !result) {
       inactivityTimer.current = window.setTimeout(() => {
         if (s.paused || s.end || result) return;
-        s.pause(now());
-        dirty.current = true;
-        persist(s);
-        refresh();
+        pause();
       }, 9000);
     }
   }

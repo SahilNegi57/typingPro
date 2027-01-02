@@ -370,7 +370,11 @@ export function ResultsDashboard({
               : "New exercise with the same settings (Enter)"
           }
         >
-          <button className={resume ? undefined : "new-test"} onClick={again}>
+          <button
+            className={resume ? undefined : "new-test"}
+            aria-keyshortcuts={r.pages && restart ? "Enter" : undefined}
+            onClick={again}
+          >
             {r.pages && restart ? "New passage" : "New Test"}
             {!resume && <ArrowRight />}
           </button>

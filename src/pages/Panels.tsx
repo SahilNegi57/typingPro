@@ -11,7 +11,6 @@ import {
   levels,
   filter,
   words,
-  estimate,
   normalize,
   randomPassage,
   readingDefaults,
@@ -38,6 +37,22 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport || title !== "Paste text") return;
+    const el = ref.current!;
+    function fit() {
+      el.style.setProperty("--visible-height", viewport!.height + "px");
+      el.style.setProperty("--visible-top", viewport!.offsetTop + "px");
+    }
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [title]);
   useLayoutEffect(() => {
     const el = ref.current!;
     if (!open) return;
@@ -321,49 +336,56 @@ export function Editor({
     [title, name] = useState(original?.title ?? ""),
     [content, type] = useState(original?.content ?? ""),
     [saved, save] = useState(!!original?.saved);
-  const text = normalize(content, prefs);
-  const characters = Array.from(text).length;
-  const count = words(text);
-  const paragraphs = text ? text.split("\n").length : 0;
+  const { characters, count, paragraphs } = useMemo(() => {
+    const text = normalize(content, prefs);
+    return {
+      characters: Array.from(text).length,
+      count: words(text),
+      paragraphs: text ? text.split("\n").length : 0,
+    };
+  }, [content, prefs]);
   return (
-    <>
-      <input
-        className="pg-title"
-        aria-label="Passage title"
-        placeholder="Optional title"
-        maxLength={120}
-        value={title}
-        onChange={(e) => name(e.target.value)}
-      />
-      <textarea
-        aria-label="Custom text"
-        placeholder="Paste your notes or an essay here…"
-        value={content}
-        onChange={(e) => type(e.target.value)}
-      />
-      <small>
-        {characters} {characters === 1 ? "character" : "characters"} · {count}{" "}
-        {count === 1 ? "word" : "words"} · {paragraphs}{" "}
-        {paragraphs === 1 ? "paragraph" : "paragraphs"} · ~{estimate(text)} min
-        at 40 WPM
-      </small>
-      <h3>Text normalization</h3>
-      <Checks r={prefs} change={set} labels={normal} />
-      <p>
-        <label>
-          <input
-            type="checkbox"
-            checked={saved}
-            disabled={original?.saved}
-            onChange={(e) => save(e.target.checked)}
-          />{" "}
-          Save this passage on this device
-        </label>
-      </p>
-      <small>
-        Unsaved text stays in this tab. History includes your title and typing
-        statistics.
-      </small>
+    <div className="pg-editor">
+      <div className="pg-fields-scroll">
+        <input
+          className="pg-title"
+          aria-label="Passage title"
+          placeholder="Optional title"
+          maxLength={120}
+          value={title}
+          onChange={(e) => name(e.target.value)}
+        />
+        <textarea
+          aria-label="Custom text"
+          placeholder="Paste your notes or an essay here…"
+          value={content}
+          onChange={(e) => type(e.target.value)}
+        />
+        <small>
+          {characters} {characters === 1 ? "character" : "characters"} · {count}{" "}
+          {count === 1 ? "word" : "words"} · {paragraphs}{" "}
+          {paragraphs === 1 ? "paragraph" : "paragraphs"} · ~{Math.ceil(count / 40)} min
+          at 40 WPM
+        </small>
+        <details>
+          <summary>Text normalization</summary>
+          <Checks r={prefs} change={set} labels={normal} />
+        </details>
+        <p>
+          <label>
+            <input
+              type="checkbox"
+              checked={saved}
+              disabled={original?.saved}
+              onChange={(e) => save(e.target.checked)}
+            />{" "}
+            Save this passage on this device
+          </label>
+        </p>
+        <small>
+          Unsaved text stays in this tab. History keeps the title and statistics.
+        </small>
+      </div>
       <div className="pg-end">
         <button
           onClick={() => {
@@ -375,7 +397,7 @@ export function Editor({
         </button>
         <button
           className="on"
-          disabled={!text}
+          disabled={!characters}
           onClick={() =>
             start(
               {
@@ -393,7 +415,7 @@ export function Editor({
           {original ? "Save and practise" : "Start practice"}
         </button>
       </div>
-    </>
+    </div>
   );
 }
 

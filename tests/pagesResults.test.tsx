@@ -194,3 +194,63 @@ it("keeps the current timer and typing rules at a saved continuation position", 
   await press("x");
   expect(add.mock.calls[1][0]).toMatchObject({ hits: 1, errors: 1, mode: "Pages · 1 sec" });
 });
+
+it("keeps toolbar shuffle inside the chosen library pool and exposes the results shortcut", async () => {
+  await mount();
+  await click("Passage library");
+  for (const [name, value] of [["Category", "Nature"], ["Difficulty", "Beginner"]]) {
+    const select = find('select[aria-label="' + name + '"]') as HTMLSelectElement;
+    await act(async () => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await click("Open");
+  await click("New passage");
+  expect(title()).toBe("Beta");
+  await press("C");
+  await press("D");
+  expect(action("New passage").getAttribute("aria-keyshortcuts")).toBe("Enter");
+  await press("Enter", { repeat: true });
+  expect(add).toHaveBeenCalledOnce();
+  await press("Enter");
+  expect(title()).toBe("Alpha");
+});
+
+it("retains one input per key across layout changes and workspace suspension", async () => {
+  const render = await mount();
+  await press("A");
+  await press("Enter");
+  const { defaults } = await import("../src/usePreferences");
+  for (const keyboard of [true, false, true]) {
+    await render({ p: { ...defaults, keyboard, muted: true } });
+    window.dispatchEvent(new Event("resize"));
+    expect(find(".pg-caret").textContent).toBe("B");
+  }
+  await render({ active: false });
+  await render();
+  await press("B");
+  expect(add).toHaveBeenCalledOnce();
+  expect(add.mock.calls[0][0]).toMatchObject({ hits: 3, errors: 0 });
+});
+
+it("keeps all normalization defaults collapsed and actions outside the scroll region", async () => {
+  await mount();
+  await click("+ Paste text");
+  const editor = find(".pg-editor");
+  expect(editor.querySelector("details")!.open).toBe(false);
+  expect(editor.querySelectorAll("details input:checked")).toHaveLength(5);
+  expect(editor.querySelector(".pg-fields-scroll .pg-end")).toBeNull();
+  const input = editor.querySelector("textarea")!;
+  for (const value of [" \n\t", "word ".repeat(10000)]) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(action("Start practice").disabled).toBe(!value.trim());
+  }
+  expect(editor.textContent).toContain("10000 words");
+  input.focus();
+  await press("Escape");
+  expect(find(".pg-editor")).toBeNull();
+});

@@ -284,10 +284,10 @@ export class PageSession {
     Object.assign(a, {
       startAt: s.marks.length ? s.startAt : a.startAt,
       id: s.id,
-      events: s.events,
+      events: s.events.slice(),
       marks: s.marks.slice(),
       previous: s.previous,
-      deleted: s.deleted,
+      deleted: s.deleted.slice(),
       correct: s.correct,
       errors: s.errors,
       paragraph: s.paragraph,

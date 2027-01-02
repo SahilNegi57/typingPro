@@ -3294,3 +3294,26 @@ it("keeps the minimal and full clocks in sync across minute boundaries", async (
     expect(sessionClock(remaining, 1000)).toBe(after);
   }
 });
+
+it("isolates Pages layout edits and pasted targets from Practice typography", async () => {
+  const before = document.querySelector<HTMLElement>(".copy")!.style.cssText;
+  await openPages();
+  click("Reading settings");
+  const width = [...document.querySelectorAll("dialog select")].find(
+    s => s.textContent?.includes("Narrow"),
+  )!;
+  selectValue(width, "Narrow");
+  click("Close");
+  click("Paste text");
+  const input = document.querySelector("textarea")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Hi there");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  click("Start practice");
+  type(["H"]);
+  click("Practice");
+  expect(document.querySelector<HTMLElement>(".copy")!.style.cssText).toBe(before);
+  await reload();
+  expect(document.querySelector<HTMLElement>(".copy")!.style.cssText).toBe(before);
+});

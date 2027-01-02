@@ -190,7 +190,7 @@ export const Reader = memo(function Reader({
   const update = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const box = viewport.current!;
-    const text = box.firstElementChild!;
+    const text = box.firstElementChild as HTMLElement;
     const cursor = pointer.current!;
     const highlight = guide.current!;
     let frame = 0;
@@ -199,26 +199,40 @@ export const Reader = memo(function Reader({
     let height = 0;
     let width = 0;
     let line = 0;
-    let contentBottom = 0;
-    function fade() {
+    // Each paragraph restarts the line grid after its own gap. Locate only
+    // the two edge paragraphs when settling, never scan the entire passage.
+    const gaps = text.querySelectorAll<HTMLElement>(".pg-gap, .pg-text-end");
+    function boundary(edge: number, upper: boolean) {
+      let lo = 0, hi = gaps.length - 1;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (gaps[mid].offsetTop < edge) lo = mid + 1;
+        else hi = mid;
+      }
+      const prev = gaps[lo - 1];
+      if (prev && edge < prev.offsetTop + prev.offsetHeight) return 0;
+      const distance = gaps[lo].offsetTop - edge;
+      if (distance <= 0 || (!prev && edge < text.offsetTop)) return 0;
+      const remaining = distance % line;
+      if (Math.min(remaining, line - remaining) < 2) return 0;
+      return upper ? remaining : line - remaining;
+    }
+    function settle() {
+      if (!line || frame || session.prefs.scroll === "Manual") {
+        box.style.clipPath = "";
+        return;
+      }
       const scroll = box.scrollTop;
-      const depth = fadeDepth(
-        height,
-        line,
-        top + line - scroll,
-        contentBottom - scroll,
-      );
-      box.style.setProperty(
-        "--fade",
-        depth > 1
-          ? "linear-gradient(black calc(100% - " + depth + "px), transparent)"
-          : "none",
-      );
+      const above = Math.min(boundary(scroll, true), Math.max(0, top - scroll));
+      const below = Math.min(boundary(scroll + height, false),
+        Math.max(0, scroll + height - top - line));
+      box.style.clipPath = above || below ? `inset(${above}px 0 ${below}px)` : "";
     }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     function stop() {
       cancelAnimationFrame(frame);
       frame = 0;
+      box.style.clipPath = "";
     }
     // Only typing across a line starts a scroll animation. Layout changes
     // preserve the line's previous offset, clamping it inside the new view.
@@ -227,7 +241,6 @@ export const Reader = memo(function Reader({
       if (!caret) {
         stop();
         line = 0;
-        fade();
         return;
       }
       const prefs = session.prefs;
@@ -263,15 +276,15 @@ export const Reader = memo(function Reader({
         tip.current.style.left = x + "px";
         tip.current.style.top = offsetTop + "px";
       }
-      if (!resized && moved && previous === y) return;
-      contentBottom = (text.lastElementChild as HTMLElement).offsetTop;
-      fade();
-      if (!resized && previous === y) return;
+      if (!resized && previous === y) {
+        if (!moved) settle();
+        return;
+      }
       stop();
       const manual = prefs.scroll === "Manual";
       const page = prefs.scroll === "Page by page";
       if (manual && !initial && (moved || !visible)) return;
-      const bottom = Math.max(0, h * 0.93 - line);
+      const bottom = Math.max(0, h - line - Math.min(h * 0.07, line / 2));
       if (initial || resized || !moved) {
         const anchor =
           initial
@@ -281,13 +294,15 @@ export const Reader = memo(function Reader({
             : (moved ? y : previous) - from;
         const offset = Math.max(0, Math.min(anchor, bottom));
         if (Math.abs(y - offset - from) >= 1) box.scrollTop = y - offset;
+        settle();
         return;
       }
-      if (page && y >= from && y <= from + bottom) return;
+      if (page && y >= from && y <= from + bottom) return settle();
       const target = Math.max(0, y - (page ? 0 : h * 0.4));
-      if (target === from) return;
+      if (target === from) return settle();
       if (prefs.scroll === "Line by line" || reduced?.matches) {
         box.scrollTop = target;
+        settle();
         return;
       }
       // Rapid wrapping can outpace a smooth scroll. Reveal the current
@@ -301,6 +316,7 @@ export const Reader = memo(function Reader({
         const f = Math.max(0, Math.min(1, (now - start) / duration));
         box.scrollTop = origin + (target - origin) * (1 - (1 - f) ** 3);
         frame = f < 1 ? requestAnimationFrame(step) : 0;
+        if (!frame) settle();
       }
       frame = requestAnimationFrame(step);
     }
@@ -309,12 +325,14 @@ export const Reader = memo(function Reader({
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(align) : null;
     observer?.observe(box);
     observer?.observe(text);
-    box.addEventListener("wheel", stop);
-    box.addEventListener("scroll", fade, { passive: true });
+    box.addEventListener("wheel", stop, { passive: true });
+    box.addEventListener("touchstart", stop, { passive: true });
+    box.addEventListener("scrollend", settle);
     return () => {
       observer?.disconnect();
       box.removeEventListener("wheel", stop);
-      box.removeEventListener("scroll", fade);
+      box.removeEventListener("touchstart", stop);
+      box.removeEventListener("scrollend", settle);
       stop();
     };
   }, [session]);
